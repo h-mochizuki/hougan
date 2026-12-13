@@ -124,7 +124,7 @@ class UI:
             sel = lb.curselection()
             return lb.get(sel[0]) if sel else ""
         if t == "progress":
-            return float(w["value"])
+            return round(float(w["value"]))  # 0〜100 の整数
         return w.cget("text")  # label / button
 
     def set(self, wid, value):
@@ -143,7 +143,7 @@ class UI:
                 if lb.get(i) == str(value):
                     lb.selection_set(i)
         elif t == "progress":
-            w["value"] = float(value)
+            w["value"] = min(100, max(0, round(float(value))))  # 0〜100 に収める
         else:
             w.config(text=str(value))
 

@@ -201,3 +201,18 @@ def test_error_in_done_is_reported(root, ui, errors):
     ui.run_in_thread(lambda: "x", show)
     assert wait_until(root, lambda: errors)
     assert [w for w, _ in errors] == ["show"]
+
+
+# --- 部品の値 -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(40, 40), (33.6, 34), ("70", 70), (150, 100), (-5, 0)],
+)
+def test_progress_value_is_int_within_0_to_100(root, ui, value, expected):
+    wd = {"id": "bar", "type": "progress", "text": "", "x": 0, "y": 0, "w": 3, "h": 1}
+    runner.make_widget(root, wd, 32, ui, None)
+    ui.set("bar", value)
+    assert ui.get("bar") == expected
+    assert type(ui.get("bar")) is int

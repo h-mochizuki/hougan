@@ -31,7 +31,9 @@ def on_greet(ui):
     if ui.get("loud"):
         msg = msg + "!!!"
     ui.set("result", msg)
-    ui.set("bar", (ui.get("bar") + 10) % 110)
+    # 押すたびに進捗バーを 10 進め、100 の次は 0 に戻す
+    bar = ui.get("bar")
+    ui.set("bar", 0 if bar >= 100 else bar + 10)
 
 
 def on_add(ui):
