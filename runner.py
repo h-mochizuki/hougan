@@ -8,6 +8,8 @@
 画面の始まりと終わりには次の関数が呼ばれる（どちらも省略可）。
   def startup(ui):   画面ができた直後に1回
   def shutdown(ui):  × で閉じるとき。False を返すと閉じない
+タイマー:  ui.every(ミリ秒, 関数) で繰り返し、ui.after(ミリ秒, 関数) で1回、
+  ui.cancel(関数 または 番号) で止める。関数は fn(ui) の形で呼ばれる。
 """
 import argparse
 import importlib.util
@@ -81,6 +83,8 @@ class UI:
     def __init__(self, root):
         self.root = root
         self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
+        self.timers = {}  # 番号 -> [関数, tkのafter id]
+        self._next_tid = 1
 
     def get(self, wid):
         t, w, var = self.items[wid]
@@ -135,6 +139,40 @@ class UI:
         if t == "listbox":
             return list(w.listbox.get(0, "end"))
         return []
+
+    # --- タイマー ---------------------------------------------------------
+    def every(self, ms, fn):
+        """ms ミリ秒ごとに fn(ui) を呼ぶ。止めるための番号を返す"""
+        return self._start(ms, fn, repeat=True)
+
+    def after(self, ms, fn):
+        """ms ミリ秒後に1回だけ fn(ui) を呼ぶ。止めるための番号を返す"""
+        return self._start(ms, fn, repeat=False)
+
+    def cancel(self, target):
+        """タイマーを止める。every/after が返した番号か、関数を渡す
+        （関数を渡すと、その関数のタイマーをすべて止める）"""
+        for tid in [k for k, (fn, _) in self.timers.items() if target in (k, fn)]:
+            self.root.after_cancel(self.timers.pop(tid)[1])
+
+    def cancel_all(self):
+        for tid in list(self.timers):
+            self.cancel(tid)
+
+    def _start(self, ms, fn, repeat):
+        tid, self._next_tid = self._next_tid, self._next_tid + 1
+
+        def run():
+            if not repeat:
+                self.timers.pop(tid, None)
+            try:
+                fn(self)
+            finally:
+                if repeat and tid in self.timers:  # fn の中で cancel されたら続けない
+                    self.timers[tid][1] = self.root.after(ms, run)
+
+        self.timers[tid] = [fn, self.root.after(ms, run)]
+        return tid
 
 
 def build_panel(parent, panel, cell, ui, handlers):
@@ -260,6 +298,7 @@ def main():
     def on_close():
         if shutdown and shutdown(ui) is False:
             return
+        ui.cancel_all()
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", on_close)

@@ -7,7 +7,16 @@ from tkinter import messagebox
 def startup(ui):
     # 初期データの読み込みなど（ここではリストに項目を足し、案内を表示）
     ui.set_items("items", ui.items_of("items") + ["もも"])
-    ui.set("result", "名前を入れて「あいさつ」を押してください")
+    ui.set("result", "読み込み中…")
+    ui.every(100, loading)  # 100ミリ秒ごとに loading(ui) を呼ぶ
+
+
+def loading(ui):
+    # タイマーの例: 進捗バーを進め、100% になったら止める
+    ui.set("bar", ui.get("bar") + 5)
+    if ui.get("bar") >= 100:
+        ui.cancel(loading)
+        ui.set("result", "名前を入れて「あいさつ」を押してください")
 
 
 def shutdown(ui):
