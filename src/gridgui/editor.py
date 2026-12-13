@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """方眼GUIエディタ: 方眼紙に部品を置いて GUI のレイアウトを作る
 
-使い方:  uv run python editor.py [layout.json]
+使い方:  uv run gridgui-editor [layout.json]
   1. 左の一覧から部品を選ぶ → 方眼をクリック（またはドラッグで大きさ指定）
   2. 「▶ 選択・移動」で部品をドラッグ移動、右下の■をドラッグで大きさ変更
   3. パネル/タブはダブルクリックで中身を編集
@@ -15,9 +15,8 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-import core
+from gridgui import core
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 COLORS = {
     "label": "#f4f4f4", "button": "#cfe3ff", "entry": "#ffffff", "display": "#fff6c8",
     "checkbox": "#e8f5e1", "combobox": "#e9ddff", "listbox": "#ffe3d1", "text": "#ffffff",
@@ -580,7 +579,7 @@ class Editor:
         problems = core.validate(self.doc)
         if problems:
             self.err("このレイアウトには問題があります:\n" + "\n".join(problems[:8]))
-        subprocess.Popen([sys.executable, os.path.join(HERE, "runner.py"), self.path])
+        subprocess.Popen([sys.executable, "-m", "gridgui.runner", self.path])
         self.msg.set("実行しました（別ウィンドウ）")
 
     def quit(self):

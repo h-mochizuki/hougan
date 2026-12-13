@@ -1,4 +1,4 @@
-"""runner.py（実行側）のテスト。画面（X11 / WSLg）が無い環境ではスキップする。"""
+"""gridgui.runner（実行側）のテスト。画面（X11 / WSLg）が無い環境ではスキップする。"""
 
 import threading
 import time
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-import runner
+from gridgui import runner
 
-ROOT = Path(__file__).resolve().parent.parent
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
 @pytest.fixture
@@ -131,7 +131,7 @@ def test_close_still_closes_when_shutdown_fails(root, ui, errors):
 
 
 def test_load_handlers_finds_layout_named_file():
-    mod = runner.load_handlers(str(ROOT / "sample.json"), None)
+    mod = runner.load_handlers(str(EXAMPLES / "sample.json"), None)
     assert hasattr(mod, "on_greet")
 
 

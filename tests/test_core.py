@@ -1,13 +1,13 @@
-"""core.py（レイアウトデータの扱い）のテスト。画面は使わない。"""
+"""gridgui.core（レイアウトデータの扱い）のテスト。画面は使わない。"""
 
 import json
 from pathlib import Path
 
 import pytest
 
-import core
+from gridgui import core
 
-ROOT = Path(__file__).resolve().parent.parent
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
 def widget(wid, x, y, w, h, t="button"):
@@ -188,5 +188,5 @@ def test_save_then_load_roundtrip_keeps_japanese(tmp_path):
 
 
 def test_sample_json_is_valid():
-    doc = core.load(ROOT / "sample.json")
+    doc = core.load(EXAMPLES / "sample.json")
     assert core.validate(doc) == []

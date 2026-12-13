@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """方眼GUI 実行側: レイアウトJSONを読んで、固定サイズのウィンドウを作る
 
-使い方:  uv run python runner.py sample.json [--handlers my_handlers.py]
+使い方:  uv run gridgui-run examples/sample.json [--handlers my_handlers.py]
 ボタンなどの動作は handlers ファイルに  def on_<部品のid>(ui):  と書く。
   ui.get("name")        値を読む
   ui.set("result", "x") 値を書く
@@ -26,7 +26,7 @@ import tkinter as tk
 import traceback
 from tkinter import messagebox, ttk
 
-import core
+from gridgui import core
 
 PAD = 2  # 部品の周りの余白(px)
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)

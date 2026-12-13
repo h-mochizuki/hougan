@@ -13,7 +13,7 @@ uv python install                                    # 最新安定版の Python
 uv run python -c "import tkinter; print(tkinter.TkVersion)"   # 9.0 などと出れば OK
 ```
 
-- アプリは `uv run python editor.py sample.json` のように起動する
+- アプリは `uv run gridgui-editor examples/sample.json` のように起動する
 - WSLg（Windows 11、または WSLg 対応の Windows 10）なら、追加設定なしでウィンドウが表示される
 - 日本語入力を使うには 3-6 の `XLOCALEDIR` の設定が必須（uv の Python 固有）
 

@@ -6,6 +6,14 @@ readme = "README.md"
 requires-python = ">=3.15"
 dependencies = []
 
+[project.scripts]
+gridgui-editor = "gridgui.editor:main"
+gridgui-run = "gridgui.runner:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
@@ -14,6 +22,7 @@ dev = [
 
 [tool.ruff]
 line-length = 100
+src = ["src"]
 
 [tool.ruff.lint]
 # E/W: pycodestyle, F: pyflakes, I: import の並び, B: バグになりやすい書き方, UP: 古い書き方
@@ -21,4 +30,4 @@ select = ["E", "W", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = ["examples"]  # sample_handlers をテストから import するため

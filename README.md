@@ -13,8 +13,18 @@ WSL2 は Windows 11（または WSLg 対応の Windows 10）なら、そのま�
 
 ## 使い方
 ```
-uv run python editor.py sample.json     # エディタ（ファイル名は省略可）
-uv run python runner.py sample.json     # 実行だけする（エディタの F5 でも同じ）
+uv run gridgui-editor examples/sample.json     # エディタ（ファイル名は省略可）
+uv run gridgui-run examples/sample.json        # 実行だけする（エディタの F5 でも同じ）
+```
+初回の `uv run` で仮想環境（.venv）が作られ、gridgui がそこにインストールされます。
+
+### ファイル構成
+```
+src/gridgui/   本体（core: レイアウトデータ / editor: エディタ / runner: 実行側）
+examples/      サンプル（sample.json と、その動作 sample_handlers.py）
+tests/         テスト
+tools/         環境設定用の補助スクリプト（docs/wsl2-setup.md 参照）
+docs/          ドキュメント
 ```
 
 ### エディタの操作
@@ -26,7 +36,7 @@ uv run python runner.py sample.json     # 実行だけする（エディタの F
 
 ### 動作をつける
 `<レイアウト名>_handlers.py`（または handlers.py）に `def on_<部品id>(ui):` を書くと、ボタン等の操作で呼ばれます。
-`ui.get("id")` / `ui.set("id", 値)` / `ui.set_items("id", [...])`。例は sample_handlers.py。
+`ui.get("id")` / `ui.set("id", 値)` / `ui.set_items("id", [...])`。例は examples/sample_handlers.py。
 
 画面の始まりと終わりの処理も書けます（どちらも省略可）。
 ```python
@@ -60,7 +70,7 @@ def show(ui, result):                         # 終わったら画面側で呼�
 ```
 - 別スレッドで動く関数の中では `ui.get` / `ui.set` を使わない（Tk の部品は画面側のスレッドからしか触れない）
 - 途中経過を画面に出すときは `ui.post(fn, 引数...)` を使う。画面側で `fn(ui, 引数...)` が呼ばれる
-- 例は sample_handlers.py の `on_sb1`（右側の「重い処理」ボタン）
+- 例は examples/sample_handlers.py の `on_sb1`（右側の「重い処理」ボタン）
 
 handlers の中でエラーが起きると、どの関数で何が起きたかをダイアログで知らせます（詳細なトレースバックはターミナルに出ます）。
 - エラーが起きても画面は動き続ける。繰り返しのタイマーはそこで止まる
