@@ -7,7 +7,9 @@
   ui.set("result", "x") 値を書く
 画面の始まりと終わりには次の関数が呼ばれる（どちらも省略可）。
   def startup(ui):   画面ができた直後に1回
-  def shutdown(ui):  × で閉じるとき。False を返すと閉じない
+  def shutdown(ui):  × や ui.close() で閉じるとき。False を返すと閉じない
+ui.close() でプログラムから画面を閉じる（shutdown を通る）。
+handlers の中でエラーが起きると、ダイアログで知らせる（詳細はターミナルに出る）。
 タイマー:  ui.every(ミリ秒, 関数) で繰り返し、ui.after(ミリ秒, 関数) で1回、
   ui.cancel(関数 または 番号) で止める。関数は fn(ui) の形で呼ばれる。
 """
@@ -16,7 +18,8 @@ import importlib.util
 import os
 import sys
 import tkinter as tk
-from tkinter import ttk
+import traceback
+from tkinter import messagebox, ttk
 
 import core
 
@@ -85,6 +88,20 @@ class UI:
         self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
         self.timers = {}  # 番号 -> [関数, tkのafter id]
         self._next_tid = 1
+        self.shutdown = None  # handlers の shutdown(ui)。main で設定する
+
+    def close(self):
+        """画面を閉じる。shutdown(ui) が False を返したら閉じずに False を返す"""
+        if self.shutdown:
+            try:
+                if self.shutdown(self) is False:
+                    return False
+            except Exception as e:
+                # shutdown が壊れていても閉じられるよう、知らせたうえで閉じる
+                report_error(self.root, "shutdown", e)
+        self.cancel_all()
+        self.root.destroy()
+        return True
 
     def get(self, wid):
         t, w, var = self.items[wid]
@@ -167,9 +184,13 @@ class UI:
                 self.timers.pop(tid, None)
             try:
                 fn(self)
-            finally:
-                if repeat and tid in self.timers:  # fn の中で cancel されたら続けない
-                    self.timers[tid][1] = self.root.after(ms, run)
+            except Exception as e:
+                # 繰り返しのタイマーは止める（毎回ダイアログが出続けないように）
+                self.timers.pop(tid, None)
+                report_error(self.root, f"タイマー（{getattr(fn, '__name__', fn)}）", e)
+                return
+            if repeat and tid in self.timers:  # fn の中で cancel されたら続けない
+                self.timers[tid][1] = self.root.after(ms, run)
 
         self.timers[tid] = [fn, self.root.after(ms, run)]
         return tid
@@ -186,7 +207,10 @@ def make_widget(parent, wd, cell, ui, handlers):
     def fire(*_):
         fn = getattr(handlers, "on_" + wid, None) if handlers else None
         if fn:
-            fn(ui)
+            try:
+                fn(ui)
+            except Exception as e:
+                report_error(ui.root, "on_" + wid, e)
 
     var = None
     if t == "label":
@@ -256,6 +280,16 @@ def make_widget(parent, wd, cell, ui, handlers):
             width=wd["w"] * cell - 2 * PAD, height=wd["h"] * cell - 2 * PAD)
 
 
+def report_error(root, where, exc):
+    """handlers のエラーをターミナルに出し、ダイアログでも知らせる"""
+    traceback.print_exception(exc)
+    messagebox.showerror(
+        "エラー",
+        f"{where} でエラーが発生しました。\n\n{type(exc).__name__}: {exc}\n\n"
+        "詳しくはターミナルを見てください。",
+        parent=root)
+
+
 def load_handlers(layout_path, explicit):
     base = os.path.dirname(os.path.abspath(layout_path))
     stem = os.path.splitext(os.path.basename(layout_path))[0]
@@ -279,9 +313,16 @@ def main():
     doc = core.load(args.layout)
     for msg in core.validate(doc):
         print("警告:", msg, file=sys.stderr)
-    handlers = load_handlers(args.layout, args.handlers)
 
     root = tk.Tk()
+    # 上で拾いきれなかった画面処理のエラーも、ダイアログで知らせる
+    root.report_callback_exception = lambda typ, exc, tb: report_error(root, "画面の処理", exc)
+    try:
+        handlers = load_handlers(args.layout, args.handlers)
+    except Exception as e:
+        report_error(root, "handlers ファイルの読み込み", e)
+        handlers = None  # 動作なしで画面だけ出す
+
     root.title(doc["title"])
     cell, p = doc["cell"], doc["panel"]
     W, H = p["cols"] * cell, p["rows"] * cell
@@ -293,17 +334,14 @@ def main():
     build_panel(frame, p, cell, ui, handlers)
 
     startup = getattr(handlers, "startup", None) if handlers else None
-    shutdown = getattr(handlers, "shutdown", None) if handlers else None
+    ui.shutdown = getattr(handlers, "shutdown", None) if handlers else None
 
-    def on_close():
-        if shutdown and shutdown(ui) is False:
-            return
-        ui.cancel_all()
-        root.destroy()
-
-    root.protocol("WM_DELETE_WINDOW", on_close)
+    root.protocol("WM_DELETE_WINDOW", ui.close)
     if startup:
-        startup(ui)
+        try:
+            startup(ui)
+        except Exception as e:
+            report_error(root, "startup", e)
     root.mainloop()
 
 
