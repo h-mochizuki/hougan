@@ -138,7 +138,16 @@ export XLOCALEDIR=/usr/share/X11/locale
 
 ## 補足: この時点での実際の設定状況
 
-- `~/.bashrc` の末尾に 3-4 と同等の設定を追記済み（フォント別名は `~/.local/bin/wslg-xim-font` を呼んでいる）。
-  `~/.bashrc_mine` に移す場合は、二重にならないよう `~/.bashrc` 側の該当ブロックを消す
-- `XLOCALEDIR`（3-6）は `~/.bashrc` には未設定。`~/.bashrc_mine` に移すときに 3-4 のブロックごと入れる
+- 3-1〜3-4、3-6 の設定は `~/.bashrc_mine/lib/40-wslg/41-enable-ja-input.sh` に移した（`~/.bashrc` からは削除済み）
+  - fcitx5-mozc が無ければ apt でインストールし、`~/.config/fcitx5/profile` が無ければ 3-2 の内容で作る
+  - 3-4 の環境変数（`XLOCALEDIR` を含む）の設定、fcitx5 の起動、フォント別名の登録をシェル起動時に行う
+  - フォント別名の登録は、同じディレクトリにコピーした `wslg-xim-font.py`（`tools/wslg_xim_font.py` と同じ内容）を
+    `/usr/bin/python3` で実行している
+  - 有効/無効と配列（jp / us）は `~/.bashrc_mine/config/app-settings.conf` の `enable_ja_input` /
+    `ja_input_keyboard_layout` で切り替える
+    - ただし `ja_input_keyboard_layout` は `~/.config/fcitx5/profile` を新しく作るときだけ使われる
+      （既にあれば手で調整した内容を守るため変更しない）。後から配列を変えるときは、
+      `~/.config/fcitx5/profile` を消してから新しいシェルを開く（または `fcitx5-configtool` で直接変える）
+- uv は `~/.bashrc_mine/lib/10-common/16-enable-uv.sh` で brew からインストールし、最新安定版の Python を入れている
+  （既定の `python3` は apt のまま）
 - `~/.config/fcitx5/profile` は 3-2 の内容で作成済み
