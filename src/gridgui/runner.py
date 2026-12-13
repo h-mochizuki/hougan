@@ -105,6 +105,13 @@ class UI:
             raise UnknownIdError(wid, list(self.items))
         return self.items[wid]
 
+    def _valued_item(self, wid, method):
+        """値を持つ部品だけ返す（パネル／タブは値を持たないので、分かりやすいエラーにする）"""
+        t, w, var = self._item(wid)
+        if t in NO_VALUE_TYPES:
+            raise NoValueError(wid, t, method)
+        return t, w, var
+
     def close(self):
         """画面を閉じる。shutdown(ui) が False を返したら閉じずに False を返す"""
         if self.shutdown:
@@ -119,7 +126,7 @@ class UI:
         return True
 
     def get(self, wid):
-        t, w, var = self._item(wid)
+        t, w, var = self._valued_item(wid, "get")
         if t in ("entry", "display", "combobox"):
             return var.get()
         if t == "checkbox":
@@ -135,7 +142,7 @@ class UI:
         return w.cget("text")  # label / button
 
     def set(self, wid, value):
-        t, w, var = self._item(wid)
+        t, w, var = self._valued_item(wid, "set")
         if t in ("entry", "display", "combobox"):
             var.set(str(value))
         elif t == "checkbox":
@@ -347,6 +354,21 @@ class UnknownIdError(KeyError):
 
     def __str__(self):
         return self.message
+
+
+# 値を持たない部品（中に部品を並べるだけ）
+NO_VALUE_TYPES = ("panel", "tabs")
+
+
+class NoValueError(TypeError):
+    """パネル／タブのように値を持たない部品に ui.get / ui.set を使ったとき"""
+
+    def __init__(self, wid, t, method):
+        name = core.WIDGET_TYPES[t][0]
+        super().__init__(
+            f"'{wid}' は{name}なので値を持ちません（ui.{method} は使えません）。"
+            "中の部品の id を指定してください"
+        )
 
 
 def _did_you_mean(name, candidates):

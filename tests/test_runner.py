@@ -266,3 +266,20 @@ def test_load_handlers_uses_shared_handlers_py(tmp_path):
     (tmp_path / "handlers.py").write_text("def on_x(ui):\n    pass\n", encoding="utf-8")
     mod = runner.load_handlers(str(tmp_path / "screen.json"), None)
     assert hasattr(mod, "on_x")
+
+
+@pytest.mark.parametrize("t", ["panel", "tabs"])
+def test_get_set_on_container_gives_clear_error(root, ui, t):
+    wd = {"id": "side", "type": t, "text": "", "x": 0, "y": 0, "w": 4, "h": 4}
+    core.fix_children(wd)
+    runner.make_widget(root, wd, 32, ui, None)
+    name = core.WIDGET_TYPES[t][0]
+
+    with pytest.raises(TypeError) as e:
+        ui.get("side")
+    assert str(e.value) == (
+        f"'side' は{name}なので値を持ちません（ui.get は使えません）。"
+        "中の部品の id を指定してください"
+    )
+    with pytest.raises(TypeError, match=r"ui\.set は使えません"):
+        ui.set("side", "x")
