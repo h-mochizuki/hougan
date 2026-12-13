@@ -75,6 +75,11 @@ class Editor:
         m.add_cascade(label="編集", menu=e)
         e.add_command(label="元に戻す (Ctrl+Z)", command=self.undo)
         e.add_command(label="選択中の部品を削除 (Delete)", command=self.delete_selected)
+        e.add_separator()
+        e.add_command(label="動作を書く（選択中の部品） (Ctrl+E)", command=self.write_handlers)
+        e.add_command(
+            label="動作をまとめて書く（全部品）", command=lambda: self.write_handlers(every=True)
+        )
         s = tk.Menu(m, tearoff=0)
         m.add_cascade(label="設定", menu=s)
         s.add_command(label="画面のタイトル...", command=self.set_title)
@@ -83,6 +88,7 @@ class Editor:
         self.root.bind("<Control-o>", lambda e: self.open_dialog())
         self.root.bind("<Control-z>", lambda e: self.undo())
         self.root.bind("<F5>", lambda e: self.run())
+        self.root.bind("<Control-e>", lambda e: self.write_handlers())
 
     def build_ui(self):
         top = tk.Frame(self.root)
@@ -149,6 +155,9 @@ class Editor:
         tk.Label(
             box, text="タブの文字は「タブ1,タブ2」\nのようにカンマ区切り", justify="left", fg="#555"
         ).grid(row=7, column=0, columnspan=2)
+        tk.Button(box, text="動作を書く (Ctrl+E)", command=self.write_handlers).grid(
+            row=8, column=0, columnspan=2, pady=2
+        )
 
         ibox = tk.LabelFrame(right, text="中身（パネル／タブ）")
         ibox.pack(fill="x", pady=2)
@@ -627,6 +636,37 @@ class Editor:
             return False
         self.path = path
         return self.save()
+
+    def write_handlers(self, every=False):
+        """handlers ファイルに on_<id>(ui) のひな形を書き足す（選択中の部品、または全部品）"""
+        if every:
+            widgets = list(core.all_widgets(self.doc["panel"]))
+        else:
+            wd = self.sel_widget()
+            if not wd:
+                self.err("動作を書く部品を選んでください")
+                return
+            if wd["type"] not in core.EVENTS:
+                names = "・".join(core.WIDGET_TYPES[t][0] for t in core.EVENTS)
+                self.err(
+                    f"{core.WIDGET_TYPES[wd['type']][0]}は操作で呼ばれる動作がありません。\n"
+                    f"動作を書けるのは {names} です。"
+                )
+                return
+            widgets = [wd]
+        if not self.path and not self.save():  # ファイル名はレイアウトの保存先で決まる
+            return
+        path = core.handlers_path(self.path)
+        added, already = core.add_handler_stubs(path, widgets)
+        name = os.path.basename(path)
+        if added:
+            self.msg.set(
+                f"{name} に {', '.join(added)} を追加しました（エディタで中身を書いてください）"
+            )
+        elif already:
+            self.msg.set(f"{name} には {', '.join(already)} が既にあります")
+        else:
+            self.msg.set("動作を書ける部品がありません")
 
     def run(self):
         if not self.save():

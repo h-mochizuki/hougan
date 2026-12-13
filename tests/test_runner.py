@@ -260,3 +260,9 @@ def test_unknown_id_error_message(root, ui):
     with pytest.raises(KeyError) as e:
         ui.get("gret")
     assert str(e.value) == "id 'gret' の部品はレイアウトにありません（もしかして 'greet'？）"
+
+
+def test_load_handlers_uses_shared_handlers_py(tmp_path):
+    (tmp_path / "handlers.py").write_text("def on_x(ui):\n    pass\n", encoding="utf-8")
+    mod = runner.load_handlers(str(tmp_path / "screen.json"), None)
+    assert hasattr(mod, "on_x")

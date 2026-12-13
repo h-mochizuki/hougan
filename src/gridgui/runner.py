@@ -392,20 +392,13 @@ def report_error(root, where, exc):
 
 
 def load_handlers(layout_path, explicit):
-    base = os.path.dirname(os.path.abspath(layout_path))
-    stem = os.path.splitext(os.path.basename(layout_path))[0]
-    cands = (
-        [explicit]
-        if explicit
-        else [os.path.join(base, stem + "_handlers.py"), os.path.join(base, "handlers.py")]
-    )
-    for path in cands:
-        if path and os.path.exists(path):
-            spec = importlib.util.spec_from_file_location("handlers", path)
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            return mod
-    return None
+    path = explicit or core.handlers_path(layout_path)
+    if not os.path.exists(path):
+        return None
+    spec = importlib.util.spec_from_file_location("handlers", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def main():

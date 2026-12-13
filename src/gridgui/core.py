@@ -11,6 +11,8 @@ x, y, w, h はすべて「マス」単位。
 """
 
 import json
+import os
+import re
 
 # type: (表示名, 最小の横マス, 最小の縦マス, 初期の文字)
 WIDGET_TYPES = {
@@ -164,3 +166,71 @@ def load(path):
 def save(path, doc):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
+
+
+# ---------------------------------------------------------------- handlers のひな形
+# 操作したときに on_<id>(ui) が呼ばれる部品と、呼ばれるタイミング（runner の make_widget と対応）
+EVENTS = {
+    "button": "押されたとき",
+    "entry": "Enter キーが押されたとき",
+    "checkbox": "チェックが切り替わったとき",
+    "combobox": "項目が選ばれたとき",
+    "listbox": "項目が選ばれたとき",
+}
+
+
+def handlers_path(layout_path):
+    """レイアウト（xxx.json）に対応する handlers ファイルのパス。
+    同じフォルダの xxx_handlers.py、無ければ handlers.py。どちらも無ければ xxx_handlers.py。"""
+    folder = os.path.dirname(os.path.abspath(layout_path))
+    stem = os.path.splitext(os.path.basename(layout_path))[0]
+    own = os.path.join(folder, stem + "_handlers.py")
+    shared = os.path.join(folder, "handlers.py")
+    if not os.path.exists(own) and os.path.exists(shared):
+        return shared
+    return own
+
+
+def handler_stub(wd):
+    """部品 wd 用の on_<id>(ui) のひな形（関数1つ分の文字列）"""
+    wid, t = wd["id"], wd["type"]
+    name = WIDGET_TYPES[t][0]
+    text = wd.get("text", "")
+    shown = f"「{text}」" if text and t in ("button", "checkbox") else ""
+    body = {
+        "button": "    pass",
+        "checkbox": f'    checked = ui.get("{wid}")  # True / False\n    pass',
+    }.get(t, f'    value = ui.get("{wid}")  # 入力・選択された値\n    pass')
+    return f"def on_{wid}(ui):\n    # {name}{shown}: {EVENTS[t]}に呼ばれる\n{body}\n"
+
+
+def add_handler_stubs(path, widgets):
+    """handlers ファイル path に、まだ無い on_<id>(ui) のひな形を書き足す（無ければ作る）。
+    操作で呼ばれない部品は対象外。(追加した関数名のリスト, 既にあった関数名のリスト) を返す。"""
+    exists = os.path.exists(path)
+    if exists:
+        with open(path, encoding="utf-8") as f:
+            src = f.read()
+    else:
+        stem = os.path.basename(path).removesuffix(".py").removesuffix("_handlers")
+        src = (
+            f'"""{stem}.json 用の動作。on_<部品id>(ui) が、その部品の操作で呼ばれる。\n'
+            "ui.get(id) で値を読み、ui.set(id, 値) で書く。\n"
+            '詳しくは README の「動作をつける」を参照。"""\n'
+        )
+    defined = set(re.findall(r"^def (on_\w+)\s*\(", src, re.MULTILINE))
+    added, already = [], []
+    for wd in widgets:
+        if wd["type"] not in EVENTS:
+            continue
+        fname = "on_" + wd["id"]
+        if fname in defined:
+            already.append(fname)
+            continue
+        src = src.rstrip("\n") + "\n\n\n" + handler_stub(wd)
+        defined.add(fname)
+        added.append(fname)
+    if added:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(src)
+    return added, already

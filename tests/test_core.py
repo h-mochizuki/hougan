@@ -190,3 +190,59 @@ def test_save_then_load_roundtrip_keeps_japanese(tmp_path):
 def test_sample_json_is_valid():
     doc = core.load(EXAMPLES / "sample.json")
     assert core.validate(doc) == []
+
+
+# --- handlers のひな形 ----------------------------------------------------
+
+
+def test_handlers_path_prefers_layout_named_file(tmp_path):
+    layout = tmp_path / "screen.json"
+    assert core.handlers_path(layout) == str(tmp_path / "screen_handlers.py")  # どちらも無い
+
+    (tmp_path / "handlers.py").write_text("", encoding="utf-8")
+    assert core.handlers_path(layout) == str(tmp_path / "handlers.py")  # 共通の handlers.py
+
+    (tmp_path / "screen_handlers.py").write_text("", encoding="utf-8")
+    assert core.handlers_path(layout) == str(tmp_path / "screen_handlers.py")  # 専用が優先
+
+
+def test_add_handler_stubs_creates_file_and_skips_non_event_widgets(tmp_path):
+    path = tmp_path / "screen_handlers.py"
+    widgets = [
+        {**widget("ok", 0, 0, 2, 1), "text": "OK"},
+        widget("name", 0, 1, 3, 1, t="entry"),
+        {**widget("agree", 0, 2, 2, 1, t="checkbox"), "text": "同意する"},
+        widget("title", 0, 3, 1, 1, t="label"),  # 操作の無い部品は対象外
+    ]
+
+    added, already = core.add_handler_stubs(path, widgets)
+
+    assert (added, already) == (["on_ok", "on_name", "on_agree"], [])
+    src = path.read_text(encoding="utf-8")
+    assert src.startswith('"""screen.json 用の動作。')
+    assert "# ボタン「OK」: 押されたときに呼ばれる" in src
+    assert 'value = ui.get("name")' in src
+    assert 'checked = ui.get("agree")' in src
+    assert "on_title" not in src
+    compile(src, str(path), "exec")  # Python として正しい
+
+
+def test_add_handler_stubs_keeps_existing_code(tmp_path):
+    path = tmp_path / "screen_handlers.py"
+    path.write_text("def on_ok(ui):\n    ui.set('x', 1)  # 書いた中身\n", encoding="utf-8")
+
+    added, already = core.add_handler_stubs(
+        path, [widget("ok", 0, 0, 2, 1), widget("cancel", 2, 0, 2, 1)]
+    )
+
+    assert (added, already) == (["on_cancel"], ["on_ok"])
+    src = path.read_text(encoding="utf-8")
+    assert src.startswith("def on_ok(ui):\n    ui.set('x', 1)  # 書いた中身\n")
+    assert src.count("def on_ok(") == 1
+    compile(src, str(path), "exec")
+
+
+def test_add_handler_stubs_does_not_create_file_when_nothing_to_add(tmp_path):
+    path = tmp_path / "screen_handlers.py"
+    assert core.add_handler_stubs(path, [widget("t", 0, 0, 1, 1, t="label")]) == ([], [])
+    assert not path.exists()
