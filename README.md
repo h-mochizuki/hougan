@@ -22,6 +22,11 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 uv python install
 ```
 
+Python 3.11 以上で動きます。uv の Python を使えば tkinter の準備はいりません。
+システムの Python（Ubuntu の `/usr/bin/python3` など）を使う場合は、tkinter（Ubuntu なら `python3-tk`）も必要です。
+`ModuleNotFoundError: No module named 'tkinter'` と出たら、uv の Python を使うよう
+`uv run --managed-python gridgui-run ...` のように実行するか、`.venv` を消してから `uv run` し直してください。
+
 > **WSL2 の場合**: Windows 11（または WSLg 対応の Windows 10）なら、そのままウィンドウが表示されます。
 > 日本語が文字化けする・日本語入力ができないときは [docs/wsl2-setup.md](docs/wsl2-setup.md) を見てください。
 
@@ -164,4 +169,10 @@ uv run ruff format .   # コードの整形（README などの Markdown は対�
 ```
 
 main への push と pull request では、GitHub Actions（`.github/workflows/ci.yml`）で
-静的チェック・整形の確認・テストが自動で実行されます。
+静的チェック・整形の確認と、Python 3.11〜3.15 それぞれでのテストが自動で実行されます。
+
+手元で別の版のテストをするときは、いつもの `.venv` を変えないよう、別の場所に環境を作ります。
+
+```bash
+UV_PROJECT_ENVIRONMENT=/tmp/venv311 uv run --managed-python --python 3.11 pytest
+```

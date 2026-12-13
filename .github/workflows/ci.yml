@@ -8,6 +8,16 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # 1 つの版で失敗しても、ほかの版の結果も見る
+      matrix:
+        # pyproject.toml の requires-python の下限から最新まで
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    name: Python ${{ matrix.python }}
+    env:
+      UV_PYTHON: ${{ matrix.python }}  # uv sync / uv run が使う Python の版
+      # tkinter の入っていないシステムの Python を選ばないよう、uv が管理する Python だけを使う
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@v7
 
@@ -23,9 +33,11 @@ jobs:
         run: uv sync --locked
 
       - name: Lint
+        if: matrix.python == '3.15'  # 静的チェックと整形は版によらないので 1 回だけ
         run: uv run ruff check .
 
       - name: Format
+        if: matrix.python == '3.15'  # 静的チェックと整形は版によらないので 1 回だけ
         run: uv run ruff format --check .
 
       - name: Test
