@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 """方眼GUIエディタ: 方眼紙に部品を置いて GUI のレイアウトを作る
 
-使い方:  uv run gridgui-editor [layout.json]
+使い方:  uv run hougan edit [layout.json]
   1. 左の一覧から部品を選ぶ → 方眼をクリック（またはドラッグで大きさ指定）
   2. 「▶ 選択・移動」で部品をドラッグ移動、右下の■をドラッグで大きさ変更
   3. パネル/タブはダブルクリックで中身を編集
@@ -16,7 +15,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from gridgui import core
+from hougan import core
 
 COLORS = {
     "label": "#f4f4f4",
@@ -757,7 +756,7 @@ class Editor:
         problems = core.validate(self.doc)
         if problems:
             self.err("このレイアウトには問題があります:\n" + "\n".join(problems[:8]))
-        subprocess.Popen([sys.executable, "-m", "gridgui.runner", self.path])
+        subprocess.Popen([sys.executable, "-m", "hougan", "run", self.path])
         self.msg.set("実行しました（別ウィンドウ）")
 
     def quit(self):
@@ -765,11 +764,8 @@ class Editor:
             self.root.destroy()
 
 
-def main():
+def open_editor(path=None):
+    """エディタを開き、閉じるまで待つ（hougan edit）"""
     root = tk.Tk()
-    Editor(root, sys.argv[1] if len(sys.argv) > 1 else None)
+    Editor(root, path)
     root.mainloop()
-
-
-if __name__ == "__main__":
-    main()

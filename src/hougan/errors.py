@@ -5,7 +5,7 @@ import tkinter as tk
 import traceback
 from tkinter import messagebox
 
-from gridgui import core
+from hougan import core
 
 # 値を持たない部品（中に部品を並べるだけ）
 NO_VALUE_TYPES = ("panel", "tabs")

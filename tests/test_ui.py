@@ -1,4 +1,4 @@
-"""実行側（gridgui.ui / screen / widgets）のテスト。画面が無い環境ではスキップする。"""
+"""実行側（hougan.ui / screen / widgets）のテスト。画面が無い環境ではスキップする。"""
 
 import threading
 import time
@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from gridgui import core, screen, widgets
-from gridgui import errors as error_mod
-from gridgui import ui as ui_mod
-from gridgui.ui import UI
+from hougan import core, screen, widgets
+from hougan import errors as error_mod
+from hougan import ui as ui_mod
+from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 

@@ -1,9 +1,10 @@
-# 方眼GUI（gridgui）
+# 方眼GUI（hougan）
 
 方眼紙に部品を並べるように GUI の画面を作り、Python で動作をつけて動かすツールです。
+名前の hougan は「方眼（ほうがん）」から来ています。
 
-- **エディタ**（`gridgui-editor`）: マス目の上にボタンや入力欄を置いて、画面のレイアウトを作る
-- **実行側**（`gridgui-run`）: 作ったレイアウトを画面として表示し、Python で書いた動作（handlers）を動かす
+- **エディタ**（`hougan edit`）: マス目の上にボタンや入力欄を置いて、画面のレイアウトを作る
+- **実行側**（`hougan run`）: 作ったレイアウトを画面として表示し、Python で書いた動作（handlers）を動かす
 
 Python の標準ライブラリ（tkinter）だけで動きます。
 
@@ -25,7 +26,7 @@ uv python install
 Python 3.11 以上で動きます。uv の Python を使えば tkinter の準備はいりません。
 システムの Python（Ubuntu の `/usr/bin/python3` など）を使う場合は、tkinter（Ubuntu なら `python3-tk`）も必要です。
 `ModuleNotFoundError: No module named 'tkinter'` と出たら、uv の Python を使うよう
-`uv run --managed-python gridgui-run ...` のように実行するか、`.venv` を消してから `uv run` し直してください。
+`uv run --managed-python hougan run ...` のように実行するか、`.venv` を消してから `uv run` し直してください。
 
 > **WSL2 の場合**: Windows 11（または WSLg 対応の Windows 10）なら、そのままウィンドウが表示されます。
 > 日本語が文字化けする・日本語入力ができないときは [docs/wsl2-setup.md](docs/wsl2-setup.md) を見てください。
@@ -35,8 +36,8 @@ Python 3.11 以上で動きます。uv の Python を使えば tkinter の準備
 このフォルダで次を実行します（初回は仮想環境 `.venv` が作られます）。
 
 ```bash
-uv run gridgui-run examples/sample.json       # サンプル画面を動かす
-uv run gridgui-editor examples/sample.json    # サンプルをエディタで開く
+uv run hougan run examples/sample.json     # サンプル画面を動かす
+uv run hougan edit examples/sample.json    # サンプルをエディタで開く
 ```
 
 サンプルでは、あいさつ・リストへの追加・タイマー・時間のかかる処理（右の「重い処理」）・
@@ -44,7 +45,7 @@ uv run gridgui-editor examples/sample.json    # サンプルをエディタで�
 
 ### 3. 自分の画面を作る
 
-1. **画面を作る**: `uv run gridgui-editor` でエディタを開き、左の一覧から部品を選んで方眼に置く
+1. **画面を作る**: `uv run hougan edit` でエディタを開き、左の一覧から部品を選んで方眼に置く
 2. **id を付ける**: 部品を選び、右の欄で `id`（例: `greet`）と文字を入れて「適用」。id は動作から部品を呼ぶ名前になる
 3. **保存する**: Ctrl+S で `screen.json` のように保存する
 4. **動作を書く**: ボタンを選んで「動作を書く」（Ctrl+E）を押すと、同じフォルダの `screen_handlers.py` にひな形ができるので、中身を書く
@@ -55,7 +56,7 @@ uv run gridgui-editor examples/sample.json    # サンプルをエディタで�
        ui.set("result", f"こんにちは、{name}さん")   # id が result の表示欄に書く
    ```
 
-5. **動かす**: エディタで F5（または `uv run gridgui-run screen.json`）
+5. **動かす**: エディタで F5（または `uv run hougan run screen.json`）
 
 ## エディタの操作
 
@@ -97,7 +98,7 @@ uv run gridgui-editor examples/sample.json    # サンプルをエディタで�
 数値入力・スライダーの文字の欄には、範囲を「最小,最大」（例: `1,10`）で書きます。
 
 入力欄と複数行入力は `on_<id>_change`（文字が変わるたびに）、リストは `on_<id>_double`（ダブルクリック）も使えます。
-`uv run gridgui-run examples/widgets.json` で、これらの部品とイベントを試せます。
+`uv run hougan run examples/widgets.json` で、これらの部品とイベントを試せます。
 
 ## 動作（handlers）で使える機能
 
@@ -149,7 +150,8 @@ handlers の中でエラーが起きたときや、id の書き間違い（`on_g
 ## ファイル構成
 
 ```
-src/gridgui/   本体
+src/hougan/    本体
+  cli.py         コマンド hougan（edit / run）の入り口
   core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり）
   editor.py      エディタ
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）

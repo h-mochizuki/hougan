@@ -1,6 +1,6 @@
 """画面（ウィンドウ）を1つ開く: レイアウトを読み、handlers をつなぎ、startup を呼ぶ
 
-メイン画面（gridgui-run）も、ui.open / ui.open_modal で開く画面も、ここの open_window で作る。
+メイン画面（hougan run）も、ui.open / ui.open_modal で開く画面も、ここの open_window で作る。
 """
 
 import importlib.util
@@ -9,9 +9,9 @@ import sys
 import tkinter as tk
 from tkinter import messagebox
 
-from gridgui import core, errors
-from gridgui.ui import UI
-from gridgui.widgets import build_panel
+from hougan import core, errors
+from hougan.ui import UI
+from hougan.widgets import build_panel
 
 
 def load_handlers(layout_path, explicit=None):

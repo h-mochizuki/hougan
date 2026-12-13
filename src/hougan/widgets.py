@@ -3,7 +3,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from gridgui import core, errors
+from hougan import core, errors
 
 PAD = 2  # 部品の周りの余白(px)
 

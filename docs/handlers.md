@@ -7,7 +7,7 @@
 
 - レイアウトと同じフォルダの `<レイアウト名>_handlers.py` を自動で読み込む
   （例: `screen.json` → `screen_handlers.py`）。無ければ同じフォルダの `handlers.py`
-- 別のファイルを使うときは `gridgui-run screen.json --handlers my_handlers.py`
+- 別のファイルを使うときは `hougan run screen.json --handlers my_handlers.py`
 - ひな形はエディタで作れる（部品を選んで「動作を書く」/ Ctrl+E、編集メニューの「動作をまとめて書く（全部品）」）。
   ファイルが無ければ作り、既にある関数には手を付けない
 - エディタで部品の id を変えると、handlers の中の古い id を書き換えるか聞かれる。書き換えるのは次の 2 つだけ
@@ -104,7 +104,7 @@ def shutdown(ui):
 - `ui.set_items` / `ui.items_of` は選択肢・リスト・ラジオだけ。ほかの部品では何もしない / `[]` を返す
 - `ui.set_items` で項目を入れ替えると、リストの選択は外れる。選択肢は表示中の文字がそのまま残る。
   ラジオは選ばれていた項目が無くなれば先頭の項目を選ぶ
-- 例は examples/widgets_handlers.py（`uv run gridgui-run examples/widgets.json`）
+- 例は examples/widgets_handlers.py（`uv run hougan run examples/widgets.json`）
 - `ui.values()` の結果は JSON に保存でき、読み込んだものを `ui.set_values` で戻せる（例は examples/sample_handlers.py の `on_sb4` / `on_sb5`）。
   `ui.open_modal` で開いた画面から `ui.close(ui.values())` のように入力内容を返すのにも使える
 

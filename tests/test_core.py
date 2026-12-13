@@ -1,11 +1,11 @@
-"""gridgui.core（レイアウトデータの扱い）のテスト。画面は使わない。"""
+"""hougan.core（レイアウトデータの扱い）のテスト。画面は使わない。"""
 
 import json
 from pathlib import Path
 
 import pytest
 
-from gridgui import core
+from hougan import core
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 

@@ -1,4 +1,4 @@
-"""gridgui.editor のテスト（動作のひな形づくり）。画面が無い環境ではスキップする。"""
+"""hougan.editor のテスト（動作のひな形づくり）。画面が無い環境ではスキップする。"""
 
 import shutil
 import tkinter as tk
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from gridgui import editor, screen
+from hougan import editor, screen
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 

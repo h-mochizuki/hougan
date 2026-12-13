@@ -13,7 +13,7 @@ uv python install                                    # 最新安定版の Python
 uv run python -c "import tkinter; print(tkinter.TkVersion)"   # 9.0 などと出れば OK
 ```
 
-- アプリは `uv run gridgui-editor examples/sample.json` のように起動する
+- アプリは `uv run hougan edit examples/sample.json` のように起動する
 - WSLg（Windows 11、または WSLg 対応の Windows 10）なら、追加設定なしでウィンドウが表示される
 - 日本語入力を使うには 3-6 の `XLOCALEDIR` の設定が必須（uv の Python 固有）
 
@@ -93,8 +93,8 @@ export GTK_IM_MODULE=fcitx
 export QT_IM_MODULE=fcitx
 # WSLg では wayland を無効にしないと、起動直後に fcitx5 が終了する
 if ! pgrep -x fcitx5 >/dev/null; then fcitx5 -d --disable=wayland,waylandim >/dev/null 2>&1; fi
-# Tk が XIM を使うのに必要なフォント別名を登録（3-3）。パスは gridgui を置いた場所に合わせる
-python3 /path/to/gridgui/tools/wslg_xim_font.py 2>/dev/null
+# Tk が XIM を使うのに必要なフォント別名を登録（3-3）。パスは hougan を置いた場所に合わせる
+python3 /path/to/hougan/tools/wslg_xim_font.py 2>/dev/null
 # uv の Python で XIM を使えるようにする（3-6）
 export XLOCALEDIR=/usr/share/X11/locale
 ```
@@ -146,5 +146,5 @@ export XLOCALEDIR=/usr/share/X11/locale
 - **`~/.config/fcitx5/profile` は無いときだけ作る**: 既にあれば、`fcitx5-configtool` などで手で調整した内容を守るため上書きしない。
   キーボード配列（jp / us）を後から変えるときは、このファイルを消してから新しいシェルを開くか、`fcitx5-configtool` で直接変える
 - **フォント別名のスクリプト**（3-3）: ctypes で X11 を呼ぶだけで tkinter は使わないので、どの Python 3 でも動く。
-  gridgui の置き場所に依存させたくなければ、`~/.local/bin/` などにコピーして使う
+  hougan の置き場所に依存させたくなければ、`~/.local/bin/` などにコピーして使う
 - **`XLOCALEDIR`**（3-6）: システムの libX11 にとっては既定値と同じなので、uv を使わない環境で設定しても害はない

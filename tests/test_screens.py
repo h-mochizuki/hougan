@@ -5,7 +5,7 @@ import tkinter as tk
 
 import pytest
 
-from gridgui import core, screen
+from hougan import core, screen
 
 
 def write_screen(folder, name, handlers_src=None, widgets=()):

@@ -6,7 +6,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
-from gridgui import errors
+from hougan import errors
 
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
@@ -202,7 +202,7 @@ class UI:
         return child.result
 
     def _open_child(self, layout, data):
-        from gridgui import screen  # screen が UI を使うので、ここで読み込む
+        from hougan import screen  # screen が UI を使うので、ここで読み込む
 
         path = layout
         if not os.path.isabs(path) and self.layout_path:
