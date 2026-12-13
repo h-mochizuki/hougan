@@ -1,0 +1,7 @@
+[project]
+name = "gridgui"
+version = "0.1.0"
+description = "方眼紙に部品を置いてGUIを作るエディタと、作ったGUIを動かす実行側（tkinter のみ）"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = []
