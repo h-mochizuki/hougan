@@ -3,17 +3,19 @@
 方眼紙に部品を置いてGUIを作るエディタと、作ったGUIを動かす実行側です。Python標準ライブラリ(tkinter)だけで動きます。
 
 ## 準備
-- Windows: python.org の Python を入れる（tkinter 同梱）
-- Linux / WSL2:  `sudo apt update && sudo apt install -y python3 python3-tk`
-  - WSL2 は Windows 11（または WSLg 対応の Windows 10）なら、そのままウィンドウが出ます
-  - WSL2 で日本語が文字化けする・日本語入力ができない場合は [docs/wsl2-setup.md](docs/wsl2-setup.md) を参照
+[uv](https://docs.astral.sh/uv/) で Python を入れて動かします（uv の Python には tkinter が同梱されているので、別途インストールは不要）。
+- Linux / WSL2: `curl -LsSf https://astral.sh/uv/install.sh | sh`（brew なら `brew install uv`）
+- Windows: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+- その後 `uv python install` で Python を入れる
+
+WSL2 は Windows 11（または WSLg 対応の Windows 10）なら、そのままウィンドウが出ます。
+日本語が文字化けする・日本語入力ができない場合は [docs/wsl2-setup.md](docs/wsl2-setup.md) を参照。
 
 ## 使い方
 ```
-python3 editor.py sample.json     # エディタ（ファイル名は省略可）
-python3 runner.py sample.json     # 実行だけする（エディタの F5 でも同じ）
+uv run python editor.py sample.json     # エディタ（ファイル名は省略可）
+uv run python runner.py sample.json     # 実行だけする（エディタの F5 でも同じ）
 ```
-Windows では `python` または `py` を使ってください。
 
 ### エディタの操作
 1. 左の一覧から部品を選び、方眼をクリック（最小サイズで配置）かドラッグ（大きさ指定）

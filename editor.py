@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """方眼GUIエディタ: 方眼紙に部品を置いて GUI のレイアウトを作る
 
-使い方:  python3 editor.py [layout.json]
+使い方:  uv run python editor.py [layout.json]
   1. 左の一覧から部品を選ぶ → 方眼をクリック（またはドラッグで大きさ指定）
   2. 「▶ 選択・移動」で部品をドラッグ移動、右下の■をドラッグで大きさ変更
   3. パネル/タブはダブルクリックで中身を編集
