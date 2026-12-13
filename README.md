@@ -6,6 +6,7 @@
 - Windows: python.org の Python を入れる（tkinter 同梱）
 - Linux / WSL2:  `sudo apt update && sudo apt install -y python3 python3-tk`
   - WSL2 は Windows 11（または WSLg 対応の Windows 10）なら、そのままウィンドウが出ます
+  - 日本語が文字化け（□ 表示）する場合は、日本語フォントを入れる: `sudo apt install -y fonts-noto-cjk`
 
 ## 使い方
 ```
