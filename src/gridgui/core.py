@@ -217,7 +217,7 @@ def add_handler_stubs(path, widgets):
         src = (
             f'"""{stem}.json 用の動作。on_<部品id>(ui) が、その部品の操作で呼ばれる。\n'
             "ui.get(id) で値を読み、ui.set(id, 値) で書く。\n"
-            '詳しくは README の「動作をつける」を参照。"""\n'
+            '詳しくは docs/handlers.md を参照。"""\n'
         )
     defined = set(re.findall(r"^def (on_\w+)\s*\(", src, re.MULTILINE))
     added, already = [], []
