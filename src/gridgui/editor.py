@@ -541,11 +541,49 @@ class Editor:
             return self.err(f"この部品の最小サイズは {mw}×{mh} マスです")
         if not core.can_place(self.cur_panel(), x, y, w, h, wd):
             return self.err("範囲外か、他の部品と重なっています")
+        old_id = wd["id"]
         self.push_undo()
         wd.update(id=new_id, text=v["text"].get(), x=x, y=y, w=w, h=h)
         core.fix_children(wd)
         self.sel_id = new_id
         self.refresh()
+        if new_id != old_id:
+            self.rename_in_handlers(old_id, new_id)
+
+    def rename_in_handlers(self, old_id, new_id):
+        """id を変えたとき、handlers ファイルの on_<id> と ui.get("id") などを書き換えるか聞く"""
+        if not self.path:
+            return
+        path = core.handlers_path(self.path)
+        if not os.path.exists(path):
+            return
+        with open(path, encoding="utf-8") as f:
+            src = f.read()
+        new_src, n_func, n_call = core.rename_id_in_source(src, old_id, new_id)
+        if n_func + n_call == 0:
+            return
+        name = os.path.basename(path)
+        if core.defines_handler(src, new_id) and core.defines_handler(src, old_id):
+            self.err(
+                f"{name} に on_{new_id} が既にあるため、書き換えませんでした。\n"
+                f"on_{old_id} は手で直してください。"
+            )
+            return
+        if not messagebox.askyesno(
+            "handlers も直しますか？",
+            f"{name} の中の id '{old_id}' を '{new_id}' に書き換えますか？\n\n"
+            f"・関数名 on_{old_id}（呼び出しを含む）: {n_func} か所\n"
+            f'・ui.get("{old_id}") などの id: {n_call} か所',
+            parent=self.root,
+        ):
+            self.msg.set(f"{name} は書き換えませんでした（実行すると on_{old_id} が警告されます）")
+            return
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new_src)
+        self.msg.set(
+            f"{name} の '{old_id}' を '{new_id}' に書き換えました（{n_func + n_call} か所）。"
+            "レイアウトも保存してください"
+        )
 
     def apply_inner(self):
         wd = self.sel_widget()

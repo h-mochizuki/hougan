@@ -98,3 +98,65 @@ def test_duplicate_without_selection(ed):
     ed.duplicate_selected()
     assert ed.msg.get() == "複製する部品を選んでください"
     assert ed.undo_stack == []
+
+
+# --- id を変えたときの handlers の書き換え --------------------------------
+
+
+def rename(ed, old, new, answer, monkeypatch):
+    asked = []
+    monkeypatch.setattr(
+        editor.messagebox, "askyesno", lambda t, msg, **k: asked.append(msg) or answer
+    )
+    ed.sel_id = old
+    ed.update_props()
+    ed.vars["id"].set(new)
+    ed.apply_props()
+    return asked
+
+
+def write_handlers(tmp_path, src):
+    path = tmp_path / "sample_handlers.py"
+    path.write_text(src, encoding="utf-8")
+    return path
+
+
+def test_rename_id_updates_handlers_when_confirmed(ed, tmp_path, monkeypatch):
+    path = write_handlers(tmp_path, 'def on_greet(ui):\n    ui.set("result", ui.get("name"))\n')
+
+    asked = rename(ed, "greet", "hello", True, monkeypatch)
+
+    assert len(asked) == 1 and "関数名 on_greet（呼び出しを含む）: 1 か所" in asked[0]
+    assert path.read_text(encoding="utf-8").startswith("def on_hello(ui):")
+    assert "書き換えました" in ed.msg.get()
+    assert "hello" in [w["id"] for w in ed.cur_panel()["widgets"]]
+
+
+def test_rename_id_keeps_handlers_when_declined(ed, tmp_path, monkeypatch):
+    src = "def on_greet(ui):\n    pass\n"
+    path = write_handlers(tmp_path, src)
+    rename(ed, "greet", "hello", False, monkeypatch)
+    assert path.read_text(encoding="utf-8") == src
+    assert "書き換えませんでした" in ed.msg.get()
+
+
+def test_rename_id_of_display_updates_ui_calls(ed, tmp_path, monkeypatch):
+    path = write_handlers(tmp_path, 'def on_greet(ui):\n    ui.set("result", "x")\n')
+    asked = rename(ed, "result", "message", True, monkeypatch)
+    assert "id: 1 か所" in asked[0]
+    assert 'ui.set("message", "x")' in path.read_text(encoding="utf-8")
+
+
+def test_rename_id_conflict_is_not_rewritten(ed, tmp_path, monkeypatch):
+    src = "def on_greet(ui):\n    pass\n\n\ndef on_hello(ui):\n    pass\n"
+    path = write_handlers(tmp_path, src)
+    asked = rename(ed, "greet", "hello", True, monkeypatch)
+    assert asked == []  # 聞かずに知らせる
+    assert ed.warnings and "既にあるため" in ed.warnings[0]
+    assert path.read_text(encoding="utf-8") == src
+
+
+def test_rename_id_without_handlers_file_asks_nothing(ed, tmp_path, monkeypatch):
+    asked = rename(ed, "greet", "hello", True, monkeypatch)
+    assert asked == []
+    assert not (tmp_path / "sample_handlers.py").exists()

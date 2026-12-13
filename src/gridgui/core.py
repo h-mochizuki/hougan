@@ -276,3 +276,25 @@ def duplicate_widget(doc, panel, wd):
     new["x"], new["y"] = pos
     panel["widgets"].append(new)
     return new
+
+
+# ---------------------------------------------------------------- id の変更を handlers に反映
+# 部品の id を書く ui のメソッド（ui.get("id") など）
+ID_METHODS = ("get", "set", "set_items", "items_of", "values")
+
+
+def rename_id_in_source(src, old, new):
+    """handlers のソース src の中で、部品の id old を new に書き換える。
+    書き換えるのは関数名 on_<old>（呼び出し・参照も含む）と、ui.get("old") のような
+    ui のメソッドの最初の引数の id だけ（ほかの文字列や辞書のキーには触れない）。
+    (新しいソース, 関数名を書き換えた数, ui の呼び出しを書き換えた数) を返す。"""
+    func = re.compile(rf"\bon_{re.escape(old)}\b")
+    src, n_func = func.subn(f"on_{new}", src)
+    call = re.compile(rf"(\bui\.(?:{'|'.join(ID_METHODS)})\(\s*)([\"']){re.escape(old)}\2")
+    src, n_call = call.subn(lambda m: f"{m.group(1)}{m.group(2)}{new}{m.group(2)}", src)
+    return src, n_func, n_call
+
+
+def defines_handler(src, wid):
+    """src に def on_<wid>( があるか"""
+    return re.search(rf"^def on_{re.escape(wid)}\s*\(", src, re.MULTILINE) is not None

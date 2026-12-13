@@ -306,3 +306,54 @@ def test_duplicate_widget_without_space_changes_nothing():
     before = json.dumps(doc)
     assert core.duplicate_widget(doc, doc["panel"], doc["panel"]["widgets"][0]) is None
     assert json.dumps(doc) == before
+
+
+# --- id の変更を handlers に反映 ------------------------------------------
+
+RENAME_SRC = """\
+def on_greet(ui):
+    name = ui.get("name")
+    ui.set('result', name)
+    data = {"name": 1}
+    data.get("name")
+    print("name")
+
+
+def on_name(ui):  # Enter でも同じ
+    on_greet(ui)
+
+
+def on_name_changed(ui):
+    ui.values("name", "result")
+"""
+
+
+def test_rename_id_in_source_renames_function_and_calls():
+    new, n_func, n_call = core.rename_id_in_source(RENAME_SRC, "greet", "hello")
+    assert (n_func, n_call) == (2, 0)
+    assert "def on_hello(ui):" in new
+    assert "    on_hello(ui)" in new  # 呼び出しも変わる
+
+
+def test_rename_id_in_source_only_touches_ui_method_ids():
+    new, n_func, n_call = core.rename_id_in_source(RENAME_SRC, "name", "user")
+    assert (n_func, n_call) == (1, 2)
+    assert "def on_user(ui):" in new
+    assert 'ui.get("user")' in new
+    assert 'ui.values("user", "result")' in new  # 最初の引数
+    assert "def on_name_changed(ui):" in new  # 名前の一部が同じだけの関数はそのまま
+    assert '{"name": 1}' in new  # 辞書のキー
+    assert 'data.get("name")' in new  # ui 以外の get
+    assert 'print("name")' in new  # ただの文字列
+
+
+def test_rename_id_in_source_with_single_quotes():
+    new, _, n_call = core.rename_id_in_source(RENAME_SRC, "result", "out")
+    assert n_call == 1
+    assert "ui.set('out', name)" in new
+
+
+def test_defines_handler():
+    assert core.defines_handler(RENAME_SRC, "greet")
+    assert not core.defines_handler(RENAME_SRC, "result")
+    assert not core.defines_handler(RENAME_SRC, "name_")
