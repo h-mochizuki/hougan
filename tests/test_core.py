@@ -357,3 +357,30 @@ def test_defines_handler():
     assert core.defines_handler(RENAME_SRC, "greet")
     assert not core.defines_handler(RENAME_SRC, "result")
     assert not core.defines_handler(RENAME_SRC, "name_")
+
+
+# --- 追加のイベント ---------------------------------------------------------
+
+
+def test_split_handler_name():
+    ids = ["name", "items", "a_change"]
+    assert core.split_handler_name("on_name", ids) == ("name", None)
+    assert core.split_handler_name("on_name_change", ids) == ("name", "change")
+    assert core.split_handler_name("on_items_double", ids) == ("items", "double")
+    assert core.split_handler_name("on_a_change", ids) == ("a_change", None)  # id そのものを優先
+    assert core.split_handler_name("on_zzz", ids) == (None, None)
+    assert core.split_handler_name("startup", ids) == (None, None)
+
+
+def test_handler_stub_mentions_extra_events():
+    stub = core.handler_stub({"id": "name", "type": "entry", "text": ""})
+    assert "on_name_change(ui)" in stub
+    stub = core.handler_stub({"id": "vol", "type": "scale", "text": "0,10"})
+    assert "_change" not in stub and "動かしたとき" in stub
+
+
+def test_rename_id_in_source_renames_extra_event_handlers():
+    src = "def on_name_change(ui):\n    pass\n\n\ndef on_name_changed(ui):\n    pass\n"
+    new, n_func, _ = core.rename_id_in_source(src, "name", "user")
+    assert n_func == 1
+    assert "def on_user_change(ui):" in new and "def on_name_changed(ui):" in new

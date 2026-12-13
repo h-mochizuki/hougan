@@ -82,10 +82,17 @@ uv run gridgui-editor examples/sample.json    # サンプルをエディタで�
 | リスト | listbox | 3×3 | 項目が選ばれたとき | 選ばれている項目の文字 |
 | 複数行入力 | text | 4×3 | — | 入力された文字 |
 | 進捗バー | progress | 3×1 | — | 0〜100 の整数 |
+| ラジオ | radio | 3×1 | 項目が選ばれたとき | 選ばれている文字 |
+| 数値入力 | spinbox | 2×1 | ▲▼ か Enter キーで値が変わったとき | 整数 |
+| スライダー | scale | 3×1 | 動かしたとき | 整数 |
 | パネル | panel | 3×3 | — | （中に部品を並べる入れ物） |
 | タブ | tabs | 4×4 | — | （タブごとに部品を並べる入れ物） |
 
-選択肢・リスト・タブの項目は、文字の欄に「A,B,C」のようにカンマ区切りで書きます。
+選択肢・リスト・ラジオ・タブの項目は、文字の欄に「A,B,C」のようにカンマ区切りで書きます。
+数値入力・スライダーの文字の欄には、範囲を「最小,最大」（例: `1,10`）で書きます。
+
+入力欄と複数行入力は `on_<id>_change`（文字が変わるたびに）、リストは `on_<id>_double`（ダブルクリック）も使えます。
+`uv run gridgui-run examples/widgets.json` で、これらの部品とイベントを試せます。
 
 ## 動作（handlers）で使える機能
 
@@ -141,7 +148,8 @@ src/gridgui/   本体
   core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり）
   editor.py      エディタ
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
-examples/      サンプル（sample.json とその動作 sample_handlers.py。settings / about はそこから開く画面）
+examples/      サンプル（sample.json とその動作 sample_handlers.py。settings / about はそこから開く画面。
+               widgets.json はラジオ・数値入力・スライダーと追加のイベントの見本）
 docs/          ドキュメント（handlers.md: 動作の書き方 / wsl2-setup.md: WSL2 の環境設定）
 tests/         テスト
 tools/         環境設定用の補助スクリプト

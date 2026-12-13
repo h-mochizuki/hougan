@@ -28,6 +28,9 @@ COLORS = {
     "listbox": "#ffe3d1",
     "text": "#ffffff",
     "progress": "#cdeeea",
+    "radio": "#e8f5e1",
+    "spinbox": "#ffffff",
+    "scale": "#cdeeea",
     "panel": "#dddddd",
     "tabs": "#d9d4c7",
 }
@@ -163,7 +166,11 @@ class Editor:
         tk.Button(btns, text="削除", command=self.delete_selected).pack(side="left", padx=2)
         tk.Button(btns, text="複製", command=self.duplicate_selected).pack(side="left", padx=2)
         tk.Label(
-            box, text="タブの文字は「タブ1,タブ2」\nのようにカンマ区切り", justify="left", fg="#555"
+            box,
+            text="選択肢・リスト・ラジオ・タブの文字は\n「A,B,C」のようにカンマ区切り。\n"
+            "数値入力・スライダーは「最小,最大」",
+            justify="left",
+            fg="#555",
         ).grid(row=7, column=0, columnspan=2)
         tk.Button(box, text="動作を書く (Ctrl+E)", command=self.write_handlers).grid(
             row=8, column=0, columnspan=2, pady=2

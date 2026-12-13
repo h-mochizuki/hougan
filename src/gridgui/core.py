@@ -26,6 +26,9 @@ WIDGET_TYPES = {
     "listbox": ("リスト", 3, 3, "A,B,C"),
     "text": ("複数行入力", 4, 3, ""),
     "progress": ("進捗バー", 3, 1, ""),
+    "radio": ("ラジオ", 3, 1, "A,B,C"),
+    "spinbox": ("数値入力", 2, 1, "0,100"),
+    "scale": ("スライダー", 3, 1, "0,100"),
     "panel": ("パネル", 3, 3, ""),
     "tabs": ("タブ", 4, 4, "タブ1,タブ2"),
 }
@@ -38,6 +41,15 @@ def min_size(t):
 
 def split_items(text):
     return [s.strip() for s in text.split(",") if s.strip()]
+
+
+def number_range(text, default=(0, 100)):
+    """数値入力・スライダーの文字「最小,最大」を (最小, 最大) の整数にする。読めなければ default"""
+    try:
+        lo, hi = (int(s) for s in split_items(text))
+    except ValueError:
+        return default
+    return (lo, hi) if lo <= hi else (hi, lo)
 
 
 def new_panel(cols, rows):
@@ -177,7 +189,32 @@ EVENTS = {
     "checkbox": "チェックが切り替わったとき",
     "combobox": "項目が選ばれたとき",
     "listbox": "項目が選ばれたとき",
+    "radio": "項目が選ばれたとき",
+    "spinbox": "値が変わったとき（矢印・Enter キー）",
+    "scale": "動かしたとき（動かしている間ずっと）",
 }
+
+# on_<id>_<名前>(ui) で呼ばれる追加のイベント: 名前 → (使える部品, 呼ばれるタイミング)
+EXTRA_EVENTS = {
+    "change": (("entry", "text"), "文字が変わるたびに"),
+    "double": (("listbox",), "項目がダブルクリックされたとき"),
+}
+
+
+def split_handler_name(name, ids):
+    """関数名 on_xxx を (部品 id, 追加イベント名または None) に分ける。
+    部品の id そのものを優先し（on_a_change は id 'a_change' があればそちら）、
+    当てはまらなければ (None, None)"""
+    if not name.startswith("on_"):
+        return None, None
+    rest = name[len("on_") :]
+    if rest in ids:
+        return rest, None
+    for ev in EXTRA_EVENTS:
+        base = rest.removesuffix("_" + ev)
+        if base != rest and base in ids:
+            return base, ev
+    return None, None
 
 
 def handlers_path(layout_path):
@@ -202,7 +239,12 @@ def handler_stub(wd):
         "button": "    pass",
         "checkbox": f'    checked = ui.get("{wid}")  # True / False\n    pass',
     }.get(t, f'    value = ui.get("{wid}")  # 入力・選択された値\n    pass')
-    return f"def on_{wid}(ui):\n    # {name}{shown}: {EVENTS[t]}に呼ばれる\n{body}\n"
+    extra = "".join(
+        f"    # （{when}呼ぶなら on_{wid}_{ev}(ui) も書ける）\n"
+        for ev, (types, when) in EXTRA_EVENTS.items()
+        if t in types
+    )
+    return f"def on_{wid}(ui):\n    # {name}{shown}: {EVENTS[t]}に呼ばれる\n{extra}{body}\n"
 
 
 def add_handler_stubs(path, widgets):
@@ -285,11 +327,13 @@ ID_METHODS = ("get", "set", "set_items", "items_of", "values")
 
 def rename_id_in_source(src, old, new):
     """handlers のソース src の中で、部品の id old を new に書き換える。
-    書き換えるのは関数名 on_<old>（呼び出し・参照も含む）と、ui.get("old") のような
-    ui のメソッドの最初の引数の id だけ（ほかの文字列や辞書のキーには触れない）。
+    書き換えるのは関数名 on_<old> と on_<old>_change など（呼び出し・参照も含む）と、
+    ui.get("old") のような ui のメソッドの最初の引数の id だけ
+    （ほかの文字列や辞書のキーには触れない）。
     (新しいソース, 関数名を書き換えた数, ui の呼び出しを書き換えた数) を返す。"""
-    func = re.compile(rf"\bon_{re.escape(old)}\b")
-    src, n_func = func.subn(f"on_{new}", src)
+    extra = "|".join("_" + ev for ev in EXTRA_EVENTS)
+    func = re.compile(rf"\bon_{re.escape(old)}((?:{extra})?)\b")  # on_<id>_change なども
+    src, n_func = func.subn(lambda m: f"on_{new}{m.group(1)}", src)
     call = re.compile(rf"(\bui\.(?:{'|'.join(ID_METHODS)})\(\s*)([\"']){re.escape(old)}\2")
     src, n_call = call.subn(lambda m: f"{m.group(1)}{m.group(2)}{new}{m.group(2)}", src)
     return src, n_func, n_call

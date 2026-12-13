@@ -372,3 +372,170 @@ def test_dialogs_use_screen_as_parent_and_normalize_cancel(root, ui, monkeypatch
     assert calls[2][1]["initialvalue"] == "太郎"
     assert calls[3][1]["filetypes"] == [("JSON", "*.json")]
     assert calls[4][1]["defaultextension"] == ".json"
+
+
+# --- ラジオ・数値入力・スライダー、追加のイベント -------------------------
+
+
+def put(root, ui, handlers, wid, t, text="", w=4, h=1):
+    wd = {"id": wid, "type": t, "text": text, "x": 0, "y": 0, "w": w, "h": h}
+    widgets.make_widget(root, wd, 32, ui, handlers)
+    return ui.items[wid][1]
+
+
+def recorder():
+    calls = []
+    return calls, lambda name: lambda ui: calls.append(name)
+
+
+def test_radio_get_set_items_and_event(root, ui):
+    calls, rec = recorder()
+    w = put(root, ui, handlers_module(on_size=rec("on_size")), "size", "radio", "小,中,大", w=6)
+    assert ui.get("size") == "小"  # 最初の項目が選ばれている
+    assert ui.items_of("size") == ["小", "中", "大"]
+
+    ui.set("size", "大")
+    assert ui.get("size") == "大" and calls == []  # ui.set では呼ばない
+    w.winfo_children()[1].invoke()  # 「中」をクリック
+    assert ui.get("size") == "中" and calls == ["on_size"]
+
+    ui.set_items("size", ["S", "M"])
+    assert ui.items_of("size") == ["S", "M"] and ui.get("size") == "S"
+    assert [b.cget("text") for b in w.winfo_children()] == ["S", "M"]
+
+
+@pytest.mark.parametrize("h, side", [(1, "left"), (3, "top")])
+def test_radio_is_vertical_when_tall_enough(root, ui, h, side):
+    w = put(root, ui, None, "size", "radio", "小,中,大", h=h)
+    assert {b.pack_info()["side"] for b in w.winfo_children()} == {side}
+
+
+def test_spinbox_value_range_and_event(root, ui):
+    calls, rec = recorder()
+    w = put(root, ui, handlers_module(on_count=rec("on_count")), "count", "spinbox", "1,5")
+    assert ui.get("count") == 1
+    ui.set("count", 99)
+    assert ui.get("count") == 5  # 範囲に収める
+    ui.set("count", 3.6)
+    assert ui.get("count") == 4
+    assert calls == []
+
+    w.invoke("buttonup")  # ▲ を押す
+    assert ui.get("count") == 5 and calls == ["on_count"]
+
+    ui.items["count"][2].set("")
+    assert ui.get("count") is None  # 数になっていない
+
+
+@pytest.mark.parametrize(
+    "text, ok", [("", True), ("-", True), ("-12", True), ("3", True), ("a", False), ("1-", False)]
+)
+def test_spinbox_accepts_only_integers(text, ok):
+    assert widgets._is_int_input(text) is ok
+
+
+def test_scale_value_and_event_only_on_user_move(root, ui):
+    calls, rec = recorder()
+    w = put(root, ui, handlers_module(on_vol=rec("on_vol")), "vol", "scale", "0,10")
+    root.deiconify()  # スライダーの command は、表示されているときだけ呼ばれる
+    pump(root, 100)
+    assert ui.get("vol") == 0
+    ui.set("vol", 20)
+    pump(root, 50)  # スライダーの command は後から呼ばれる
+    assert ui.get("vol") == 10 and calls == []
+
+    w.set(3)  # ユーザーが動かしたのと同じ
+    pump(root, 50)
+    assert ui.get("vol") == 3 and calls == ["on_vol"]
+
+
+@pytest.mark.parametrize("bad", ["", "abc", "1"])
+def test_number_range_falls_back_to_default(bad):
+    assert core.number_range(bad) == (0, 100)
+    assert core.number_range("10,-5") == (-5, 10)
+
+
+def test_entry_change_event_on_typing_but_not_on_set(root, ui):
+    calls, rec = recorder()
+    mod = handlers_module(on_name=rec("on_name"), on_name_change=rec("change"))
+    w = put(root, ui, mod, "name", "entry")
+    ui.set("name", "太郎")
+    assert calls == []
+    w.insert("end", "さん")  # 入力したのと同じ
+    assert calls == ["change"]  # 変わるたびに 1 回
+    assert ui.get("name") == "太郎さん"
+
+
+def test_change_handler_can_rewrite_same_widget_without_loop(root, ui):
+    count = []
+
+    def on_name_change(ui):
+        count.append(1)
+        ui.set("name", ui.get("name").upper())
+
+    w = put(root, ui, handlers_module(on_name_change=on_name_change), "name", "entry")
+    w.insert("end", "abc")
+    assert ui.get("name") == "ABC" and len(count) == 1
+
+
+def test_text_change_event(root, ui):
+    calls, rec = recorder()
+    put(root, ui, handlers_module(on_memo_change=rec("change")), "memo", "text", w=4, h=3)
+    tx = ui.items["memo"][1]
+    ui.set("memo", "初期値")
+    root.update()
+    assert calls == []
+    tx.insert("end", "あ")
+    root.update()
+    assert calls == ["change"]
+    tx.insert("end", "い")
+    root.update()
+    assert calls == ["change", "change"]
+
+
+def test_listbox_double_click_event(root, ui):
+    calls, rec = recorder()
+    mod = handlers_module(on_fruit=rec("select"), on_fruit_double=rec("double"))
+    w = put(root, ui, mod, "fruit", "listbox", "りんご,みかん", h=3)
+    root.deiconify()
+    pump(root, 100)
+    for _ in range(2):  # すばやく 2 回クリック
+        w.listbox.event_generate("<ButtonPress-1>", x=10, y=5)
+        w.listbox.event_generate("<ButtonRelease-1>", x=10, y=5)
+    pump(root, 50)
+    assert calls == ["select", "double"]  # 1 回目で選択、2 回目でダブルクリック
+    assert ui.get("fruit") == "りんご"
+
+
+def test_check_handlers_extra_events():
+    doc = core.load(EXAMPLES / "sample.json")
+    mod = handlers_module(
+        on_name_change=lambda ui: None,  # 入力欄の _change: 正しい
+        on_items_double=lambda ui: None,  # リストの _double: 正しい
+        on_greet_change=lambda ui: None,  # ボタンに _change は無い
+        on_nmae_change=lambda ui: None,  # id の打ち間違い
+    )
+    assert screen.check_handlers(mod, doc) == [
+        "on_greet_change: 'greet' はボタンなので呼ばれません（_change は 入力欄・複数行入力 だけ）",
+        "on_nmae_change: id 'nmae' の部品がレイアウトにありません（もしかして 'name'？）",
+    ]
+
+
+@pytest.mark.parametrize("layout", sorted(p.name for p in EXAMPLES.glob("*.json")))
+def test_examples_have_no_problem(layout):
+    """examples の画面はどれも、レイアウトの問題も handlers の書き間違いも無い"""
+    path = str(EXAMPLES / layout)
+    doc = core.load(path)
+    assert core.validate(doc) == []
+    assert screen.check_handlers(screen.load_handlers(path), doc) == []
+
+
+def test_widgets_example_opens(root):
+    ui = screen.open_window(str(EXAMPLES / "widgets.json"))
+    try:
+        assert ui.get("order") == "サイズ 小 を 1 個（音量 0）"
+        ui.set("query", "ぶ")
+        ui.items["query"][1].insert("end", "ど")  # 入力すると絞り込む
+        assert ui.items_of("fruits") == ["ぶどう"]
+    finally:
+        ui.close()

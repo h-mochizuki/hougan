@@ -62,6 +62,11 @@ class ScrollArea(tk.Frame):
             self.canvas.yview_scroll(d, "units")
 
 
+def _is_int_input(text):
+    """数値入力に打てるのは、整数とその途中（空・「-」だけ）"""
+    return text in ("", "-") or text.lstrip("-").isdigit() and text.count("-") <= 1
+
+
 def build_panel(parent, panel, cell, ui, handlers):
     for wd in panel["widgets"]:
         make_widget(parent, wd, cell, ui, handlers)
@@ -70,13 +75,21 @@ def build_panel(parent, panel, cell, ui, handlers):
 def make_widget(parent, wd, cell, ui, handlers):
     t, wid, text = wd["type"], wd["id"], wd.get("text", "")
 
-    def fire(*_):
-        fn = getattr(handlers, "on_" + wid, None) if handlers else None
+    def fire(*_, event=""):
+        """on_<id>(ui)（event があれば on_<id>_<event>(ui)）を呼ぶ。
+        ui.set で値を入れている間は呼ばない（handlers の中で同じ部品を書き換えても繰り返さない）"""
+        if ui.quiet:
+            return
+        name = f"on_{wid}_{event}" if event else "on_" + wid
+        fn = getattr(handlers, name, None) if handlers else None
         if fn:
             try:
                 fn(ui)
             except Exception as e:
-                errors.report_error(ui.root, "on_" + wid, e)
+                errors.report_error(ui.root, name, e)
+
+    def fire_change(*_):
+        fire(event="change")
 
     var = None
     if t == "label":
@@ -84,20 +97,21 @@ def make_widget(parent, wd, cell, ui, handlers):
     elif t == "button":
         w = tk.Button(parent, text=text, command=fire)
     elif t == "entry":
-        var = tk.StringVar(value=text)
+        var = tk.StringVar(parent, value=text)
         w = tk.Entry(parent, textvariable=var)
         w.bind("<Return>", fire)
+        var.trace_add("write", fire_change)
     elif t == "display":
-        var = tk.StringVar(value=text)
+        var = tk.StringVar(parent, value=text)
         w = tk.Label(
             parent, textvariable=var, anchor="w", bg="white", relief="sunken", borderwidth=1
         )
     elif t == "checkbox":
-        var = tk.BooleanVar(value=False)
+        var = tk.BooleanVar(parent, value=False)
         w = tk.Checkbutton(parent, text=text, variable=var, anchor="w", command=fire)
     elif t == "combobox":
         items = core.split_items(text)
-        var = tk.StringVar(value=items[0] if items else "")
+        var = tk.StringVar(parent, value=items[0] if items else "")
         w = ttk.Combobox(parent, textvariable=var, values=items, state="readonly")
         w.bind("<<ComboboxSelected>>", fire)
     elif t == "listbox":
@@ -110,6 +124,7 @@ def make_widget(parent, wd, cell, ui, handlers):
         for s in core.split_items(text):
             lb.insert("end", s)
         lb.bind("<<ListboxSelect>>", fire)
+        lb.bind("<Double-Button-1>", lambda _: fire(event="double"))
         w.listbox = lb
     elif t == "text":
         w = tk.Frame(parent)
@@ -119,6 +134,14 @@ def make_widget(parent, wd, cell, ui, handlers):
         sb.pack(side="right", fill="y")
         tx.pack(side="left", fill="both", expand=True)
         tx.insert("1.0", text)
+        tx.edit_modified(False)
+
+        def on_modified(_):
+            if tx.edit_modified():  # False に戻したときにも来るので、変わったときだけ
+                tx.edit_modified(False)
+                fire_change()
+
+        tx.bind("<<Modified>>", on_modified)
         ui.items[wid] = (t, tx, None)
         w.place(
             x=wd["x"] * cell + PAD,
@@ -129,6 +152,48 @@ def make_widget(parent, wd, cell, ui, handlers):
         return
     elif t == "progress":
         w = ttk.Progressbar(parent, maximum=100)
+    elif t == "radio":
+        var = tk.StringVar(parent)
+        w = tk.Frame(parent)
+        w.rows = wd["h"]
+
+        def rebuild(items):
+            """項目を並べ直す。縦に並べきれる高さ（マス）なら縦、そうでなければ横"""
+            for b in w.winfo_children():
+                b.destroy()
+            w.items = list(items)
+            side = "top" if 1 < len(w.items) <= w.rows else "left"
+            for s in w.items:
+                tk.Radiobutton(w, text=s, value=s, variable=var, anchor="w", command=fire).pack(
+                    side=side, anchor="w", padx=(0, 6)
+                )
+            if var.get() not in w.items:
+                var.set(w.items[0] if w.items else "")
+
+        w.rebuild = rebuild
+        rebuild(core.split_items(text))
+    elif t == "spinbox":
+        lo, hi = core.number_range(text)
+        var = tk.StringVar(parent, value=str(lo))
+        w = tk.Spinbox(parent, from_=lo, to=hi, increment=1, textvariable=var, command=fire)
+        w.configure(validate="key", validatecommand=(w.register(_is_int_input), "%P"))
+        w.range = (lo, hi)
+        w.bind("<Return>", fire)
+    elif t == "scale":
+        lo, hi = core.number_range(text)
+        var = tk.IntVar(parent, value=lo)
+        w = tk.Scale(
+            parent, from_=lo, to=hi, orient="horizontal", variable=var, showvalue=wd["h"] >= 2
+        )
+        w.range = (lo, hi)
+        w.last = lo  # ui.set で入れた値。スライダーの command は後から呼ばれるので、これで見分ける
+
+        def on_slide(_):
+            if var.get() != w.last:
+                w.last = var.get()
+                fire()
+
+        w.configure(command=on_slide)
     elif t == "panel":
         w = tk.Frame(parent, relief="groove", borderwidth=2)
         w.pack_propagate(False)

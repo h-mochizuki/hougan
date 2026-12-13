@@ -31,16 +31,28 @@ def check_handlers(handlers, doc):
     """handlers の on_<id> のうち、レイアウトに無い id を指しているものを文章のリストで返す"""
     if handlers is None:
         return []
-    ids = [wd["id"] for wd in core.all_widgets(doc["panel"])]
+    types = {wd["id"]: wd["type"] for wd in core.all_widgets(doc["panel"])}
+    ids = list(types)
     problems = []
     for name in sorted(vars(handlers)):
         fn = getattr(handlers, name)
         if not (name.startswith("on_") and callable(fn)):
             continue
-        wid = name[len("on_") :]
-        if wid not in ids:
+        wid, event = core.split_handler_name(name, ids)
+        if wid is None:
+            wid = name[len("on_") :]
+            for ev in core.EXTRA_EVENTS:  # on_nmae_change なら id 'nmae' の打ち間違いとして知らせる
+                if wid.endswith("_" + ev) and wid != "_" + ev:
+                    wid = wid.removesuffix("_" + ev)
+                    break
             problems.append(
                 f"{name}: id '{wid}' の部品がレイアウトにありません" + errors.did_you_mean(wid, ids)
+            )
+        elif event is not None and types[wid] not in core.EXTRA_EVENTS[event][0]:
+            usable = "・".join(core.WIDGET_TYPES[t][0] for t in core.EXTRA_EVENTS[event][0])
+            problems.append(
+                f"{name}: '{wid}' は{core.WIDGET_TYPES[types[wid]][0]}なので呼ばれません"
+                f"（_{event} は {usable} だけ）"
             )
     return problems
 

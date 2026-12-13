@@ -11,7 +11,7 @@ from gridgui import errors
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
 # ui.values() でまとめて読む部品（人が入力・選択する部品）
-INPUT_TYPES = ("entry", "text", "checkbox", "combobox", "listbox")
+INPUT_TYPES = ("entry", "text", "checkbox", "combobox", "listbox", "radio", "spinbox", "scale")
 
 
 class UI:
@@ -29,6 +29,7 @@ class UI:
         self.children = []  # この画面から開いて、まだ開いている画面の UI
         self.result = None  # ui.close(結果) で渡された結果
         self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
+        self.quiet = False  # ui.set で値を入れている間は True（その間は on_<id> を呼ばない）
         self.timers = {}  # 番号 -> [関数, tkのafter id]
         self._next_tid = 1
         self.shutdown = None  # handlers の shutdown(ui)。screen.open_window で設定する
@@ -54,7 +55,14 @@ class UI:
 
     def get(self, wid):
         t, w, var = self._valued_item(wid, "get")
-        if t in ("entry", "display", "combobox"):
+        if t in ("entry", "display", "combobox", "radio"):
+            return var.get()
+        if t == "spinbox":
+            try:
+                return int(var.get())
+            except ValueError:
+                return None  # 空など、数になっていないとき
+        if t == "scale":
             return var.get()
         if t == "checkbox":
             return bool(var.get())
@@ -70,13 +78,27 @@ class UI:
 
     def set(self, wid, value):
         t, w, var = self._valued_item(wid, "set")
-        if t in ("entry", "display", "combobox"):
+        self.quiet = True
+        try:
+            self._set(t, w, var, value)
+        finally:
+            self.quiet = False
+
+    def _set(self, t, w, var, value):
+        if t in ("entry", "display", "combobox", "radio"):
             var.set(str(value))
+        elif t in ("spinbox", "scale"):
+            lo, hi = w.range
+            n = min(hi, max(lo, round(float(value))))  # 範囲に収める
+            var.set(n)
+            if t == "scale":
+                w.last = n
         elif t == "checkbox":
             var.set(bool(value))
         elif t == "text":
             w.delete("1.0", "end")
             w.insert("1.0", str(value))
+            w.edit_modified(False)
         elif t == "listbox":
             lb = w.listbox
             lb.selection_clear(0, "end")
@@ -89,9 +111,11 @@ class UI:
             w.config(text=str(value))
 
     def set_items(self, wid, items):
-        """combobox / listbox の選択肢を入れ替える"""
+        """combobox / listbox / radio の選択肢を入れ替える"""
         t, w, var = self._item(wid)
-        if t == "combobox":
+        if t == "radio":
+            w.rebuild(items)
+        elif t == "combobox":
             w["values"] = list(items)
         elif t == "listbox":
             w.listbox.delete(0, "end")
@@ -104,6 +128,8 @@ class UI:
             return list(w["values"])
         if t == "listbox":
             return list(w.listbox.get(0, "end"))
+        if t == "radio":
+            return list(w.items)
         return []
 
     # --- フォームの値をまとめて読み書きする ---------------------------------
