@@ -3,11 +3,12 @@
 import threading
 import time
 import tkinter as tk
+import types
 from pathlib import Path
 
 import pytest
 
-from gridgui import runner
+from gridgui import core, runner
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -216,3 +217,46 @@ def test_progress_value_is_int_within_0_to_100(root, ui, value, expected):
     ui.set("bar", value)
     assert ui.get("bar") == expected
     assert type(ui.get("bar")) is int
+
+
+# --- handlers の書き間違い -----------------------------------------------
+
+
+def handlers_module(**funcs):
+    return types.SimpleNamespace(**funcs)
+
+
+def test_check_handlers_reports_unknown_id_with_suggestion():
+    doc = core.load(EXAMPLES / "sample.json")
+    mod = handlers_module(
+        on_greet=lambda ui: None,  # 正しい
+        on_gret=lambda ui: None,  # 打ち間違い
+        on_zzz=lambda ui: None,  # 似た id も無い
+        startup=lambda ui: None,  # on_ 以外は対象外
+        on_text="関数ではない",  # 関数以外は対象外
+    )
+    assert runner.check_handlers(mod, doc) == [
+        "on_gret: id 'gret' の部品がレイアウトにありません（もしかして 'greet'？）",
+        "on_zzz: id 'zzz' の部品がレイアウトにありません",
+    ]
+
+
+def test_check_handlers_sample_has_no_problem():
+    doc = core.load(EXAMPLES / "sample.json")
+    assert (
+        runner.check_handlers(runner.load_handlers(str(EXAMPLES / "sample.json"), None), doc) == []
+    )
+    assert runner.check_handlers(None, doc) == []
+
+
+def test_unknown_id_error_message(root, ui):
+    runner.make_widget(
+        root,
+        {"id": "greet", "type": "button", "text": "", "x": 0, "y": 0, "w": 2, "h": 1},
+        32,
+        ui,
+        None,
+    )
+    with pytest.raises(KeyError) as e:
+        ui.get("gret")
+    assert str(e.value) == "id 'gret' の部品はレイアウトにありません（もしかして 'greet'？）"

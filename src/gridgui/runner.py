@@ -18,6 +18,7 @@ handlers の中でエラーが起きると、ダイアログで知らせる（�
 """
 
 import argparse
+import difflib
 import importlib.util
 import os
 import queue
@@ -99,6 +100,11 @@ class UI:
         self._posted = queue.Queue()  # 別スレッドからの依頼: (関数, 引数)
         self._poll()
 
+    def _item(self, wid):
+        if wid not in self.items:
+            raise UnknownIdError(wid, list(self.items))
+        return self.items[wid]
+
     def close(self):
         """画面を閉じる。shutdown(ui) が False を返したら閉じずに False を返す"""
         if self.shutdown:
@@ -113,7 +119,7 @@ class UI:
         return True
 
     def get(self, wid):
-        t, w, var = self.items[wid]
+        t, w, var = self._item(wid)
         if t in ("entry", "display", "combobox"):
             return var.get()
         if t == "checkbox":
@@ -129,7 +135,7 @@ class UI:
         return w.cget("text")  # label / button
 
     def set(self, wid, value):
-        t, w, var = self.items[wid]
+        t, w, var = self._item(wid)
         if t in ("entry", "display", "combobox"):
             var.set(str(value))
         elif t == "checkbox":
@@ -150,7 +156,7 @@ class UI:
 
     def set_items(self, wid, items):
         """combobox / listbox の選択肢を入れ替える"""
-        t, w, var = self.items[wid]
+        t, w, var = self._item(wid)
         if t == "combobox":
             w["values"] = list(items)
         elif t == "listbox":
@@ -159,7 +165,7 @@ class UI:
                 w.listbox.insert("end", s)
 
     def items_of(self, wid):
-        t, w, var = self.items[wid]
+        t, w, var = self._item(wid)
         if t == "combobox":
             return list(w["values"])
         if t == "listbox":
@@ -332,6 +338,40 @@ def make_widget(parent, wd, cell, ui, handlers):
     )
 
 
+class UnknownIdError(KeyError):
+    """ui.get / ui.set などで、レイアウトに無い id を指定したとき"""
+
+    def __init__(self, wid, known):
+        super().__init__(wid)
+        self.message = f"id '{wid}' の部品はレイアウトにありません" + _did_you_mean(wid, known)
+
+    def __str__(self):
+        return self.message
+
+
+def _did_you_mean(name, candidates):
+    close = difflib.get_close_matches(name, candidates, n=1)
+    return f"（もしかして '{close[0]}'？）" if close else ""
+
+
+def check_handlers(handlers, doc):
+    """handlers の on_<id> のうち、レイアウトに無い id を指しているものを文章のリストで返す"""
+    if handlers is None:
+        return []
+    ids = [wd["id"] for wd in core.all_widgets(doc["panel"])]
+    problems = []
+    for name in sorted(vars(handlers)):
+        fn = getattr(handlers, name)
+        if not (name.startswith("on_") and callable(fn)):
+            continue
+        wid = name[len("on_") :]
+        if wid not in ids:
+            problems.append(
+                f"{name}: id '{wid}' の部品がレイアウトにありません" + _did_you_mean(wid, ids)
+            )
+    return problems
+
+
 def _name(fn):
     return getattr(fn, "__name__", repr(fn))
 
@@ -375,8 +415,6 @@ def main():
     args = ap.parse_args()
 
     doc = core.load(args.layout)
-    for msg in core.validate(doc):
-        print("警告:", msg, file=sys.stderr)
 
     root = tk.Tk()
     # 上で拾いきれなかった画面処理のエラーも、ダイアログで知らせる
@@ -396,6 +434,17 @@ def main():
     frame = tk.Frame(root, width=W, height=H)
     frame.place(x=0, y=0)
     build_panel(frame, p, cell, ui, handlers)
+
+    # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
+    problems = core.validate(doc) + check_handlers(handlers, doc)
+    for msg in problems:
+        print("警告:", msg, file=sys.stderr)
+    if problems:
+        messagebox.showwarning(
+            "警告",
+            "次の問題が見つかりました（画面はそのまま動かします）:\n\n" + "\n".join(problems),
+            parent=root,
+        )
 
     startup = getattr(handlers, "startup", None) if handlers else None
     ui.shutdown = getattr(handlers, "shutdown", None) if handlers else None

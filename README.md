@@ -77,6 +77,10 @@ handlers の中でエラーが起きると、どの関数で何が起きたか�
 - shutdown でエラーが起きた場合は、閉じられなくならないよう、知らせたうえで閉じる
 - handlers ファイル自体が読み込めない（文法エラーなど）場合は、知らせたうえで動作なしの画面を出す
 
+書き間違いも知らせます。
+- 起動時に、レイアウトに無い id を指す `on_<id>`（例: `on_gret`）があれば警告する（「もしかして 'greet'？」と候補も出す）。レイアウト自体の問題（重なり・はみ出しなど）も同じ警告に出る
+- `ui.get` / `ui.set` などでレイアウトに無い id を指定すると、「id 'xxx' の部品はレイアウトにありません」とエラーで知らせる
+
 ### レイアウトファイル（JSON）
 ```json
 {
@@ -113,3 +117,4 @@ uv run pytest          # テスト（画面が無い環境では runner のテ�
 uv run ruff check .    # 静的チェック
 uv run ruff format .   # コードの整形（README などの Markdown は対象外）
 ```
+main への push と pull request では、GitHub Actions（`.github/workflows/ci.yml`）で上の 3 つ（整形は確認のみ）が自動で実行されます。
