@@ -69,3 +69,22 @@ def on_sb1(ui):
 
 def show_result(ui, message):  # 画面側で呼ばれる
     ui.set("result", message)
+
+
+def on_sb2(ui):
+    # 別の画面をモーダルで開く例: 閉じるまで待ち、結果を受け取る
+    result = ui.open_modal("settings.json", data={"name": ui.get("name")})
+    if result is None:
+        ui.set("result", "名前の設定をキャンセルしました")
+        return
+    ui.set("name", result["name"])
+    ui.set("result", f"名前を「{result['name']}」にしました")
+
+
+def on_sb3(ui):
+    # 別の画面を非モーダルで開く例: 開いたまま、この画面も操作できる。閉じたら done が呼ばれる
+    ui.open("about.json", done=about_closed)
+
+
+def about_closed(ui, result):
+    ui.set("result", "「この画面について」を閉じました")

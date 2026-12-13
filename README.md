@@ -20,8 +20,8 @@ uv run gridgui-run examples/sample.json        # 実行だけする（エディ�
 
 ### ファイル構成
 ```
-src/gridgui/   本体（core: レイアウトデータ / editor: エディタ / runner: 実行側）
-examples/      サンプル（sample.json と、その動作 sample_handlers.py）
+src/gridgui/   本体（core: レイアウトデータ / editor: エディタ / runner ほか: 実行側。分担は runner.py の冒頭）
+examples/      サンプル（sample.json と、その動作 sample_handlers.py。settings / about はそこから開く画面）
 tests/         テスト
 tools/         環境設定用の補助スクリプト（docs/wsl2-setup.md 参照）
 docs/          ドキュメント
@@ -47,7 +47,8 @@ def on_greet(ui):                             # 「greet」ボタンが押され
 ```
 
 ほかに、画面の始まりと終わりの処理（`startup` / `shutdown`）、画面を閉じる `ui.close()`、
-タイマー（`ui.every` / `ui.after`）、重い処理を別スレッドで動かす `ui.run_in_thread` などが使えます。
+タイマー（`ui.every` / `ui.after`）、重い処理を別スレッドで動かす `ui.run_in_thread`、
+別の画面を開く `ui.open_modal` / `ui.open` などが使えます。
 エラーや id の書き間違いはダイアログで知らせます。詳しくは **[docs/handlers.md](docs/handlers.md)**。
 
 ### レイアウトファイル（JSON）

@@ -1,0 +1,155 @@
+"""レイアウトの部品を tkinter のウィジェットとして組み立てる"""
+
+import tkinter as tk
+from tkinter import ttk
+
+from gridgui import core, errors
+
+PAD = 2  # 部品の周りの余白(px)
+
+
+class ScrollArea(tk.Frame):
+    """中身(inner)が枠より大きいときだけスクロールバーを出す"""
+
+    def __init__(self, parent, inner_w, inner_h):
+        super().__init__(parent)
+        self.iw, self.ih = inner_w, inner_h
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
+        self.vbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.hbar = ttk.Scrollbar(self, orient="horizontal", command=self.canvas.xview)
+        self.canvas.configure(yscrollcommand=self.vbar.set, xscrollcommand=self.hbar.set)
+        self.inner = tk.Frame(self.canvas, width=inner_w, height=inner_h)
+        self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
+        self.canvas.configure(scrollregion=(0, 0, inner_w, inner_h))
+        self.bind("<Configure>", self._layout)
+        self.canvas.bind("<Enter>", self._wheel_on)
+        self.canvas.bind("<Leave>", self._wheel_off)
+
+    def _layout(self, e):
+        W, H, sb = e.width, e.height, 17
+        need_v, need_h = self.ih > H, self.iw > W
+        if need_v and not need_h:
+            need_h = self.iw > W - sb
+        if need_h and not need_v:
+            need_v = self.ih > H - sb
+        vw = sb if need_v else 0
+        hh = sb if need_h else 0
+        self.canvas.place(x=0, y=0, width=max(1, W - vw), height=max(1, H - hh))
+        if need_v:
+            self.vbar.place(x=W - vw, y=0, width=vw, height=max(1, H - hh))
+        else:
+            self.vbar.place_forget()
+        if need_h:
+            self.hbar.place(x=0, y=H - hh, width=max(1, W - vw), height=hh)
+        else:
+            self.hbar.place_forget()
+        self._need_v, self._need_h = need_v, need_h
+
+    def _wheel_on(self, _):
+        self.canvas.bind_all("<MouseWheel>", self._wheel)
+        self.canvas.bind_all("<Button-4>", lambda e: self._scroll(-1))
+        self.canvas.bind_all("<Button-5>", lambda e: self._scroll(1))
+
+    def _wheel_off(self, _):
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.canvas.unbind_all(ev)
+
+    def _wheel(self, e):
+        self._scroll(-1 if e.delta > 0 else 1)
+
+    def _scroll(self, d):
+        if getattr(self, "_need_v", False):
+            self.canvas.yview_scroll(d, "units")
+
+
+def build_panel(parent, panel, cell, ui, handlers):
+    for wd in panel["widgets"]:
+        make_widget(parent, wd, cell, ui, handlers)
+
+
+def make_widget(parent, wd, cell, ui, handlers):
+    t, wid, text = wd["type"], wd["id"], wd.get("text", "")
+
+    def fire(*_):
+        fn = getattr(handlers, "on_" + wid, None) if handlers else None
+        if fn:
+            try:
+                fn(ui)
+            except Exception as e:
+                errors.report_error(ui.root, "on_" + wid, e)
+
+    var = None
+    if t == "label":
+        w = tk.Label(parent, text=text, anchor="w")
+    elif t == "button":
+        w = tk.Button(parent, text=text, command=fire)
+    elif t == "entry":
+        var = tk.StringVar(value=text)
+        w = tk.Entry(parent, textvariable=var)
+        w.bind("<Return>", fire)
+    elif t == "display":
+        var = tk.StringVar(value=text)
+        w = tk.Label(
+            parent, textvariable=var, anchor="w", bg="white", relief="sunken", borderwidth=1
+        )
+    elif t == "checkbox":
+        var = tk.BooleanVar(value=False)
+        w = tk.Checkbutton(parent, text=text, variable=var, anchor="w", command=fire)
+    elif t == "combobox":
+        items = core.split_items(text)
+        var = tk.StringVar(value=items[0] if items else "")
+        w = ttk.Combobox(parent, textvariable=var, values=items, state="readonly")
+        w.bind("<<ComboboxSelected>>", fire)
+    elif t == "listbox":
+        w = tk.Frame(parent)
+        lb = tk.Listbox(w, exportselection=False)
+        sb = ttk.Scrollbar(w, orient="vertical", command=lb.yview)
+        lb.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        lb.pack(side="left", fill="both", expand=True)
+        for s in core.split_items(text):
+            lb.insert("end", s)
+        lb.bind("<<ListboxSelect>>", fire)
+        w.listbox = lb
+    elif t == "text":
+        w = tk.Frame(parent)
+        tx = tk.Text(w, wrap="word", width=1, height=1)
+        sb = ttk.Scrollbar(w, orient="vertical", command=tx.yview)
+        tx.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        tx.pack(side="left", fill="both", expand=True)
+        tx.insert("1.0", text)
+        ui.items[wid] = (t, tx, None)
+        w.place(
+            x=wd["x"] * cell + PAD,
+            y=wd["y"] * cell + PAD,
+            width=wd["w"] * cell - 2 * PAD,
+            height=wd["h"] * cell - 2 * PAD,
+        )
+        return
+    elif t == "progress":
+        w = ttk.Progressbar(parent, maximum=100)
+    elif t == "panel":
+        w = tk.Frame(parent, relief="groove", borderwidth=2)
+        w.pack_propagate(False)
+        sub = wd["panel"]
+        sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell)
+        sa.pack(fill="both", expand=True)
+        build_panel(sa.inner, sub, cell, ui, handlers)
+    elif t == "tabs":
+        w = ttk.Notebook(parent)
+        for tab in wd["tabs"]:
+            sub = tab["panel"]
+            sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell)
+            w.add(sa, text=tab["title"])
+            build_panel(sa.inner, sub, cell, ui, handlers)
+    else:
+        raise ValueError(f"未対応の部品: {t}")
+
+    ui.items[wid] = (t, w, var)
+    w.place(
+        x=wd["x"] * cell + PAD,
+        y=wd["y"] * cell + PAD,
+        width=wd["w"] * cell - 2 * PAD,
+        height=wd["h"] * cell - 2 * PAD,
+    )

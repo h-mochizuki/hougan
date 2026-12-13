@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from gridgui import editor, runner
+from gridgui import editor, screen
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -52,14 +52,14 @@ def test_write_handlers_for_every_widget_then_runner_finds_no_problem(ed, tmp_pa
     ed.write_handlers(every=True)
 
     layout = str(tmp_path / "sample.json")
-    mod = runner.load_handlers(layout, None)
+    mod = screen.load_handlers(layout, None)
     names = sorted(n for n in vars(mod) if n.startswith("on_"))
     # トップのボタン等に加え、パネルやタブの中の部品の分も作られる
     assert {"on_greet", "on_loud", "on_name", "on_add", "on_items", "on_far", "on_sb1"} <= set(
         names
     )
     assert "on_result" not in names  # 表示欄は対象外
-    assert runner.check_handlers(mod, editor.core.load(layout)) == []
+    assert screen.check_handlers(mod, editor.core.load(layout)) == []
 
 
 def ids(ed):

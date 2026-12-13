@@ -1,0 +1,248 @@
+"""handlers から画面を読み書きするための窓口（UI）"""
+
+import os
+import queue
+import threading
+import tkinter as tk
+
+from gridgui import errors
+
+POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
+
+
+class UI:
+    """1つの画面（ウィンドウ）に対応する、handlers 向けの窓口。
+
+    root: その画面のウィンドウ（メイン画面は tk.Tk、ui.open で開いた画面は tk.Toplevel）
+    data: ui.open / ui.open_modal で渡された値（メイン画面は None）
+    """
+
+    def __init__(self, root, *, layout_path=None, data=None, parent=None):
+        self.root = root
+        self.layout_path = layout_path
+        self.data = data
+        self.parent = parent  # 開いた側の画面の UI（メイン画面は None）
+        self.children = []  # この画面から開いて、まだ開いている画面の UI
+        self.result = None  # ui.close(結果) で渡された結果
+        self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
+        self.timers = {}  # 番号 -> [関数, tkのafter id]
+        self._next_tid = 1
+        self.shutdown = None  # handlers の shutdown(ui)。screen.open_window で設定する
+        self._on_close = None  # 閉じたあとに呼ぶ関数（ui.open の done 用）
+        self._closed = False
+        self._closing = False
+        self._posted = queue.Queue()  # 別スレッドからの依頼: (関数, 引数)
+        self._poll_id = None
+        self._poll()
+
+    # --- 部品 ---------------------------------------------------------------
+    def _item(self, wid):
+        if wid not in self.items:
+            raise errors.UnknownIdError(wid, list(self.items))
+        return self.items[wid]
+
+    def _valued_item(self, wid, method):
+        """値を持つ部品だけ返す（パネル／タブは値を持たないので、分かりやすいエラーにする）"""
+        t, w, var = self._item(wid)
+        if t in errors.NO_VALUE_TYPES:
+            raise errors.NoValueError(wid, t, method)
+        return t, w, var
+
+    def get(self, wid):
+        t, w, var = self._valued_item(wid, "get")
+        if t in ("entry", "display", "combobox"):
+            return var.get()
+        if t == "checkbox":
+            return bool(var.get())
+        if t == "text":
+            return w.get("1.0", "end-1c")
+        if t == "listbox":
+            lb = w.listbox
+            sel = lb.curselection()
+            return lb.get(sel[0]) if sel else ""
+        if t == "progress":
+            return round(float(w["value"]))  # 0〜100 の整数
+        return w.cget("text")  # label / button
+
+    def set(self, wid, value):
+        t, w, var = self._valued_item(wid, "set")
+        if t in ("entry", "display", "combobox"):
+            var.set(str(value))
+        elif t == "checkbox":
+            var.set(bool(value))
+        elif t == "text":
+            w.delete("1.0", "end")
+            w.insert("1.0", str(value))
+        elif t == "listbox":
+            lb = w.listbox
+            lb.selection_clear(0, "end")
+            for i in range(lb.size()):
+                if lb.get(i) == str(value):
+                    lb.selection_set(i)
+        elif t == "progress":
+            w["value"] = min(100, max(0, round(float(value))))  # 0〜100 に収める
+        else:
+            w.config(text=str(value))
+
+    def set_items(self, wid, items):
+        """combobox / listbox の選択肢を入れ替える"""
+        t, w, var = self._item(wid)
+        if t == "combobox":
+            w["values"] = list(items)
+        elif t == "listbox":
+            w.listbox.delete(0, "end")
+            for s in items:
+                w.listbox.insert("end", s)
+
+    def items_of(self, wid):
+        t, w, var = self._item(wid)
+        if t == "combobox":
+            return list(w["values"])
+        if t == "listbox":
+            return list(w.listbox.get(0, "end"))
+        return []
+
+    # --- 画面を開く・閉じる -------------------------------------------------
+    def open(self, layout, data=None, done=None):
+        """別の画面を開く（非モーダル: 開いたまま、この画面も操作できる）。
+        閉じたら done(ui, 結果) を呼ぶ。開いた画面の UI を返す。"""
+        child = self._open_child(layout, data)
+        if done:
+            child._on_close = lambda result: self._call(done, result)
+        return child
+
+    def open_modal(self, layout, data=None):
+        """別の画面を開き、閉じるまで待つ（モーダル: その間この画面は操作できない）。
+        開いた画面が ui.close(結果) で渡した結果を返す（× で閉じたときは None）。"""
+        child = self._open_child(layout, data)
+        if not child._closed:  # startup の中で閉じられることもある
+            child.root.transient(self.root)
+            try:
+                child.root.wait_visibility()
+                child.root.grab_set()  # ほかの画面の操作を止める
+            except tk.TclError:
+                pass
+            self.root.wait_window(child.root)
+        return child.result
+
+    def _open_child(self, layout, data):
+        from gridgui import screen  # screen が UI を使うので、ここで読み込む
+
+        path = layout
+        if not os.path.isabs(path) and self.layout_path:
+            # 開いた側のレイアウトと同じフォルダを起点にする
+            path = os.path.join(os.path.dirname(self.layout_path), path)
+        return screen.open_window(path, parent=self, data=data)
+
+    def close(self, result=None):
+        """画面を閉じる。この画面から開いた画面も先に閉じる。
+        shutdown(ui) が False を返したら（開いた画面のものも含む）閉じずに False を返す。
+        result は ui.open_modal の戻り値 / ui.open の done に渡る。"""
+        if self._closed:
+            return True
+        self._closing = True
+        try:
+            for child in list(self.children):
+                if not child.close():
+                    return False
+            if self.shutdown:
+                try:
+                    if self.shutdown(self) is False:
+                        return False
+                except Exception as e:
+                    # shutdown が壊れていても閉じられるよう、知らせたうえで閉じる
+                    errors.report_error(self.root, "shutdown", e)
+        finally:
+            self._closing = False
+        self._closed = True
+        self.result = result
+        self.cancel_all()
+        if self._poll_id is not None:
+            self.root.after_cancel(self._poll_id)
+        if self.parent and self in self.parent.children:
+            self.parent.children.remove(self)
+        self.root.destroy()
+        # 開いた側の画面が閉じる途中なら、done は呼ばない
+        if self._on_close and not (self.parent and self.parent._closing):
+            self._on_close(result)
+        return True
+
+    def _call(self, fn, *args):
+        """画面側で fn(ui, *args) を呼ぶ。エラーはダイアログで知らせる"""
+        try:
+            fn(self, *args)
+        except Exception as e:
+            errors.report_error(self.root, errors.name_of(fn), e)
+
+    # --- タイマー -----------------------------------------------------------
+    def every(self, ms, fn):
+        """ms ミリ秒ごとに fn(ui) を呼ぶ。止めるための番号を返す"""
+        return self._start(ms, fn, repeat=True)
+
+    def after(self, ms, fn):
+        """ms ミリ秒後に1回だけ fn(ui) を呼ぶ。止めるための番号を返す"""
+        return self._start(ms, fn, repeat=False)
+
+    def cancel(self, target):
+        """タイマーを止める。every/after が返した番号か、関数を渡す
+        （関数を渡すと、その関数のタイマーをすべて止める）"""
+        for tid in [k for k, (fn, _) in self.timers.items() if target in (k, fn)]:
+            self.root.after_cancel(self.timers.pop(tid)[1])
+
+    def cancel_all(self):
+        for tid in list(self.timers):
+            self.cancel(tid)
+
+    def _start(self, ms, fn, repeat):
+        tid, self._next_tid = self._next_tid, self._next_tid + 1
+
+        def run():
+            if not repeat:
+                self.timers.pop(tid, None)
+            try:
+                fn(self)
+            except Exception as e:
+                # 繰り返しのタイマーは止める（毎回ダイアログが出続けないように）
+                self.timers.pop(tid, None)
+                errors.report_error(self.root, f"タイマー（{errors.name_of(fn)}）", e)
+                return
+            if repeat and tid in self.timers:  # fn の中で cancel されたら続けない
+                self.timers[tid][1] = self.root.after(ms, run)
+
+        self.timers[tid] = [fn, self.root.after(ms, run)]
+        return tid
+
+    # --- 重い処理（別スレッド） ---------------------------------------------
+    # Tk の部品は画面側のスレッドからしか触れないので、別スレッドからは
+    # キューに依頼を積み、画面側で POLL_MS ごとに取り出して実行する。
+    def run_in_thread(self, work, done=None):
+        """work() を別スレッドで動かし、終わったら画面側で done(ui, 結果) を呼ぶ。
+        work の中では ui.get / ui.set を使わない（必要な値は先に読んで渡す）。"""
+
+        def body():
+            try:
+                result = work()
+            except Exception as e:
+                self.post(_report_from_thread, f"スレッド（{errors.name_of(work)}）", e)
+                return
+            if done:
+                self.post(done, result)
+
+        threading.Thread(target=body, daemon=True).start()
+
+    def post(self, fn, *args):
+        """どのスレッドからでも呼べる。画面側で fn(ui, *args) を呼ぶ（進み具合の表示など）"""
+        self._posted.put((fn, args))
+
+    def _poll(self):
+        while True:
+            try:
+                fn, args = self._posted.get_nowait()
+            except queue.Empty:
+                break
+            self._call(fn, *args)
+        self._poll_id = self.root.after(POLL_MS, self._poll)
+
+
+def _report_from_thread(ui, where, exc):
+    errors.report_error(ui.root, where, exc)

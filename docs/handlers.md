@@ -78,7 +78,7 @@ def shutdown(ui):
 
 | メソッド | 説明 |
 |---|---|
-| `ui.close()` | 画面を閉じる。`shutdown` を通り、動いているタイマーも止める。閉じたら `True`、`shutdown` が `False` を返したら閉じずに `False` |
+| `ui.close(結果=None)` | 画面を閉じる。`shutdown` を通り、動いているタイマーも止める。閉じたら `True`、`shutdown` が `False` を返したら閉じずに `False`。結果は、この画面を開いた側に返る（9 を参照） |
 
 ```python
 def on_quit(ui):    # 「終了」ボタン（id: quit）
@@ -148,7 +148,9 @@ def show(ui, result):                       # 終わったら画面側で呼ば�
 
 | 属性 | 説明 |
 |---|---|
-| `ui.root` | tkinter のウィンドウ（`tk.Tk`）。上の機能で足りないときに tkinter を直接使う |
+| `ui.root` | その画面の tkinter のウィンドウ（メイン画面は `tk.Tk`、9 で開いた画面は `tk.Toplevel`）。上の機能で足りないときに tkinter を直接使う |
+| `ui.data` | 9 で画面を開くときに渡された値（メイン画面は `None`） |
+| `ui.parent` | この画面を開いた側の画面の `ui`（メイン画面は `None`） |
 
 ## 8. エラーと書き間違い
 
@@ -172,3 +174,53 @@ handlers の中でエラーが起きると、どの関数で何が起きたか�
   「id 'reslt' の部品はレイアウトにありません（もしかして 'result'？）」というエラーになる（`KeyError` の一種）
 - パネル／タブに `ui.get` / `ui.set` を使うと、
   「'side' はパネルなので値を持ちません（ui.get は使えません）。中の部品の id を指定してください」というエラーになる（`TypeError` の一種）
+
+## 9. 別の画面を開く
+
+設定画面や確認画面のように、別のレイアウトの画面を開ける。開いた画面は、その画面のレイアウトと handlers
+（`settings.json` なら `settings_handlers.py`）で動く。
+
+| メソッド | 説明 |
+|---|---|
+| `ui.open_modal(レイアウト, data=None)` | 画面を開き、**閉じるまで待つ**（その間、元の画面は操作できない）。開いた画面が `ui.close(結果)` で渡した結果を返す（× で閉じたときは `None`） |
+| `ui.open(レイアウト, data=None, done=None)` | 画面を開いて**すぐ戻る**（開いたまま、元の画面も操作できる）。閉じたら `done(ui, 結果)` を呼ぶ。開いた画面の `ui` を返す |
+
+```python
+# 開く側（sample_handlers.py）
+def on_settings(ui):
+    result = ui.open_modal("settings.json", data={"name": ui.get("name")})
+    if result is not None:                  # キャンセル・× のときは None
+        ui.set("name", result["name"])
+
+
+def on_help(ui):
+    ui.open("about.json", done=help_closed)
+
+
+def help_closed(ui, result):                # ui は開いた側（元の画面）の ui
+    ui.set("result", "ヘルプを閉じました")
+
+
+# 開かれる側（settings_handlers.py）
+def startup(ui):
+    ui.set("name", ui.data["name"])         # 渡された値は ui.data
+
+
+def on_ok(ui):
+    ui.close({"name": ui.get("name")})      # 結果を返して閉じる
+
+
+def on_cancel(ui):
+    ui.close()                              # 結果なし（None）で閉じる
+```
+
+- レイアウトのパスは、**開く側のレイアウトがあるフォルダ**からの相対パス（絶対パスも可）
+- 開いた画面でも、startup / shutdown・タイマー・別スレッド・書き間違いの警告は、その画面ごとに働く
+- handlers は画面を開くたびに読み込み直すので、handlers のグローバル変数は画面ごとに別になる。
+  画面どうしで値をやり取りするときは `data` と結果を使う
+- 画面を閉じると、その画面から開いた画面も先に閉じる（メイン画面を閉じると全部閉じて終了）。
+  そのとき、開いた画面の `shutdown` が `False` を返したら、全体の閉じる処理を取りやめる
+- 開いた側の画面が閉じる途中で閉じられた画面については、`done` を呼ばない
+- レイアウトが見つからない・読めないときは、`ui.open` / `ui.open_modal` がエラーになる（画面は開かない）
+- 例は examples/sample_handlers.py の `on_sb2`（モーダル）と `on_sb3`（非モーダル）、
+  開かれる側は examples/settings_handlers.py と examples/about_handlers.py
