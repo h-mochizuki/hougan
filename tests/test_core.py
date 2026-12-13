@@ -1,0 +1,192 @@
+"""core.py（レイアウトデータの扱い）のテスト。画面は使わない。"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+import core
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def widget(wid, x, y, w, h, t="button"):
+    return {"id": wid, "type": t, "text": "", "x": x, "y": y, "w": w, "h": h}
+
+
+def doc_with(*widgets, cols=10, rows=10):
+    doc = core.new_doc(cols=cols, rows=rows)
+    doc["panel"]["widgets"].extend(widgets)
+    return doc
+
+
+# --- 小さな関数 -----------------------------------------------------------
+
+
+def test_min_size():
+    assert core.min_size("button") == (2, 1)
+    assert core.min_size("tabs") == (4, 4)
+
+
+@pytest.mark.parametrize(
+    ("text", "items"),
+    [
+        ("A,B,C", ["A", "B", "C"]),
+        (" A , B ,", ["A", "B"]),  # 前後の空白と空の項目は除く
+        ("", []),
+    ],
+)
+def test_split_items(text, items):
+    assert core.split_items(text) == items
+
+
+def test_new_doc():
+    doc = core.new_doc(title="t", cols=5, rows=4, cell=20)
+    assert doc == {"title": "t", "cell": 20, "panel": {"cols": 5, "rows": 4, "widgets": []}}
+
+
+# --- 部品を作る -----------------------------------------------------------
+
+
+def test_make_widget_enforces_min_size_and_default_text():
+    doc = core.new_doc()
+    wd = core.make_widget(doc, "listbox", 1, 2, 1, 1)
+    assert (wd["x"], wd["y"], wd["w"], wd["h"]) == (1, 2, 3, 3)
+    assert wd["text"] == "A,B,C"
+
+
+def test_unique_id_counts_nested_widgets():
+    inner = widget("button1", 0, 0, 2, 1)
+    panel = {**widget("panel1", 0, 0, 5, 5, t="panel"), "panel": core.new_panel(5, 5)}
+    panel["panel"]["widgets"].append(inner)
+    doc = doc_with(panel)
+    assert core.unique_id(doc, "button") == "button2"
+
+
+def test_make_widget_panel_has_child_panel_of_same_size():
+    wd = core.make_widget(core.new_doc(), "panel", 0, 0, 6, 4)
+    assert wd["panel"] == {"cols": 6, "rows": 4, "widgets": []}
+
+
+def test_make_widget_tabs_creates_one_panel_per_title():
+    wd = core.make_widget(core.new_doc(), "tabs", 0, 0, 8, 5)
+    assert [t["title"] for t in wd["tabs"]] == ["タブ1", "タブ2"]
+    assert wd["tabs"][0]["panel"] == {"cols": 8, "rows": 4, "widgets": []}  # 高さはタブ見出し分 -1
+
+
+def test_fix_children_tabs_keeps_existing_panels_when_titles_change():
+    wd = core.make_widget(core.new_doc(), "tabs", 0, 0, 8, 5)
+    first = wd["tabs"][0]["panel"]
+    first["widgets"].append(widget("b", 0, 0, 2, 1))
+
+    wd["text"] = "一覧,詳細,設定"
+    core.fix_children(wd)
+
+    assert [t["title"] for t in wd["tabs"]] == ["一覧", "詳細", "設定"]
+    assert wd["tabs"][0]["panel"] is first  # 1枚目の中身はそのまま
+    assert wd["tabs"][2]["panel"]["widgets"] == []
+
+
+def test_fix_children_tabs_fills_text_from_titles_when_empty():
+    wd = core.make_widget(core.new_doc(), "tabs", 0, 0, 8, 5)
+    wd["text"] = ""
+    core.fix_children(wd)
+    assert wd["text"] == "タブ1,タブ2"
+
+
+# --- 配置の判定 -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "w", "h", "ok"),
+    [
+        (0, 0, 10, 10, True),  # ぴったり
+        (8, 9, 2, 1, True),  # 右下の角
+        (9, 0, 2, 1, False),  # 右にはみ出す
+        (0, 10, 1, 1, False),  # 下にはみ出す
+        (-1, 0, 1, 1, False),
+    ],
+)
+def test_fits(x, y, w, h, ok):
+    assert core.fits(core.new_panel(10, 10), x, y, w, h) is ok
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "w", "h", "hit"),
+    [
+        (3, 3, 2, 2, True),  # 一部が重なる
+        (4, 3, 1, 1, True),  # 内側
+        (5, 2, 2, 2, False),  # 右に接するだけ
+        (2, 4, 1, 1, False),  # 下に接するだけ
+    ],
+)
+def test_overlaps(x, y, w, h, hit):
+    panel = core.new_panel(10, 10)
+    panel["widgets"].append(widget("a", 2, 2, 3, 2))
+    assert core.overlaps(panel, x, y, w, h) is hit
+
+
+def test_overlaps_ignores_given_widget():
+    a = widget("a", 2, 2, 3, 2)
+    panel = core.new_panel(10, 10)
+    panel["widgets"].append(a)
+    assert not core.overlaps(panel, 2, 2, 3, 2, ignore=a)
+    assert core.can_place(panel, 3, 2, 3, 2, ignore=a)  # 自分自身を少し動かすのは OK
+
+
+# --- validate -------------------------------------------------------------
+
+
+def test_validate_ok():
+    assert core.validate(doc_with(widget("a", 0, 0, 2, 1), widget("b", 2, 0, 2, 1))) == []
+
+
+@pytest.mark.parametrize(
+    ("widgets", "message"),
+    [
+        ([widget("a", 0, 0, 2, 1), widget("a", 3, 0, 2, 1)], "id 'a' が重複しています"),
+        ([widget("a", 0, 0, 1, 1)], "'a' が最小サイズ 2x1 より小さいです"),
+        ([widget("a", 9, 0, 2, 1)], "'a' がパネルの外に出ています"),
+        ([widget("a", 0, 0, 2, 1), widget("b", 1, 0, 2, 1)], "'a' が他の部品と重なっています"),
+    ],
+)
+def test_validate_reports_problem(widgets, message):
+    assert message in core.validate(doc_with(*widgets))
+
+
+def test_validate_checks_inside_nested_panels():
+    panel = {**widget("p", 0, 0, 5, 5, t="panel"), "panel": core.new_panel(3, 3)}
+    panel["panel"]["widgets"].append(widget("inner", 2, 0, 2, 1))  # 子パネル(3x3)からはみ出す
+    assert core.validate(doc_with(panel)) == ["'inner' がパネルの外に出ています"]
+
+
+# --- 読み書き -------------------------------------------------------------
+
+
+def test_load_fills_defaults(tmp_path):
+    path = tmp_path / "a.json"
+    raw = {"panel": {"cols": 4, "rows": 4, "widgets": [{**widget("b", 0, 0, 2, 1)}]}}
+    del raw["panel"]["widgets"][0]["text"]
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+    doc = core.load(path)
+
+    assert doc["title"] == "無題"
+    assert doc["cell"] == 32
+    assert doc["panel"]["widgets"][0]["text"] == ""
+
+
+def test_save_then_load_roundtrip_keeps_japanese(tmp_path):
+    doc = doc_with(widget("a", 0, 0, 2, 1))
+    doc["title"] = "日本語の画面"
+    path = tmp_path / "out.json"
+
+    core.save(path, doc)
+
+    assert "日本語の画面" in path.read_text(encoding="utf-8")  # \uXXXX にしない
+    assert core.load(path) == doc
+
+
+def test_sample_json_is_valid():
+    doc = core.load(ROOT / "sample.json")
+    assert core.validate(doc) == []

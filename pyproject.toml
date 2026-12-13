@@ -5,3 +5,20 @@ description = "方眼紙に部品を置いてGUIを作るエディタと、作�
 readme = "README.md"
 requires-python = ">=3.15"
 dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# E/W: pycodestyle, F: pyflakes, I: import の並び, B: バグになりやすい書き方, UP: 古い書き方
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
