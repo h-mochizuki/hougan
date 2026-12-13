@@ -12,11 +12,16 @@ ui.close() でプログラムから画面を閉じる（shutdown を通る）。
 handlers の中でエラーが起きると、ダイアログで知らせる（詳細はターミナルに出る）。
 タイマー:  ui.every(ミリ秒, 関数) で繰り返し、ui.after(ミリ秒, 関数) で1回、
   ui.cancel(関数 または 番号) で止める。関数は fn(ui) の形で呼ばれる。
+重い処理:  ui.run_in_thread(work, done) で work() を別スレッドで動かし、
+  終わったら画面側で done(ui, 結果) を呼ぶ。
+  work の中から画面を変えるときは ui.post(fn, ...) を使う。
 """
 import argparse
 import importlib.util
 import os
+import queue
 import sys
+import threading
 import tkinter as tk
 import traceback
 from tkinter import messagebox, ttk
@@ -24,6 +29,7 @@ from tkinter import messagebox, ttk
 import core
 
 PAD = 2  # 部品の周りの余白(px)
+POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
 
 class ScrollArea(tk.Frame):
@@ -89,6 +95,8 @@ class UI:
         self.timers = {}  # 番号 -> [関数, tkのafter id]
         self._next_tid = 1
         self.shutdown = None  # handlers の shutdown(ui)。main で設定する
+        self._posted = queue.Queue()  # 別スレッドからの依頼: (関数, 引数)
+        self._poll()
 
     def close(self):
         """画面を閉じる。shutdown(ui) が False を返したら閉じずに False を返す"""
@@ -195,6 +203,40 @@ class UI:
         self.timers[tid] = [fn, self.root.after(ms, run)]
         return tid
 
+    # --- 重い処理（別スレッド） ---------------------------------------------
+    # Tk の部品は画面側のスレッドからしか触れないので、別スレッドからは
+    # キューに依頼を積み、画面側で POLL_MS ごとに取り出して実行する。
+    def run_in_thread(self, work, done=None):
+        """work() を別スレッドで動かし、終わったら画面側で done(ui, 結果) を呼ぶ。
+        work の中では ui.get / ui.set を使わない（必要な値は先に読んで渡す）。"""
+
+        def body():
+            try:
+                result = work()
+            except Exception as e:
+                self.post(_report_from_thread, f"スレッド（{_name(work)}）", e)
+                return
+            if done:
+                self.post(done, result)
+
+        threading.Thread(target=body, daemon=True).start()
+
+    def post(self, fn, *args):
+        """どのスレッドからでも呼べる。画面側で fn(ui, *args) を呼ぶ（進み具合の表示など）"""
+        self._posted.put((fn, args))
+
+    def _poll(self):
+        while True:
+            try:
+                fn, args = self._posted.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                fn(self, *args)
+            except Exception as e:
+                report_error(self.root, _name(fn), e)
+        self.root.after(POLL_MS, self._poll)
+
 
 def build_panel(parent, panel, cell, ui, handlers):
     for wd in panel["widgets"]:
@@ -278,6 +320,14 @@ def make_widget(parent, wd, cell, ui, handlers):
     ui.items[wid] = (t, w, var)
     w.place(x=wd["x"] * cell + PAD, y=wd["y"] * cell + PAD,
             width=wd["w"] * cell - 2 * PAD, height=wd["h"] * cell - 2 * PAD)
+
+
+def _name(fn):
+    return getattr(fn, "__name__", repr(fn))
+
+
+def _report_from_thread(ui, where, exc):
+    report_error(ui.root, where, exc)
 
 
 def report_error(root, where, exc):

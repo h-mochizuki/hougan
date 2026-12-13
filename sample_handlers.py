@@ -1,6 +1,7 @@
 """sample.json 用の動作。on_<部品id>(ui) と書くと、その部品の操作で呼ばれる。
   ui.get(id) で値を読み、ui.set(id, 値) で書く。
   startup(ui) は画面表示の直後、shutdown(ui) は × で閉じるときに呼ばれる。"""
+import time
 from tkinter import messagebox
 
 
@@ -46,3 +47,22 @@ def on_items(ui):
 
 def on_far(ui):
     ui.set("result", "右下のボタンが押されました")
+
+
+def on_sb1(ui):
+    # 重い処理の例: 3秒かかる処理を別スレッドで動かす（その間も画面は操作できる）
+    name = ui.get("name") or "名無し"  # 画面の値は、スレッドを始める前に読んでおく
+    ui.set("result", "処理中…（その間も画面は操作できます）")
+    ui.set("bar", 0)
+
+    def work():  # 別スレッドで動く。ここでは ui.get / ui.set を使わない
+        for i in range(1, 11):
+            time.sleep(0.3)
+            ui.post(lambda u, v: u.set("bar", v * 10), i)  # 進み具合は ui.post で画面側へ
+        return f"{name}さんの処理が終わりました"
+
+    ui.run_in_thread(work, done=show_result)
+
+
+def show_result(ui, message):  # 画面側で呼ばれる
+    ui.set("result", message)

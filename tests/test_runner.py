@@ -1,5 +1,6 @@
 """runner.py（実行側）のテスト。画面（X11 / WSLg）が無い環境ではスキップする。"""
 
+import threading
 import time
 import tkinter as tk
 from pathlib import Path
@@ -143,3 +144,60 @@ def test_load_handlers_explicit_file(tmp_path):
     path.write_text("def on_ok(ui):\n    pass\n", encoding="utf-8")
     mod = runner.load_handlers(str(tmp_path / "x.json"), str(path))
     assert hasattr(mod, "on_ok")
+
+
+# --- 重い処理（別スレッド） -----------------------------------------------
+
+
+def wait_until(root, cond, timeout_ms=2000):
+    end = time.monotonic() + timeout_ms / 1000
+    while not cond() and time.monotonic() < end:
+        root.update()
+        time.sleep(0.005)
+    return cond()
+
+
+def test_run_in_thread_calls_done_on_main_thread(root, ui):
+    got = []
+
+    def work():
+        return threading.current_thread() is threading.main_thread(), 42
+
+    def done(u, result):
+        got.append((result, threading.current_thread() is threading.main_thread()))
+
+    ui.run_in_thread(work, done)
+    assert wait_until(root, lambda: got)
+    assert got == [((False, 42), True)]  # work は別スレッド、done は画面側
+
+
+def test_post_from_thread_runs_on_main_thread(root, ui):
+    seen = []
+
+    def work():
+        for i in range(3):
+            ui.post(lambda u, v: seen.append((v, threading.current_thread().name)), i)
+
+    ui.run_in_thread(work)
+    assert wait_until(root, lambda: len(seen) == 3)
+    assert seen == [(0, "MainThread"), (1, "MainThread"), (2, "MainThread")]
+
+
+def test_run_in_thread_reports_error_in_work(root, ui, errors):
+    def heavy():
+        raise OSError("読めない")
+
+    done = []
+    ui.run_in_thread(heavy, lambda u, r: done.append(r))
+    assert wait_until(root, lambda: errors)
+    assert [(w, type(e)) for w, e in errors] == [("スレッド（heavy）", OSError)]
+    assert done == []  # 失敗したら done は呼ばない
+
+
+def test_error_in_done_is_reported(root, ui, errors):
+    def show(u, result):
+        raise ValueError(result)
+
+    ui.run_in_thread(lambda: "x", show)
+    assert wait_until(root, lambda: errors)
+    assert [w for w, _ in errors] == ["show"]
