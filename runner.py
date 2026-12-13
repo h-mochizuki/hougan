@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""方眼GUI 実行側: レイアウトJSONを読んで、固定サイズのウィンドウを作る
+
+使い方:  python3 runner.py sample.json [--handlers my_handlers.py]
+ボタンなどの動作は handlers ファイルに  def on_<部品のid>(ui):  と書く。
+  ui.get("name")        値を読む
+  ui.set("result", "x") 値を書く
+"""
+import argparse
+import importlib.util
+import os
+import sys
+import tkinter as tk
+from tkinter import ttk
+
+import core
+
+PAD = 2  # 部品の周りの余白(px)
+
+
+class ScrollArea(tk.Frame):
+    """中身(inner)が枠より大きいときだけスクロールバーを出す"""
+
+    def __init__(self, parent, inner_w, inner_h):
+        super().__init__(parent)
+        self.iw, self.ih = inner_w, inner_h
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
+        self.vbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.hbar = ttk.Scrollbar(self, orient="horizontal", command=self.canvas.xview)
+        self.canvas.configure(yscrollcommand=self.vbar.set, xscrollcommand=self.hbar.set)
+        self.inner = tk.Frame(self.canvas, width=inner_w, height=inner_h)
+        self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
+        self.canvas.configure(scrollregion=(0, 0, inner_w, inner_h))
+        self.bind("<Configure>", self._layout)
+        self.canvas.bind("<Enter>", self._wheel_on)
+        self.canvas.bind("<Leave>", self._wheel_off)
+
+    def _layout(self, e):
+        W, H, sb = e.width, e.height, 17
+        need_v, need_h = self.ih > H, self.iw > W
+        if need_v and not need_h:
+            need_h = self.iw > W - sb
+        if need_h and not need_v:
+            need_v = self.ih > H - sb
+        vw = sb if need_v else 0
+        hh = sb if need_h else 0
+        self.canvas.place(x=0, y=0, width=max(1, W - vw), height=max(1, H - hh))
+        if need_v:
+            self.vbar.place(x=W - vw, y=0, width=vw, height=max(1, H - hh))
+        else:
+            self.vbar.place_forget()
+        if need_h:
+            self.hbar.place(x=0, y=H - hh, width=max(1, W - vw), height=hh)
+        else:
+            self.hbar.place_forget()
+        self._need_v, self._need_h = need_v, need_h
+
+    def _wheel_on(self, _):
+        self.canvas.bind_all("<MouseWheel>", self._wheel)
+        self.canvas.bind_all("<Button-4>", lambda e: self._scroll(-1))
+        self.canvas.bind_all("<Button-5>", lambda e: self._scroll(1))
+
+    def _wheel_off(self, _):
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.canvas.unbind_all(ev)
+
+    def _wheel(self, e):
+        self._scroll(-1 if e.delta > 0 else 1)
+
+    def _scroll(self, d):
+        if getattr(self, "_need_v", False):
+            self.canvas.yview_scroll(d, "units")
+
+
+class UI:
+    """handlers から画面を読み書きするための窓口"""
+
+    def __init__(self, root):
+        self.root = root
+        self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
+
+    def get(self, wid):
+        t, w, var = self.items[wid]
+        if t in ("entry", "display", "combobox"):
+            return var.get()
+        if t == "checkbox":
+            return bool(var.get())
+        if t == "text":
+            return w.get("1.0", "end-1c")
+        if t == "listbox":
+            lb = w.listbox
+            sel = lb.curselection()
+            return lb.get(sel[0]) if sel else ""
+        if t == "progress":
+            return float(w["value"])
+        return w.cget("text")  # label / button
+
+    def set(self, wid, value):
+        t, w, var = self.items[wid]
+        if t in ("entry", "display", "combobox"):
+            var.set(str(value))
+        elif t == "checkbox":
+            var.set(bool(value))
+        elif t == "text":
+            w.delete("1.0", "end")
+            w.insert("1.0", str(value))
+        elif t == "listbox":
+            lb = w.listbox
+            lb.selection_clear(0, "end")
+            for i in range(lb.size()):
+                if lb.get(i) == str(value):
+                    lb.selection_set(i)
+        elif t == "progress":
+            w["value"] = float(value)
+        else:
+            w.config(text=str(value))
+
+    def set_items(self, wid, items):
+        """combobox / listbox の選択肢を入れ替える"""
+        t, w, var = self.items[wid]
+        if t == "combobox":
+            w["values"] = list(items)
+        elif t == "listbox":
+            w.listbox.delete(0, "end")
+            for s in items:
+                w.listbox.insert("end", s)
+
+    def items_of(self, wid):
+        t, w, var = self.items[wid]
+        if t == "combobox":
+            return list(w["values"])
+        if t == "listbox":
+            return list(w.listbox.get(0, "end"))
+        return []
+
+
+def build_panel(parent, panel, cell, ui, handlers):
+    for wd in panel["widgets"]:
+        make_widget(parent, wd, cell, ui, handlers)
+
+
+def make_widget(parent, wd, cell, ui, handlers):
+    t, wid, text = wd["type"], wd["id"], wd.get("text", "")
+
+    def fire(*_):
+        fn = getattr(handlers, "on_" + wid, None) if handlers else None
+        if fn:
+            fn(ui)
+
+    var = None
+    if t == "label":
+        w = tk.Label(parent, text=text, anchor="w")
+    elif t == "button":
+        w = tk.Button(parent, text=text, command=fire)
+    elif t == "entry":
+        var = tk.StringVar(value=text)
+        w = tk.Entry(parent, textvariable=var)
+        w.bind("<Return>", fire)
+    elif t == "display":
+        var = tk.StringVar(value=text)
+        w = tk.Label(parent, textvariable=var, anchor="w", bg="white",
+                     relief="sunken", borderwidth=1)
+    elif t == "checkbox":
+        var = tk.BooleanVar(value=False)
+        w = tk.Checkbutton(parent, text=text, variable=var, anchor="w", command=fire)
+    elif t == "combobox":
+        items = core.split_items(text)
+        var = tk.StringVar(value=items[0] if items else "")
+        w = ttk.Combobox(parent, textvariable=var, values=items, state="readonly")
+        w.bind("<<ComboboxSelected>>", fire)
+    elif t == "listbox":
+        w = tk.Frame(parent)
+        lb = tk.Listbox(w, exportselection=False)
+        sb = ttk.Scrollbar(w, orient="vertical", command=lb.yview)
+        lb.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        lb.pack(side="left", fill="both", expand=True)
+        for s in core.split_items(text):
+            lb.insert("end", s)
+        lb.bind("<<ListboxSelect>>", fire)
+        w.listbox = lb
+    elif t == "text":
+        w = tk.Frame(parent)
+        tx = tk.Text(w, wrap="word", width=1, height=1)
+        sb = ttk.Scrollbar(w, orient="vertical", command=tx.yview)
+        tx.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        tx.pack(side="left", fill="both", expand=True)
+        tx.insert("1.0", text)
+        ui.items[wid] = (t, tx, None)
+        w.place(x=wd["x"] * cell + PAD, y=wd["y"] * cell + PAD,
+                width=wd["w"] * cell - 2 * PAD, height=wd["h"] * cell - 2 * PAD)
+        return
+    elif t == "progress":
+        w = ttk.Progressbar(parent, maximum=100)
+    elif t == "panel":
+        w = tk.Frame(parent, relief="groove", borderwidth=2)
+        w.pack_propagate(False)
+        sub = wd["panel"]
+        sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell)
+        sa.pack(fill="both", expand=True)
+        build_panel(sa.inner, sub, cell, ui, handlers)
+    elif t == "tabs":
+        w = ttk.Notebook(parent)
+        for tab in wd["tabs"]:
+            sub = tab["panel"]
+            sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell)
+            w.add(sa, text=tab["title"])
+            build_panel(sa.inner, sub, cell, ui, handlers)
+    else:
+        raise ValueError(f"未対応の部品: {t}")
+
+    ui.items[wid] = (t, w, var)
+    w.place(x=wd["x"] * cell + PAD, y=wd["y"] * cell + PAD,
+            width=wd["w"] * cell - 2 * PAD, height=wd["h"] * cell - 2 * PAD)
+
+
+def load_handlers(layout_path, explicit):
+    base = os.path.dirname(os.path.abspath(layout_path))
+    stem = os.path.splitext(os.path.basename(layout_path))[0]
+    cands = [explicit] if explicit else [
+        os.path.join(base, stem + "_handlers.py"), os.path.join(base, "handlers.py")]
+    for path in cands:
+        if path and os.path.exists(path):
+            spec = importlib.util.spec_from_file_location("handlers", path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("layout")
+    ap.add_argument("--handlers")
+    args = ap.parse_args()
+
+    doc = core.load(args.layout)
+    for msg in core.validate(doc):
+        print("警告:", msg, file=sys.stderr)
+    handlers = load_handlers(args.layout, args.handlers)
+
+    root = tk.Tk()
+    root.title(doc["title"])
+    cell, p = doc["cell"], doc["panel"]
+    W, H = p["cols"] * cell, p["rows"] * cell
+    root.geometry(f"{W}x{H}")
+    root.resizable(False, False)
+    ui = UI(root)
+    frame = tk.Frame(root, width=W, height=H)
+    frame.place(x=0, y=0)
+    build_panel(frame, p, cell, ui, handlers)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
