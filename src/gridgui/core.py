@@ -10,6 +10,7 @@
 x, y, w, h はすべて「マス」単位。
 """
 
+import copy
 import json
 import os
 import re
@@ -234,3 +235,44 @@ def add_handler_stubs(path, widgets):
         with open(path, "w", encoding="utf-8") as f:
             f.write(src)
     return added, already
+
+
+# ---------------------------------------------------------------- 部品の複製
+def copy_id(used, wid):
+    """wid をもとにした、used に無い新しい id（greet → greet2、sb1 → sb2 …）"""
+    base = wid.rstrip("0123456789") or wid
+    n = 2
+    while f"{base}{n}" in used:
+        n += 1
+    return f"{base}{n}"
+
+
+def find_place(panel, w, h, near=None):
+    """panel 内で w×h の部品を置ける場所 (x, y)。near=(x, y, w, h) があれば、その右・下を優先。
+    置ける場所が無ければ None"""
+    cands = []
+    if near:
+        nx, ny, nw, nh = near
+        cands += [(nx + nw, ny), (nx, ny + nh)]
+    cands += [(x, y) for y in range(panel["rows"]) for x in range(panel["cols"])]
+    for x, y in cands:
+        if can_place(panel, x, y, w, h):
+            return x, y
+    return None
+
+
+def duplicate_widget(doc, panel, wd):
+    """panel 内の部品 wd を複製して空いている場所に置き、複製を返す。
+    panel / tabs の中の部品も一緒に複製し、id はすべて付け直す。
+    置く場所が無ければ None を返し、何も変えない。"""
+    pos = find_place(panel, wd["w"], wd["h"], near=(wd["x"], wd["y"], wd["w"], wd["h"]))
+    if pos is None:
+        return None
+    new = copy.deepcopy(wd)
+    used = {w["id"] for w in all_widgets(doc["panel"])}
+    for w in [new, *(c for sub in child_panels(new) for c in all_widgets(sub))]:
+        w["id"] = copy_id(used, w["id"])
+        used.add(w["id"])
+    new["x"], new["y"] = pos
+    panel["widgets"].append(new)
+    return new

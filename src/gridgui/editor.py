@@ -46,6 +46,7 @@ class Editor:
         self.drag = None
         self.ghost = None  # (x, y, w, h, 置けるか)
         self.undo_stack = []
+        self.redo_stack = []
         self.crumbs = ["画面"]
         names = ("id", "text", "x", "y", "w", "h", "pcols", "prows", "icols", "irows", "itab")
         self.vars = {k: tk.StringVar() for k in names}
@@ -74,6 +75,9 @@ class Editor:
         e = tk.Menu(m, tearoff=0)
         m.add_cascade(label="編集", menu=e)
         e.add_command(label="元に戻す (Ctrl+Z)", command=self.undo)
+        e.add_command(label="やり直す (Ctrl+Y)", command=self.redo)
+        e.add_separator()
+        e.add_command(label="選択中の部品を複製 (Ctrl+D)", command=self.duplicate_selected)
         e.add_command(label="選択中の部品を削除 (Delete)", command=self.delete_selected)
         e.add_separator()
         e.add_command(label="動作を書く（選択中の部品） (Ctrl+E)", command=self.write_handlers)
@@ -87,6 +91,8 @@ class Editor:
         self.root.bind("<Control-s>", lambda e: self.save())
         self.root.bind("<Control-o>", lambda e: self.open_dialog())
         self.root.bind("<Control-z>", lambda e: self.undo())
+        self.root.bind("<Control-y>", lambda e: self.redo())
+        self.root.bind("<Control-Z>", lambda e: self.redo())  # Ctrl+Shift+Z
         self.root.bind("<F5>", lambda e: self.run())
         self.root.bind("<Control-e>", lambda e: self.write_handlers())
 
@@ -131,6 +137,7 @@ class Editor:
         self.canvas.bind("<ButtonRelease-1>", self.on_release)
         self.canvas.bind("<Double-Button-1>", self.on_double)
         self.canvas.bind("<Delete>", lambda e: self.delete_selected())
+        self.canvas.bind("<Control-d>", lambda e: self.duplicate_selected())
         for key, dx, dy in (("Left", -1, 0), ("Right", 1, 0), ("Up", 0, -1), ("Down", 0, 1)):
             self.canvas.bind(f"<Key-{key}>", lambda e, dx=dx, dy=dy: self.nudge(dx, dy))
 
@@ -150,8 +157,11 @@ class Editor:
         ):
             tk.Label(box, text=label).grid(row=r, column=0, sticky="e")
             tk.Entry(box, textvariable=self.vars[key], width=16).grid(row=r, column=1)
-        tk.Button(box, text="適用", command=self.apply_props).grid(row=6, column=0, pady=2)
-        tk.Button(box, text="削除", command=self.delete_selected).grid(row=6, column=1, pady=2)
+        btns = tk.Frame(box)
+        btns.grid(row=6, column=0, columnspan=2, pady=2)
+        tk.Button(btns, text="適用", command=self.apply_props).pack(side="left", padx=2)
+        tk.Button(btns, text="削除", command=self.delete_selected).pack(side="left", padx=2)
+        tk.Button(btns, text="複製", command=self.duplicate_selected).pack(side="left", padx=2)
         tk.Label(
             box, text="タブの文字は「タブ1,タブ2」\nのようにカンマ区切り", justify="left", fg="#555"
         ).grid(row=7, column=0, columnspan=2)
@@ -210,16 +220,29 @@ class Editor:
             return None
         return next((w for w in self.cur_panel()["widgets"] if w["id"] == self.sel_id), None)
 
-    def push_undo(self):
-        self.undo_stack.append(json.dumps(self.doc))
+    def push_undo(self, before=None):
+        """変更の直前に呼ぶ（before: 変更前の状態。省略すると今の状態）。
+        新しい変更をすると、やり直しの履歴は消える"""
+        self.undo_stack.append(before if before is not None else json.dumps(self.doc))
         del self.undo_stack[:-100]
+        self.redo_stack.clear()
         self.dirty = True
 
     def undo(self):
         if not self.undo_stack:
             self.msg.set("これ以上戻せません")
             return
+        self.redo_stack.append(json.dumps(self.doc))
         self.doc = json.loads(self.undo_stack.pop())
+        self.dirty = True
+        self.refresh()
+
+    def redo(self):
+        if not self.redo_stack:
+            self.msg.set("これ以上やり直せません")
+            return
+        self.undo_stack.append(json.dumps(self.doc))
+        self.doc = json.loads(self.redo_stack.pop())
         self.dirty = True
         self.refresh()
 
@@ -433,6 +456,21 @@ class Editor:
         self.sel_id = None
         self.refresh()
 
+    def duplicate_selected(self):
+        wd = self.sel_widget()
+        if not wd:
+            self.msg.set("複製する部品を選んでください")
+            return
+        before = json.dumps(self.doc)
+        new = core.duplicate_widget(self.doc, self.cur_panel(), wd)
+        if new is None:
+            self.err("複製を置く空きがありません（パネルを広げるか、部品を動かしてください）")
+            return
+        self.push_undo(before)
+        self.sel_id = new["id"]
+        self.refresh()
+        self.msg.set(f"{wd['id']} を {new['id']} として複製しました")
+
     def enter_selected(self):
         wd = self.sel_widget()
         if not wd or wd["type"] not in ("panel", "tabs"):
@@ -590,7 +628,7 @@ class Editor:
         return True
 
     def reset_state(self):
-        self.stack, self.sel_id, self.undo_stack = [], None, []
+        self.stack, self.sel_id, self.undo_stack, self.redo_stack = [], None, [], []
         self.dirty = False
 
     def new(self):

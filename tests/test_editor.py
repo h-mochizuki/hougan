@@ -60,3 +60,41 @@ def test_write_handlers_for_every_widget_then_runner_finds_no_problem(ed, tmp_pa
     )
     assert "on_result" not in names  # 表示欄は対象外
     assert runner.check_handlers(mod, editor.core.load(layout)) == []
+
+
+def ids(ed):
+    return [w["id"] for w in ed.cur_panel()["widgets"]]
+
+
+def test_duplicate_then_undo_and_redo(ed):
+    ed.sel_id = "greet"
+    ed.duplicate_selected()
+
+    assert "greet2" in ids(ed)
+    assert ed.sel_id == "greet2"  # 複製が選ばれた状態になる
+    assert "greet2 として複製しました" in ed.msg.get()
+
+    ed.undo()
+    assert "greet2" not in ids(ed)
+    ed.redo()
+    assert "greet2" in ids(ed)
+    ed.redo()
+    assert ed.msg.get() == "これ以上やり直せません"
+
+
+def test_new_change_clears_redo(ed):
+    ed.sel_id = "greet"
+    ed.duplicate_selected()
+    ed.undo()
+    ed.sel_id = "greet"
+    ed.delete_selected()  # 新しい変更
+    ed.redo()
+    assert ed.msg.get() == "これ以上やり直せません"
+    assert "greet" not in ids(ed)
+
+
+def test_duplicate_without_selection(ed):
+    ed.sel_id = None
+    ed.duplicate_selected()
+    assert ed.msg.get() == "複製する部品を選んでください"
+    assert ed.undo_stack == []

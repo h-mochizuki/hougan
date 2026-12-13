@@ -246,3 +246,63 @@ def test_add_handler_stubs_does_not_create_file_when_nothing_to_add(tmp_path):
     path = tmp_path / "screen_handlers.py"
     assert core.add_handler_stubs(path, [widget("t", 0, 0, 1, 1, t="label")]) == ([], [])
     assert not path.exists()
+
+
+# --- 部品の複製 -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("used", "wid", "expected"),
+    [
+        (set(), "greet", "greet2"),
+        ({"greet2"}, "greet", "greet3"),
+        ({"sb1", "sb2", "sb3"}, "sb1", "sb4"),  # 末尾の数字は付け直す
+    ],
+)
+def test_copy_id(used, wid, expected):
+    assert core.copy_id(used, wid) == expected
+
+
+def test_find_place_prefers_right_then_below_then_first_free():
+    panel = core.new_panel(6, 4)
+    panel["widgets"].append(widget("a", 0, 0, 2, 1))
+    near = (0, 0, 2, 1)
+    assert core.find_place(panel, 2, 1, near=near) == (2, 0)  # 右
+
+    panel["widgets"].append(widget("b", 2, 0, 4, 1))
+    assert core.find_place(panel, 2, 1, near=near) == (0, 1)  # 右が埋まっていれば下
+
+    panel["widgets"].append(widget("c", 0, 1, 6, 3))
+    assert core.find_place(panel, 2, 1, near=near) is None  # 空きが無い
+
+
+def test_duplicate_widget_places_copy_with_new_id():
+    doc = doc_with({**widget("greet", 0, 0, 3, 1), "text": "あいさつ"})
+    panel = doc["panel"]
+
+    new = core.duplicate_widget(doc, panel, panel["widgets"][0])
+
+    assert new == {**widget("greet2", 3, 0, 3, 1), "text": "あいさつ"}
+    assert panel["widgets"][-1] is new
+    assert core.validate(doc) == []
+
+
+def test_duplicate_widget_renames_nested_widgets():
+    doc = core.new_doc(cols=20, rows=10)
+    tabs = core.make_widget(doc, "tabs", 0, 0, 6, 5)
+    doc["panel"]["widgets"].append(tabs)
+    tabs["tabs"][0]["panel"]["widgets"].append(widget("ok", 0, 0, 2, 1))
+
+    new = core.duplicate_widget(doc, doc["panel"], tabs)
+
+    assert new["id"] == "tabs2"
+    assert new["tabs"][0]["panel"]["widgets"][0]["id"] == "ok2"
+    assert tabs["tabs"][0]["panel"]["widgets"][0]["id"] == "ok"  # 元はそのまま（別のオブジェクト）
+    assert core.validate(doc) == []
+
+
+def test_duplicate_widget_without_space_changes_nothing():
+    doc = doc_with(widget("a", 0, 0, 2, 2), cols=2, rows=2)
+    before = json.dumps(doc)
+    assert core.duplicate_widget(doc, doc["panel"], doc["panel"]["widgets"][0]) is None
+    assert json.dumps(doc) == before
