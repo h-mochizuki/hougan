@@ -4,10 +4,14 @@ import os
 import queue
 import threading
 import tkinter as tk
+from tkinter import filedialog, messagebox, simpledialog
 
 from gridgui import errors
 
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
+
+# ui.values() でまとめて読む部品（人が入力・選択する部品）
+INPUT_TYPES = ("entry", "text", "checkbox", "combobox", "listbox")
 
 
 class UI:
@@ -101,6 +105,52 @@ class UI:
         if t == "listbox":
             return list(w.listbox.get(0, "end"))
         return []
+
+    # --- フォームの値をまとめて読み書きする ---------------------------------
+    def values(self, *ids):
+        """部品の値を {id: 値} でまとめて返す。
+        id を省略すると、入力する部品（入力欄・複数行入力・チェック・選択肢・リスト）すべて"""
+        if not ids:
+            ids = [wid for wid, (t, _, _) in self.items.items() if t in INPUT_TYPES]
+        return {wid: self.get(wid) for wid in ids}
+
+    def set_values(self, values):
+        """{id: 値} の値をまとめて部品に入れる（ui.values() の結果をそのまま戻せる）"""
+        for wid, value in values.items():
+            self.set(wid, value)
+
+    # --- ダイアログ -----------------------------------------------------------
+    # どれもこの画面を親にして開き、閉じるまで待つ。
+    def alert(self, message, title="お知らせ"):
+        """メッセージを表示する"""
+        messagebox.showinfo(title, message, parent=self.root)
+
+    def confirm(self, message, title="確認"):
+        """「はい／いいえ」で聞く。はいなら True"""
+        return bool(messagebox.askyesno(title, message, parent=self.root))
+
+    def ask_text(self, message, title="入力", initial=""):
+        """文字を入力してもらう。キャンセルなら None"""
+        return simpledialog.askstring(title, message, initialvalue=initial, parent=self.root)
+
+    def ask_open_file(self, title="開く", filetypes=None):
+        """開くファイルを選んでもらう。キャンセルなら None。
+        filetypes は [("テキスト", "*.txt"), ...] の形"""
+        path = filedialog.askopenfilename(
+            title=title, filetypes=filetypes or [("すべて", "*")], parent=self.root
+        )
+        return path or None
+
+    def ask_save_file(self, title="保存", filetypes=None, default_ext=""):
+        """保存先を選んでもらう。キャンセルなら None。
+        default_ext（例: ".json"）は、拡張子を付けずに入力されたときに足す"""
+        path = filedialog.asksaveasfilename(
+            title=title,
+            filetypes=filetypes or [("すべて", "*")],
+            defaultextension=default_ext,
+            parent=self.root,
+        )
+        return path or None
 
     # --- 画面を開く・閉じる -------------------------------------------------
     def open(self, layout, data=None, done=None):

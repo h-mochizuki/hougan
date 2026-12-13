@@ -10,6 +10,7 @@ import pytest
 
 from gridgui import core, screen, widgets
 from gridgui import errors as error_mod
+from gridgui import ui as ui_mod
 from gridgui.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -287,3 +288,87 @@ def test_get_set_on_container_gives_clear_error(root, ui, t):
     )
     with pytest.raises(TypeError, match=r"ui\.set は使えません"):
         ui.set("side", "x")
+
+
+# --- フォームの値をまとめて読み書きする -----------------------------------
+
+
+@pytest.fixture
+def form(root, ui):
+    def w(wid, t, text="", x=0):
+        widgets.make_widget(
+            root, {"id": wid, "type": t, "text": text, "x": x, "y": 0, "w": 4, "h": 3}, 32, ui, None
+        )
+
+    w("title", "label", "見出し")
+    w("name", "entry")
+    w("memo", "text")
+    w("agree", "checkbox", "同意")
+    w("color", "combobox", "赤,青")
+    w("fruit", "listbox", "りんご,みかん")
+    w("result", "display")
+    w("bar", "progress")
+    return ui
+
+
+def test_values_returns_input_widgets_only(form):
+    form.set("name", "太郎")
+    form.set("agree", True)
+    form.set("fruit", "みかん")
+    form.set("result", "表示欄は入らない")
+
+    assert form.values() == {
+        "name": "太郎",
+        "memo": "",
+        "agree": True,
+        "color": "赤",
+        "fruit": "みかん",
+    }
+
+
+def test_values_with_ids(form):
+    form.set("result", "OK")
+    assert form.values("result", "bar") == {"result": "OK", "bar": 0}
+
+
+def test_set_values_roundtrip(form):
+    data = {"name": "花子", "memo": "1行目\n2行目", "agree": True, "color": "青", "fruit": "りんご"}
+    form.set_values(data)
+    assert form.values() == data
+
+
+def test_set_values_unknown_id(form):
+    with pytest.raises(KeyError, match="もしかして 'name'"):
+        form.set_values({"nmae": "x"})
+
+
+# --- ダイアログ -----------------------------------------------------------
+
+
+def test_dialogs_use_screen_as_parent_and_normalize_cancel(root, ui, monkeypatch):
+    calls = []
+
+    def fake(result):
+        def f(*args, **kwargs):
+            calls.append((args, kwargs))
+            return result
+
+        return f
+
+    monkeypatch.setattr(ui_mod.messagebox, "showinfo", fake("ok"))
+    monkeypatch.setattr(ui_mod.messagebox, "askyesno", fake(True))
+    monkeypatch.setattr(ui_mod.simpledialog, "askstring", fake(None))
+    monkeypatch.setattr(ui_mod.filedialog, "askopenfilename", fake(""))  # キャンセル
+    monkeypatch.setattr(ui_mod.filedialog, "asksaveasfilename", fake("/tmp/a.json"))
+
+    assert ui.alert("保存しました") is None
+    assert ui.confirm("閉じますか？") is True
+    assert ui.ask_text("名前は？", initial="太郎") is None
+    assert ui.ask_open_file(filetypes=[("JSON", "*.json")]) is None
+    assert ui.ask_save_file(default_ext=".json") == "/tmp/a.json"
+
+    assert all(kw["parent"] is root for _, kw in calls)  # どれも画面を親にする
+    assert calls[0][0] == ("お知らせ", "保存しました")
+    assert calls[2][1]["initialvalue"] == "太郎"
+    assert calls[3][1]["filetypes"] == [("JSON", "*.json")]
+    assert calls[4][1]["defaultextension"] == ".json"

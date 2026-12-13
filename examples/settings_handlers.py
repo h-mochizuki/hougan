@@ -7,7 +7,7 @@ def startup(ui):
 
 
 def on_ok(ui):
-    ui.close({"name": ui.get("name")})  # 結果を返して閉じる
+    ui.close(ui.values())  # 入力内容 {"name": ...} を結果として返して閉じる
 
 
 def on_name(ui):  # 入力欄で Enter を押したときも OK と同じ

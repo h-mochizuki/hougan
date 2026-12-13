@@ -56,6 +56,8 @@ def shutdown(ui):
 | `ui.set(id, 値)` | 部品の値を書く |
 | `ui.set_items(id, [...])` | 選択肢・リストの項目を入れ替える |
 | `ui.items_of(id)` | 選択肢・リストの項目を読む（リストで返る） |
+| `ui.values()` | 入力する部品（入力欄・複数行入力・チェック・選択肢・リスト）の値を `{id: 値}` でまとめて読む。`ui.values("a", "b")` のように id を指定すると、その部品だけ（表示欄なども可） |
+| `ui.set_values({id: 値, ...})` | 値をまとめて書く。`ui.values()` の結果をそのまま戻せる |
 
 部品ごとの値:
 
@@ -73,6 +75,8 @@ def shutdown(ui):
 - 初期値はレイアウトの `text`。チェックは外れた状態、選択肢は先頭の項目、リストは選択なし、進捗バーは 0 で始まる
 - `ui.set_items` / `ui.items_of` は選択肢とリストだけ。ほかの部品では何もしない / `[]` を返す
 - `ui.set_items` で項目を入れ替えると、リストの選択は外れる。選択肢は表示中の文字がそのまま残る
+- `ui.values()` の結果は JSON に保存でき、読み込んだものを `ui.set_values` で戻せる（例は examples/sample_handlers.py の `on_sb4` / `on_sb5`）。
+  `ui.open_modal` で開いた画面から `ui.close(ui.values())` のように入力内容を返すのにも使える
 
 ## 4. 画面を閉じる
 
@@ -224,3 +228,34 @@ def on_cancel(ui):
 - レイアウトが見つからない・読めないときは、`ui.open` / `ui.open_modal` がエラーになる（画面は開かない）
 - 例は examples/sample_handlers.py の `on_sb2`（モーダル）と `on_sb3`（非モーダル）、
   開かれる側は examples/settings_handlers.py と examples/about_handlers.py
+
+## 10. ダイアログ
+
+メッセージの表示や、確認・入力・ファイル選択のダイアログを出す。どれもその画面の前面に開き、閉じるまで待つ。
+
+| メソッド | 説明 | 戻り値 |
+|---|---|---|
+| `ui.alert(メッセージ, title="お知らせ")` | メッセージを表示する | なし |
+| `ui.confirm(メッセージ, title="確認")` | 「はい／いいえ」で聞く | はいなら `True`、いいえなら `False` |
+| `ui.ask_text(メッセージ, title="入力", initial="")` | 文字を入力してもらう | 入力された文字。キャンセルなら `None` |
+| `ui.ask_open_file(title="開く", filetypes=None)` | 開くファイルを選んでもらう | ファイルのパス。キャンセルなら `None` |
+| `ui.ask_save_file(title="保存", filetypes=None, default_ext="")` | 保存先を選んでもらう | ファイルのパス。キャンセルなら `None` |
+
+`filetypes` は `[("JSON", "*.json"), ("テキスト", "*.txt")]` の形。`default_ext`（例: `".json"`）は、拡張子を付けずに入力されたときに足される。
+
+```python
+import json
+
+
+def shutdown(ui):
+    return ui.confirm("閉じてもよいですか？")   # いいえなら閉じない
+
+
+def on_save(ui):
+    path = ui.ask_save_file(filetypes=[("JSON", "*.json")], default_ext=".json")
+    if path is None:                            # キャンセル
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(ui.values(), f, ensure_ascii=False)
+    ui.alert("保存しました")
+```

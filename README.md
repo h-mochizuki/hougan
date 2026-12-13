@@ -35,7 +35,7 @@ uv run gridgui-editor examples/sample.json    # サンプルをエディタで�
 ```
 
 サンプルでは、あいさつ・リストへの追加・タイマー・時間のかかる処理（右の「重い処理」）・
-別の画面を開く（右の「名前の設定」「この画面について」）を試せます。
+別の画面を開く（右の「名前の設定」「この画面について」）・入力内容の保存と読み込み（右の「入力を保存」「入力を読込」）を試せます。
 
 ### 3. 自分の画面を作る
 
@@ -92,6 +92,8 @@ uv run gridgui-editor examples/sample.json    # サンプルをエディタで�
 | 機能 | 主な書き方 |
 |---|---|
 | 部品の値を読む・書く | `ui.get("id")` / `ui.set("id", 値)` / `ui.set_items("id", [...])` |
+| 入力内容をまとめて読む・書く | `ui.values()` → `{"name": "太郎", ...}` / `ui.set_values({...})` |
+| ダイアログ | `ui.alert(...)` / `ui.confirm(...)`（はい・いいえ）/ `ui.ask_text(...)` / `ui.ask_open_file()` / `ui.ask_save_file()` |
 | 画面の始まり・終わりの処理 | `def startup(ui):` / `def shutdown(ui):`（`False` を返すと閉じない） |
 | 画面を閉じる | `ui.close()` |
 | タイマー | `ui.every(ミリ秒, 関数)` / `ui.after(ミリ秒, 関数)` / `ui.cancel(関数)` |

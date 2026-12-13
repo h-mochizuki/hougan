@@ -2,8 +2,8 @@
 ui.get(id) で値を読み、ui.set(id, 値) で書く。
 startup(ui) は画面表示の直後、shutdown(ui) は × で閉じるときに呼ばれる。"""
 
+import json
 import time
-from tkinter import messagebox
 
 
 def startup(ui):
@@ -23,7 +23,7 @@ def loading(ui):
 
 def shutdown(ui):
     # 保存・後片付けなど。False を返すと閉じるのを取りやめる
-    return messagebox.askokcancel("終了", "閉じてもよいですか？")
+    return ui.confirm("閉じてもよいですか？")
 
 
 def on_greet(ui):
@@ -88,3 +88,23 @@ def on_sb3(ui):
 
 def about_closed(ui, result):
     ui.set("result", "「この画面について」を閉じました")
+
+
+def on_sb4(ui):
+    # フォームの値をまとめて保存する例: ui.values() は入力する部品の値を {id: 値} で返す
+    path = ui.ask_save_file(filetypes=[("JSON", "*.json")], default_ext=".json")
+    if path is None:  # キャンセル
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(ui.values(), f, ensure_ascii=False, indent=2)
+    ui.alert(f"入力内容を保存しました:\n{path}")
+
+
+def on_sb5(ui):
+    # 保存した値をまとめて戻す例: ui.set_values({id: 値})
+    path = ui.ask_open_file(filetypes=[("JSON", "*.json")])
+    if path is None:
+        return
+    with open(path, encoding="utf-8") as f:
+        ui.set_values(json.load(f))
+    ui.set("result", "入力内容を読み込みました")
