@@ -84,7 +84,7 @@ Tkinter は XIM（X11 の古い入力方式）しか使えない。Tk（8.6 / 9.
 - 登録は WSLg の再起動（`wsl --shutdown` など）で消えるので、シェル起動時に毎回実行する
 - リポジトリの場所に依存させたくなければ、`~/.local/bin/` などにコピーして使う
 
-### 3-4. シェル初期設定（~/.bashrc_mine などに書く）
+### 3-4. シェルの初期設定（`~/.bashrc` などに書く）
 
 ```bash
 # 日本語入力（fcitx5 + Mozc）: WSLg の GUI アプリで使う
@@ -93,8 +93,8 @@ export GTK_IM_MODULE=fcitx
 export QT_IM_MODULE=fcitx
 # WSLg では wayland を無効にしないと、起動直後に fcitx5 が終了する
 if ! pgrep -x fcitx5 >/dev/null; then fcitx5 -d --disable=wayland,waylandim >/dev/null 2>&1; fi
-# Tk が XIM を使うのに必要なフォント別名を登録（3-3）
-python3 ~/workspace/gridgui/tools/wslg_xim_font.py 2>/dev/null
+# Tk が XIM を使うのに必要なフォント別名を登録（3-3）。パスは gridgui を置いた場所に合わせる
+python3 /path/to/gridgui/tools/wslg_xim_font.py 2>/dev/null
 # uv の Python で XIM を使えるようにする（3-6）
 export XLOCALEDIR=/usr/share/X11/locale
 ```
@@ -135,17 +135,16 @@ export XLOCALEDIR=/usr/share/X11/locale
 | `fcitx5-configtool` が起動しない | fcitx5 が動いていない（上の 2 行目） |
 | 記号の位置がキーボードの刻印とずれる | 3-2 の配列（jp / us）を見直す |
 
-## 補足: この時点での実際の設定状況
+## 補足: シェル起動時に自動で設定するときのヒント
 
-- 3-1〜3-4、3-6 の設定は `~/.bashrc_mine/lib/40-wslg/41-enable-ja-input.sh` に移した（`~/.bashrc` からは削除済み）
-  - fcitx5-mozc が無ければ apt でインストールし、`~/.config/fcitx5/profile` が無ければ 3-2 の内容で作る
-  - 3-4 の環境変数（`XLOCALEDIR` を含む）の設定、fcitx5 の起動、フォント別名の登録をシェル起動時に行う
-  - フォント別名の登録は、同じディレクトリにコピーした `wslg-xim-font.py`（`tools/wslg_xim_font.py` と同じ内容）を
-    `/usr/bin/python3` で実行している
-  - 有効/無効と配列（jp / us）は `~/.bashrc_mine/config/app-settings.conf` の `enable_ja_input` /
-    `ja_input_keyboard_layout` で切り替える
-    - ただし `ja_input_keyboard_layout` は `~/.config/fcitx5/profile` を新しく作るときだけ使われる
-      （既にあれば手で調整した内容を守るため変更しない）。後から配列を変えるときは、
-      `~/.config/fcitx5/profile` を消してから新しいシェルを開く（または `fcitx5-configtool` で直接変える）
-- uv は `~/.bashrc_mine/lib/10-common/16-enable-uv.sh` で brew からインストールし、最新安定版の Python を入れている
-- `~/.config/fcitx5/profile` は 3-2 の内容で作成済み
+3-1〜3-4、3-6 をシェルの初期設定ファイルにまとめて自動化する場合の注意点。
+
+- **WSLg のときだけ動かす**: WSLg 以外（SSH 接続など画面の無い環境）では何もしないよう、
+  `[[ -d /mnt/wslg && -n "${DISPLAY:-}" ]]` のような条件で囲む
+- **パッケージのインストール**: `fcitx5-mozc` が無いときだけ `apt install` する（`dpkg -s fcitx5-mozc` で確認できる）。
+  シェルを開くたびに sudo のパスワードを聞かれないよう、入っていれば何もしない
+- **`~/.config/fcitx5/profile` は無いときだけ作る**: 既にあれば、`fcitx5-configtool` などで手で調整した内容を守るため上書きしない。
+  キーボード配列（jp / us）を後から変えるときは、このファイルを消してから新しいシェルを開くか、`fcitx5-configtool` で直接変える
+- **フォント別名のスクリプト**（3-3）: ctypes で X11 を呼ぶだけで tkinter は使わないので、どの Python 3 でも動く。
+  gridgui の置き場所に依存させたくなければ、`~/.local/bin/` などにコピーして使う
+- **`XLOCALEDIR`**（3-6）: システムの libX11 にとっては既定値と同じなので、uv を使わない環境で設定しても害はない

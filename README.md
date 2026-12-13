@@ -1,57 +1,110 @@
 # 方眼GUI（gridgui）
 
-方眼紙に部品を置いてGUIを作るエディタと、作ったGUIを動かす実行側です。Python標準ライブラリ(tkinter)だけで動きます。
+方眼紙に部品を並べるように GUI の画面を作り、Python で動作をつけて動かすツールです。
 
-## 準備
-[uv](https://docs.astral.sh/uv/) で Python を入れて動かします（uv の Python には tkinter が同梱されているので、別途インストールは不要）。
-- Linux / WSL2: `curl -LsSf https://astral.sh/uv/install.sh | sh`（brew なら `brew install uv`）
-- Windows: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
-- その後 `uv python install` で Python を入れる
+- **エディタ**（`gridgui-editor`）: マス目の上にボタンや入力欄を置いて、画面のレイアウトを作る
+- **実行側**（`gridgui-run`）: 作ったレイアウトを画面として表示し、Python で書いた動作（handlers）を動かす
 
-WSL2 は Windows 11（または WSLg 対応の Windows 10）なら、そのままウィンドウが出ます。
-日本語が文字化けする・日本語入力ができない場合は [docs/wsl2-setup.md](docs/wsl2-setup.md) を参照。
+Python の標準ライブラリ（tkinter）だけで動きます。
 
-## 使い方
-```
-uv run gridgui-editor examples/sample.json     # エディタ（ファイル名は省略可）
-uv run gridgui-run examples/sample.json        # 実行だけする（エディタの F5 でも同じ）
-```
-初回の `uv run` で仮想環境（.venv）が作られ、gridgui がそこにインストールされます。
+## はじめに
 
-### ファイル構成
-```
-src/gridgui/   本体（core: レイアウトデータ / editor: エディタ / runner ほか: 実行側。分担は runner.py の冒頭）
-examples/      サンプル（sample.json と、その動作 sample_handlers.py。settings / about はそこから開く画面）
-tests/         テスト
-tools/         環境設定用の補助スクリプト（docs/wsl2-setup.md 参照）
-docs/          ドキュメント
+### 1. 準備
+
+[uv](https://docs.astral.sh/uv/) をインストールし、uv で Python を入れます。uv の Python には tkinter が入っているので、ほかに入れるものはありません。
+
+```bash
+# Linux / WSL2（brew を使っているなら brew install uv でもよい）
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Windows（PowerShell）
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+uv python install
 ```
 
-### エディタの操作
-1. 左の一覧から部品を選び、方眼をクリック（最小サイズで配置）かドラッグ（大きさ指定）
-2. 「▶ 選択・移動」で、部品をドラッグ移動／右下の赤い■で大きさ変更／矢印キーで1マス移動
-3. 右の欄で id・文字・位置・大きさを数字で直せる（最小サイズ未満・重なり・範囲外は拒否）
-4. パネル／タブはダブルクリックで中身を編集（「↑ 上の階層へ」で戻る）。中身の大きさが枠より大きいと、実行時にスクロールバーが出る
-5. Ctrl+Z 元に戻す / Ctrl+Y（または Ctrl+Shift+Z）やり直す / Delete 削除 / Ctrl+S 保存 / F5 実行
-6. Ctrl+D（または「複製」ボタン）で選択中の部品を複製。右か下の空いている場所に置き、id は自動で付け直す（greet → greet2）。パネル／タブは中の部品ごと複製
-7. 部品を選んで「動作を書く」（Ctrl+E）で、handlers ファイルに `on_<id>(ui)` のひな形を追加（下の「動作をつける」）
+> **WSL2 の場合**: Windows 11（または WSLg 対応の Windows 10）なら、そのままウィンドウが表示されます。
+> 日本語が文字化けする・日本語入力ができないときは [docs/wsl2-setup.md](docs/wsl2-setup.md) を見てください。
 
-### 動作をつける
-`<レイアウト名>_handlers.py`（または handlers.py）に `def on_<部品id>(ui):` を書くと、ボタン等の操作で呼ばれます。
-ひな形はエディタで作れます（部品を選んで「動作を書く」/ Ctrl+E）。例は examples/sample_handlers.py。
+### 2. サンプルを動かす
 
-```python
-def on_greet(ui):                             # 「greet」ボタンが押されたとき
-    name = ui.get("name")                     # 部品の値を読む
-    ui.set("result", f"こんにちは、{name}さん")  # 部品の値を書く
+このフォルダで次を実行します（初回は仮想環境 `.venv` が作られます）。
+
+```bash
+uv run gridgui-run examples/sample.json       # サンプル画面を動かす
+uv run gridgui-editor examples/sample.json    # サンプルをエディタで開く
 ```
 
-ほかに、画面の始まりと終わりの処理（`startup` / `shutdown`）、画面を閉じる `ui.close()`、
-タイマー（`ui.every` / `ui.after`）、重い処理を別スレッドで動かす `ui.run_in_thread`、
-別の画面を開く `ui.open_modal` / `ui.open` などが使えます。
-エラーや id の書き間違いはダイアログで知らせます。詳しくは **[docs/handlers.md](docs/handlers.md)**。
+サンプルでは、あいさつ・リストへの追加・タイマー・時間のかかる処理（右の「重い処理」）・
+別の画面を開く（右の「名前の設定」「この画面について」）を試せます。
 
-### レイアウトファイル（JSON）
+### 3. 自分の画面を作る
+
+1. **画面を作る**: `uv run gridgui-editor` でエディタを開き、左の一覧から部品を選んで方眼に置く
+2. **id を付ける**: 部品を選び、右の欄で `id`（例: `greet`）と文字を入れて「適用」。id は動作から部品を呼ぶ名前になる
+3. **保存する**: Ctrl+S で `screen.json` のように保存する
+4. **動作を書く**: ボタンを選んで「動作を書く」（Ctrl+E）を押すと、同じフォルダの `screen_handlers.py` にひな形ができるので、中身を書く
+
+   ```python
+   def on_greet(ui):                              # greet ボタンが押されたときに呼ばれる
+       name = ui.get("name")                      # id が name の入力欄の値を読む
+       ui.set("result", f"こんにちは、{name}さん")   # id が result の表示欄に書く
+   ```
+
+5. **動かす**: エディタで F5（または `uv run gridgui-run screen.json`）
+
+## エディタの操作
+
+| やりたいこと | 操作 |
+|---|---|
+| 部品を置く | 左の一覧で部品を選び、方眼をクリック（最小サイズ）またはドラッグ（大きさを指定） |
+| 動かす・大きさを変える | 左の一覧で「▶ 選択・移動」を選び、部品をドラッグ。右下の赤い■で大きさ変更。矢印キーで 1 マスずつ移動 |
+| id・文字・位置を直す | 右の「選択中の部品」で入力して「適用」（重なり・はみ出し・最小サイズ未満は受け付けない） |
+| 複製する | Ctrl+D または「複製」。右か下の空いている場所に置き、id は自動で付け直す（`greet` → `greet2`） |
+| 削除する | Delete または「削除」 |
+| パネル／タブの中を編集する | ダブルクリックで中に入る。「↑ 上の階層へ」で戻る |
+| 元に戻す・やり直す | Ctrl+Z / Ctrl+Y（または Ctrl+Shift+Z） |
+| 動作のひな形を作る | 部品を選んで「動作を書く」（Ctrl+E）。全部品の分は編集メニューの「動作をまとめて書く」 |
+| 保存・実行 | Ctrl+S / F5 |
+| 画面のタイトル・1 マスの大きさ | 設定メニュー |
+
+パネル／タブの中身が枠より大きいと、実行したときにスクロールバーが出ます。
+
+## 部品の種類
+
+| 部品 | type | 最小サイズ（横×縦マス） | `on_<id>` が呼ばれるとき | `ui.get` で読める値 |
+|---|---|---|---|---|
+| ラベル | label | 1×1 | — | 表示している文字 |
+| ボタン | button | 2×1 | 押されたとき | 表示している文字 |
+| 入力欄 | entry | 3×1 | Enter キーが押されたとき | 入力された文字 |
+| 表示欄 | display | 3×1 | — | 表示している文字 |
+| チェック | checkbox | 2×1 | チェックが切り替わったとき | `True` / `False` |
+| 選択肢 | combobox | 3×1 | 項目が選ばれたとき | 選ばれている文字 |
+| リスト | listbox | 3×3 | 項目が選ばれたとき | 選ばれている項目の文字 |
+| 複数行入力 | text | 4×3 | — | 入力された文字 |
+| 進捗バー | progress | 3×1 | — | 0〜100 の整数 |
+| パネル | panel | 3×3 | — | （中に部品を並べる入れ物） |
+| タブ | tabs | 4×4 | — | （タブごとに部品を並べる入れ物） |
+
+選択肢・リスト・タブの項目は、文字の欄に「A,B,C」のようにカンマ区切りで書きます。
+
+## 動作（handlers）で使える機能
+
+| 機能 | 主な書き方 |
+|---|---|
+| 部品の値を読む・書く | `ui.get("id")` / `ui.set("id", 値)` / `ui.set_items("id", [...])` |
+| 画面の始まり・終わりの処理 | `def startup(ui):` / `def shutdown(ui):`（`False` を返すと閉じない） |
+| 画面を閉じる | `ui.close()` |
+| タイマー | `ui.every(ミリ秒, 関数)` / `ui.after(ミリ秒, 関数)` / `ui.cancel(関数)` |
+| 時間のかかる処理を別スレッドで | `ui.run_in_thread(処理, done=終わったら呼ぶ関数)` |
+| 別の画面を開く | `ui.open_modal("settings.json", data=...)`（閉じるまで待つ）/ `ui.open(...)` |
+
+handlers の中でエラーが起きたときや、id の書き間違い（`on_gret` など）は、ダイアログで知らせます。
+詳しい説明と例は **[docs/handlers.md](docs/handlers.md)**、実際のコードは [examples/](examples/) を見てください。
+
+## レイアウトファイル（JSON）
+
+ふつうはエディタで作るので、直接書く必要はありません。中身は次の形です。
+
 ```json
 {
   "title": "サンプル画面",
@@ -68,23 +121,37 @@ def on_greet(ui):                             # 「greet」ボタンが押され
 | 項目 | 意味 |
 |---|---|
 | `title` | ウィンドウのタイトル |
-| `cell` | 1マスの一辺（px） |
+| `cell` | 1 マスの一辺（px）。例: 32 なら 24×14 マスの画面は 768×448px。変えると配置はそのままで全体が拡大・縮小する |
 | `panel.cols` / `panel.rows` | 画面の大きさ（マス） |
-| `panel.widgets` | 置く部品の一覧。各部品は `id`（handlers から呼ぶ名前）・`type`（部品の種類）・`text`・`x` `y` `w` `h` を持つ |
+| `panel.widgets` | 置く部品の一覧 |
+| `id` | 部品の名前。動作（`on_<id>`、`ui.get("id")` など）から呼ぶときに使う |
+| `type` | 部品の種類（上の表の type） |
+| `text` | 表示する文字や初期値 |
+| `x` `y` `w` `h` | 左上の位置と大きさ（マス）。左上が (0, 0) |
 
-- 位置・大きさ（`x` `y` `w` `h` `cols` `rows`）はすべてマス単位。左上が (0, 0)
-- `cell` はマスをピクセルに直す倍率。実際の位置は `x × cell`、大きさは `w × cell`（部品の周りに 2px の余白あり）。
-  例: cell=32 なら 24×14 マスの画面は 768×448px。値を変えると配置はそのままで全体が拡大・縮小する（エディタの「1マスの大きさ(px)...」で 16〜96 に変更可）
-- `text` は表示文字や初期値。listbox / combobox / tabs はカンマ区切りで項目を並べる
-- panel / tabs は中に自分の `panel`（tabs は `tabs: [{"title", "panel"}]`）を持ち、中の部品の位置はその左上からのマス数
+パネルは中に自分の `panel` を、タブは `tabs: [{"title": ..., "panel": ...}]` を持ち、
+中の部品の位置はそのパネルの左上からのマス数で書きます。
 
-## 部品と最小サイズ（横×縦マス）
-ラベル1×1 / ボタン2×1 / 入力欄3×1 / 表示欄3×1 / チェック2×1 / 選択肢3×1 / リスト3×3 / 複数行入力4×3 / 進捗バー3×1 / パネル3×3 / タブ4×4
+## ファイル構成
+
+```
+src/gridgui/   本体
+  core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり）
+  editor.py      エディタ
+  runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
+examples/      サンプル（sample.json とその動作 sample_handlers.py。settings / about はそこから開く画面）
+docs/          ドキュメント（handlers.md: 動作の書き方 / wsl2-setup.md: WSL2 の環境設定）
+tests/         テスト
+tools/         環境設定用の補助スクリプト
+```
 
 ## 開発
-```
-uv run pytest          # テスト（画面が無い環境では runner のテストはスキップ）
+
+```bash
+uv run pytest          # テスト（画面が無い環境では、画面を使うテストはスキップ）
 uv run ruff check .    # 静的チェック
 uv run ruff format .   # コードの整形（README などの Markdown は対象外）
 ```
-main への push と pull request では、GitHub Actions（`.github/workflows/ci.yml`）で上の 3 つ（整形は確認のみ）が自動で実行されます。
+
+main への push と pull request では、GitHub Actions（`.github/workflows/ci.yml`）で
+静的チェック・整形の確認・テストが自動で実行されます。
