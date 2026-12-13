@@ -5,6 +5,9 @@
 ボタンなどの動作は handlers ファイルに  def on_<部品のid>(ui):  と書く。
   ui.get("name")        値を読む
   ui.set("result", "x") 値を書く
+画面の始まりと終わりには次の関数が呼ばれる（どちらも省略可）。
+  def startup(ui):   画面ができた直後に1回
+  def shutdown(ui):  × で閉じるとき。False を返すと閉じない
 """
 import argparse
 import importlib.util
@@ -250,6 +253,18 @@ def main():
     frame = tk.Frame(root, width=W, height=H)
     frame.place(x=0, y=0)
     build_panel(frame, p, cell, ui, handlers)
+
+    startup = getattr(handlers, "startup", None) if handlers else None
+    shutdown = getattr(handlers, "shutdown", None) if handlers else None
+
+    def on_close():
+        if shutdown and shutdown(ui) is False:
+            return
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", on_close)
+    if startup:
+        startup(ui)
     root.mainloop()
 
 

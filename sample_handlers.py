@@ -1,5 +1,18 @@
 """sample.json 用の動作。on_<部品id>(ui) と書くと、その部品の操作で呼ばれる。
-  ui.get(id) で値を読み、ui.set(id, 値) で書く。"""
+  ui.get(id) で値を読み、ui.set(id, 値) で書く。
+  startup(ui) は画面表示の直後、shutdown(ui) は × で閉じるときに呼ばれる。"""
+from tkinter import messagebox
+
+
+def startup(ui):
+    # 初期データの読み込みなど（ここではリストに項目を足し、案内を表示）
+    ui.set_items("items", ui.items_of("items") + ["もも"])
+    ui.set("result", "名前を入れて「あいさつ」を押してください")
+
+
+def shutdown(ui):
+    # 保存・後片付けなど。False を返すと閉じるのを取りやめる
+    return messagebox.askokcancel("終了", "閉じてもよいですか？")
 
 
 def on_greet(ui):

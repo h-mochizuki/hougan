@@ -26,6 +26,15 @@ Windows では `python` または `py` を使ってください。
 `<レイアウト名>_handlers.py`（または handlers.py）に `def on_<部品id>(ui):` を書くと、ボタン等の操作で呼ばれます。
 `ui.get("id")` / `ui.set("id", 値)` / `ui.set_items("id", [...])`。例は sample_handlers.py。
 
+画面の始まりと終わりの処理も書けます（どちらも省略可）。
+```python
+def startup(ui):    # 画面ができた直後に1回。初期データの読み込みなど
+    ui.set("result", "準備できました")
+
+def shutdown(ui):   # × で閉じるとき。保存・後片付けなど
+    return True     # False を返すと閉じるのを取りやめる
+```
+
 ### レイアウトファイル（JSON）
 ```json
 {
