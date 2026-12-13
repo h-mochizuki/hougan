@@ -111,4 +111,5 @@ handlers の中でエラーが起きると、どの関数で何が起きたか�
 ```
 uv run pytest          # テスト（画面が無い環境では runner のテストはスキップ）
 uv run ruff check .    # 静的チェック
+uv run ruff format .   # コードの整形（README などの Markdown は対象外）
 ```
