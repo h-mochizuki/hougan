@@ -16,6 +16,7 @@ handlers の中でエラーが起きると、ダイアログで知らせる（�
   終わったら画面側で done(ui, 結果) を呼ぶ。
   work の中から画面を変えるときは ui.post(fn, ...) を使う。
 """
+
 import argparse
 import importlib.util
 import os
@@ -265,8 +266,9 @@ def make_widget(parent, wd, cell, ui, handlers):
         w.bind("<Return>", fire)
     elif t == "display":
         var = tk.StringVar(value=text)
-        w = tk.Label(parent, textvariable=var, anchor="w", bg="white",
-                     relief="sunken", borderwidth=1)
+        w = tk.Label(
+            parent, textvariable=var, anchor="w", bg="white", relief="sunken", borderwidth=1
+        )
     elif t == "checkbox":
         var = tk.BooleanVar(value=False)
         w = tk.Checkbutton(parent, text=text, variable=var, anchor="w", command=fire)
@@ -295,8 +297,12 @@ def make_widget(parent, wd, cell, ui, handlers):
         tx.pack(side="left", fill="both", expand=True)
         tx.insert("1.0", text)
         ui.items[wid] = (t, tx, None)
-        w.place(x=wd["x"] * cell + PAD, y=wd["y"] * cell + PAD,
-                width=wd["w"] * cell - 2 * PAD, height=wd["h"] * cell - 2 * PAD)
+        w.place(
+            x=wd["x"] * cell + PAD,
+            y=wd["y"] * cell + PAD,
+            width=wd["w"] * cell - 2 * PAD,
+            height=wd["h"] * cell - 2 * PAD,
+        )
         return
     elif t == "progress":
         w = ttk.Progressbar(parent, maximum=100)
@@ -318,8 +324,12 @@ def make_widget(parent, wd, cell, ui, handlers):
         raise ValueError(f"未対応の部品: {t}")
 
     ui.items[wid] = (t, w, var)
-    w.place(x=wd["x"] * cell + PAD, y=wd["y"] * cell + PAD,
-            width=wd["w"] * cell - 2 * PAD, height=wd["h"] * cell - 2 * PAD)
+    w.place(
+        x=wd["x"] * cell + PAD,
+        y=wd["y"] * cell + PAD,
+        width=wd["w"] * cell - 2 * PAD,
+        height=wd["h"] * cell - 2 * PAD,
+    )
 
 
 def _name(fn):
@@ -337,14 +347,18 @@ def report_error(root, where, exc):
         "エラー",
         f"{where} でエラーが発生しました。\n\n{type(exc).__name__}: {exc}\n\n"
         "詳しくはターミナルを見てください。",
-        parent=root)
+        parent=root,
+    )
 
 
 def load_handlers(layout_path, explicit):
     base = os.path.dirname(os.path.abspath(layout_path))
     stem = os.path.splitext(os.path.basename(layout_path))[0]
-    cands = [explicit] if explicit else [
-        os.path.join(base, stem + "_handlers.py"), os.path.join(base, "handlers.py")]
+    cands = (
+        [explicit]
+        if explicit
+        else [os.path.join(base, stem + "_handlers.py"), os.path.join(base, "handlers.py")]
+    )
     for path in cands:
         if path and os.path.exists(path):
             spec = importlib.util.spec_from_file_location("handlers", path)

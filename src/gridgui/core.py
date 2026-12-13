@@ -9,6 +9,7 @@
   type が "tabs" の部品は "tabs": [{"title": "...", "panel": {...}}, ...] を持つ
 x, y, w, h はすべて「マス」単位。
 """
+
 import json
 
 # type: (表示名, 最小の横マス, 最小の縦マス, 初期の文字)
@@ -88,15 +89,21 @@ def fix_children(wd):
             if i < len(old):
                 tabs.append({"title": title, "panel": old[i]["panel"]})
             else:
-                tabs.append({"title": title,
-                             "panel": new_panel(wd["w"], max(1, wd["h"] - 1))})
+                tabs.append({"title": title, "panel": new_panel(wd["w"], max(1, wd["h"] - 1))})
         wd["tabs"] = tabs
 
 
 def make_widget(doc, t, x, y, w, h):
     _, mw, mh, default = WIDGET_TYPES[t]
-    wd = {"id": unique_id(doc, t), "type": t, "text": default,
-          "x": x, "y": y, "w": max(w, mw), "h": max(h, mh)}
+    wd = {
+        "id": unique_id(doc, t),
+        "type": t,
+        "text": default,
+        "x": x,
+        "y": y,
+        "w": max(w, mw),
+        "h": max(h, mh),
+    }
     fix_children(wd)
     return wd
 

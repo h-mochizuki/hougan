@@ -1,6 +1,7 @@
 """sample.json 用の動作。on_<部品id>(ui) と書くと、その部品の操作で呼ばれる。
-  ui.get(id) で値を読み、ui.set(id, 値) で書く。
-  startup(ui) は画面表示の直後、shutdown(ui) は × で閉じるときに呼ばれる。"""
+ui.get(id) で値を読み、ui.set(id, 値) で書く。
+startup(ui) は画面表示の直後、shutdown(ui) は × で閉じるときに呼ばれる。"""
+
 import time
 from tkinter import messagebox
 

@@ -4,13 +4,16 @@ Tk は XIM の準備に X11 のコアフォント "-*-*-*-R-Normal--14-130-75-75
 WSLg の X サーバーには該当フォントが無く、入力準備に失敗する。
 そこで内蔵フォントへの別名を X サーバーのフォントパスに追加する
 （WSLg 再起動で消えるので毎回実行）。"""
+
 import ctypes as C
 import os
 import sys
 
 FONT_DIR = os.path.expanduser("~/.local/share/wslg-xim-font")
-ALIAS = ("-misc-fixed-medium-r-normal--14-130-75-75-c-70-iso8859-1 "
-         "-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso8859-1\n")
+ALIAS = (
+    "-misc-fixed-medium-r-normal--14-130-75-75-c-70-iso8859-1 "
+    "-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso8859-1\n"
+)
 
 if not os.path.exists(os.path.join(FONT_DIR, "fonts.alias")):
     os.makedirs(FONT_DIR, exist_ok=True)

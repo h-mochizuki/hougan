@@ -7,6 +7,7 @@
   3. パネル/タブはダブルクリックで中身を編集
   4. F5 で実行して確認
 """
+
 import json
 import os
 import re
@@ -18,9 +19,17 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from gridgui import core
 
 COLORS = {
-    "label": "#f4f4f4", "button": "#cfe3ff", "entry": "#ffffff", "display": "#fff6c8",
-    "checkbox": "#e8f5e1", "combobox": "#e9ddff", "listbox": "#ffe3d1", "text": "#ffffff",
-    "progress": "#cdeeea", "panel": "#dddddd", "tabs": "#d9d4c7",
+    "label": "#f4f4f4",
+    "button": "#cfe3ff",
+    "entry": "#ffffff",
+    "display": "#fff6c8",
+    "checkbox": "#e8f5e1",
+    "combobox": "#e9ddff",
+    "listbox": "#ffe3d1",
+    "text": "#ffffff",
+    "progress": "#cdeeea",
+    "panel": "#dddddd",
+    "tabs": "#d9d4c7",
 }
 HANDLE = 10  # 右下のリサイズ用つまみ(px)
 
@@ -31,11 +40,11 @@ class Editor:
         self.doc = core.new_doc()
         self.path = None
         self.dirty = False
-        self.stack = []        # 編集中の階層 [(部品id, タブ番号0始まり), ...]
+        self.stack = []  # 編集中の階層 [(部品id, タブ番号0始まり), ...]
         self.sel_id = None
-        self.tool = None       # None=選択・移動 / それ以外は置く部品の type
+        self.tool = None  # None=選択・移動 / それ以外は置く部品の type
         self.drag = None
-        self.ghost = None      # (x, y, w, h, 置けるか)
+        self.ghost = None  # (x, y, w, h, 置けるか)
         self.undo_stack = []
         self.crumbs = ["画面"]
         names = ("id", "text", "x", "y", "w", "h", "pcols", "prows", "icols", "irows", "itab")
@@ -83,7 +92,8 @@ class Editor:
         self.crumb = tk.Label(top, text="", anchor="w")
         self.crumb.pack(side="left", fill="x")
         tk.Label(self.root, textvariable=self.msg, anchor="w", relief="sunken").pack(
-            side="bottom", fill="x")
+            side="bottom", fill="x"
+        )
 
         body = tk.Frame(self.root)
         body.pack(fill="both", expand=True)
@@ -91,8 +101,7 @@ class Editor:
         left = tk.Frame(body, padx=4)
         left.pack(side="left", fill="y")
         tk.Label(left, text="部品").pack()
-        self.palette = tk.Listbox(left, exportselection=False, width=14,
-                                  height=len(core.ORDER) + 1)
+        self.palette = tk.Listbox(left, exportselection=False, width=14, height=len(core.ORDER) + 1)
         self.palette.insert("end", "▶ 選択・移動")
         for t in core.ORDER:
             self.palette.insert("end", core.WIDGET_TYPES[t][0])
@@ -123,28 +132,40 @@ class Editor:
         right.pack(side="left", fill="y")
         box = tk.LabelFrame(right, text="選択中の部品")
         box.pack(fill="x", pady=2)
-        for r, (label, key) in enumerate((("id", "id"), ("文字", "text"), ("x (左)", "x"),
-                                          ("y (上)", "y"), ("横マス", "w"), ("縦マス", "h"))):
+        for r, (label, key) in enumerate(
+            (
+                ("id", "id"),
+                ("文字", "text"),
+                ("x (左)", "x"),
+                ("y (上)", "y"),
+                ("横マス", "w"),
+                ("縦マス", "h"),
+            )
+        ):
             tk.Label(box, text=label).grid(row=r, column=0, sticky="e")
             tk.Entry(box, textvariable=self.vars[key], width=16).grid(row=r, column=1)
         tk.Button(box, text="適用", command=self.apply_props).grid(row=6, column=0, pady=2)
         tk.Button(box, text="削除", command=self.delete_selected).grid(row=6, column=1, pady=2)
-        tk.Label(box, text="タブの文字は「タブ1,タブ2」\nのようにカンマ区切り", justify="left",
-                 fg="#555").grid(row=7, column=0, columnspan=2)
+        tk.Label(
+            box, text="タブの文字は「タブ1,タブ2」\nのようにカンマ区切り", justify="left", fg="#555"
+        ).grid(row=7, column=0, columnspan=2)
 
         ibox = tk.LabelFrame(right, text="中身（パネル／タブ）")
         ibox.pack(fill="x", pady=2)
         tk.Label(ibox, text="タブ番号").grid(row=0, column=0, sticky="e")
-        tk.Spinbox(ibox, from_=1, to=99, width=5, textvariable=self.vars["itab"],
-                   command=self.update_props).grid(row=0, column=1, sticky="w")
+        tk.Spinbox(
+            ibox, from_=1, to=99, width=5, textvariable=self.vars["itab"], command=self.update_props
+        ).grid(row=0, column=1, sticky="w")
         tk.Label(ibox, text="中の横マス").grid(row=1, column=0, sticky="e")
         tk.Entry(ibox, textvariable=self.vars["icols"], width=8).grid(row=1, column=1)
         tk.Label(ibox, text="中の縦マス").grid(row=2, column=0, sticky="e")
         tk.Entry(ibox, textvariable=self.vars["irows"], width=8).grid(row=2, column=1)
         tk.Button(ibox, text="中身のサイズ適用", command=self.apply_inner).grid(
-            row=3, column=0, columnspan=2)
+            row=3, column=0, columnspan=2
+        )
         tk.Button(ibox, text="中を編集 (ダブルクリック)", command=self.enter_selected).grid(
-            row=4, column=0, columnspan=2, pady=2)
+            row=4, column=0, columnspan=2, pady=2
+        )
 
         pbox = tk.LabelFrame(right, text="いま編集中のパネル")
         pbox.pack(fill="x", pady=2)
@@ -153,7 +174,8 @@ class Editor:
         tk.Label(pbox, text="縦マス").grid(row=1, column=0, sticky="e")
         tk.Entry(pbox, textvariable=self.vars["prows"], width=8).grid(row=1, column=1)
         tk.Button(pbox, text="適用", command=self.apply_panel_size).grid(
-            row=2, column=0, columnspan=2)
+            row=2, column=0, columnspan=2
+        )
 
     # ---------------------------------------------------------------- 状態
     def cur_panel(self):
@@ -224,13 +246,26 @@ class Editor:
         x0, y0 = wd["x"] * s, wd["y"] * s
         x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
         sel = wd["id"] == self.sel_id
-        c.create_rectangle(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill=COLORS[wd["type"]],
-                           outline="#d22" if sel else "#555", width=3 if sel else 1)
+        c.create_rectangle(
+            x0 + 1,
+            y0 + 1,
+            x1 - 1,
+            y1 - 1,
+            fill=COLORS[wd["type"]],
+            outline="#d22" if sel else "#555",
+            width=3 if sel else 1,
+        )
         label = core.WIDGET_TYPES[wd["type"]][0]
         text = wd.get("text", "")
         shown = f"{text}" if wd["type"] in ("label", "button", "checkbox") and text else label
-        c.create_text(x0 + 5, y0 + 3, anchor="nw", text=f"{shown}\n[{wd['id']}]",
-                      width=max(10, x1 - x0 - 10), fill="#222")
+        c.create_text(
+            x0 + 5,
+            y0 + 3,
+            anchor="nw",
+            text=f"{shown}\n[{wd['id']}]",
+            width=max(10, x1 - x0 - 10),
+            fill="#222",
+        )
         if sel:
             c.create_rectangle(x1 - HANDLE, y1 - HANDLE, x1, y1, fill="#d22", outline="")
 
@@ -240,8 +275,16 @@ class Editor:
             return
         s = self.doc["cell"]
         x, y, w, h, ok = self.ghost
-        self.canvas.create_rectangle(x * s, y * s, (x + w) * s, (y + h) * s, tags="ghost",
-                                     outline="#1a7" if ok else "#d22", width=3, dash=(4, 3))
+        self.canvas.create_rectangle(
+            x * s,
+            y * s,
+            (x + w) * s,
+            (y + h) * s,
+            tags="ghost",
+            outline="#1a7" if ok else "#d22",
+            width=3,
+            dash=(4, 3),
+        )
 
     # ---------------------------------------------------------------- マウス
     def pos(self, ev):
@@ -263,8 +306,10 @@ class Editor:
         self.tool = None if i == 0 else core.ORDER[i - 1]
         if self.tool:
             mw, mh = core.min_size(self.tool)
-            self.msg.set(f"{core.WIDGET_TYPES[self.tool][0]}: 最小 {mw}×{mh} マス。"
-                         "クリックで置く／ドラッグで大きさ指定")
+            self.msg.set(
+                f"{core.WIDGET_TYPES[self.tool][0]}: 最小 {mw}×{mh} マス。"
+                "クリックで置く／ドラッグで大きさ指定"
+            )
         else:
             self.msg.set("部品をドラッグで移動、右下の赤い■で大きさ変更")
 
@@ -499,17 +544,26 @@ class Editor:
 
     # ---------------------------------------------------------------- 設定
     def set_title(self):
-        t = simpledialog.askstring("画面のタイトル", "ウィンドウのタイトル:",
-                                   initialvalue=self.doc["title"], parent=self.root)
+        t = simpledialog.askstring(
+            "画面のタイトル",
+            "ウィンドウのタイトル:",
+            initialvalue=self.doc["title"],
+            parent=self.root,
+        )
         if t:
             self.push_undo()
             self.doc["title"] = t
             self.refresh()
 
     def set_cell(self):
-        n = simpledialog.askinteger("1マスの大きさ", "1マスのピクセル数 (16〜96):",
-                                    initialvalue=self.doc["cell"], minvalue=16, maxvalue=96,
-                                    parent=self.root)
+        n = simpledialog.askinteger(
+            "1マスの大きさ",
+            "1マスのピクセル数 (16〜96):",
+            initialvalue=self.doc["cell"],
+            minvalue=16,
+            maxvalue=96,
+            parent=self.root,
+        )
         if n:
             self.push_undo()
             self.doc["cell"] = n
@@ -566,8 +620,9 @@ class Editor:
         return True
 
     def save_as(self):
-        path = filedialog.asksaveasfilename(defaultextension=".json",
-                                            filetypes=[("レイアウト", "*.json")])
+        path = filedialog.asksaveasfilename(
+            defaultextension=".json", filetypes=[("レイアウト", "*.json")]
+        )
         if not path:
             return False
         self.path = path
