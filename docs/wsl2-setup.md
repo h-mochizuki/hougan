@@ -89,6 +89,8 @@ export QT_IM_MODULE=fcitx
 if ! pgrep -x fcitx5 >/dev/null; then fcitx5 -d --disable=wayland,waylandim >/dev/null 2>&1; fi
 # Tk が XIM を使うのに必要なフォント別名を登録（3-3）
 python3 ~/workspace/gridgui/tools/wslg_xim_font.py 2>/dev/null
+# uv などのスタンドアロン Python でも XIM を使えるようにする（3-6）
+export XLOCALEDIR=/usr/share/X11/locale
 ```
 
 ### 3-5. 使い方
@@ -97,6 +99,32 @@ python3 ~/workspace/gridgui/tools/wslg_xim_font.py 2>/dev/null
 - 入力欄で **Ctrl+Space** で日本語入力の ON/OFF
 - 変換候補の窓は入力欄から離れた位置に出ることがある（Tk の XIM 対応の仕様）。確定した文字は正しく入る
 
+### 3-6. uv（`uv run python`）で動かすときの追加設定
+
+症状: `python3 runner.py` では日本語入力できるのに、`uv run python runner.py` だとできない。
+
+原因: uv が使う Python（python-build-standalone 版）は Tcl/Tk と libX11 を同梱しており、
+libX11 が参照するロケール定義のパスがビルド環境のもの（`/tools/deps/share/X11/locale`）のまま埋め込まれている。
+このパスは手元に存在しないため、libX11 が現在のロケールを「非対応」と判断し、Tk が入力方式（XIM）を無効にする
+（`tk useinputmethods` が 0 になる）。fcitx5 側には接続すら来ない。
+
+| | `python3`（apt） | `uv run python` |
+|---|---|---|
+| Python / Tk | 3.12 / Tk 8.6.14 | 3.15 / Tk 9.0.5（同梱） |
+| libX11 | システムのもの | Tk に静的リンク |
+| ロケール定義 | `/usr/share/X11/locale` | `/tools/deps/share/X11/locale`（存在しない） |
+| `tk useinputmethods` | 1 | 0 → 日本語入力不可 |
+
+対策: 環境変数 `XLOCALEDIR` でシステムのロケール定義を指す（3-4 に記載済み）。
+
+```bash
+export XLOCALEDIR=/usr/share/X11/locale
+```
+
+- システムの Python にとってはもともとの既定値なので、常に設定しておいて害はない
+- uv に限らず、pyenv 以外の配布済みバイナリ（rye、python-build-standalone を使うツール全般）で同じ症状になりうる
+- 確認方法: `uv run python -c "import tkinter as t; print(t.Tk().tk.call('tk','useinputmethods'))"` が `1` なら OK
+
 ## 4. うまくいかないとき
 
 | 症状 | 確認すること |
@@ -104,6 +132,7 @@ python3 ~/workspace/gridgui/tools/wslg_xim_font.py 2>/dev/null
 | 日本語が □ になる | `fc-list :lang=ja` が空なら 2 をやり直す |
 | Ctrl+Space で切り替わらない | `pgrep -ax fcitx5` で動いているか。止まっていれば `fcitx5 --disable=wayland,waylandim --verbose=*=4` を前景で動かしてログを見る |
 | fcitx5 は動いているが切り替わらない | `echo $XMODIFIERS` が `@im=fcitx` か。3-3 のスクリプトを実行したか（WSLg 再起動後は再実行が必要） |
+| `python3` では入力できるが `uv run python` ではできない | `echo $XLOCALEDIR` が `/usr/share/X11/locale` か（3-6） |
 | `fcitx5-configtool` が起動しない | fcitx5 が動いていない（上の 2 行目） |
 | 記号の位置がキーボードの刻印とずれる | 3-2 の配列（jp / us）を見直す |
 
@@ -111,4 +140,5 @@ python3 ~/workspace/gridgui/tools/wslg_xim_font.py 2>/dev/null
 
 - `~/.bashrc` の末尾に 3-4 と同等の設定を追記済み（フォント別名は `~/.local/bin/wslg-xim-font` を呼んでいる）。
   `~/.bashrc_mine` に移す場合は、二重にならないよう `~/.bashrc` 側の該当ブロックを消す
+- `XLOCALEDIR`（3-6）は `~/.bashrc` には未設定。`~/.bashrc_mine` に移すときに 3-4 のブロックごと入れる
 - `~/.config/fcitx5/profile` は 3-2 の内容で作成済み
