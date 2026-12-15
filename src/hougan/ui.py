@@ -84,6 +84,13 @@ class UI:
             raise TypeError(f"ui.custom は自由枠だけで使えます（'{wid}' は {t}）")
         return w if obj is None else obj
 
+    def canvas(self, wid):
+        """キャンバスの描画の窓口（hougan.widgets.CanvasArea）。cv.line(...) などで描く"""
+        t, w, area = self._item(wid)
+        if t != "canvas":
+            raise TypeError(f"ui.canvas はキャンバスだけで使えます（'{wid}' は {t}）")
+        return area
+
     def get(self, wid):
         t, w, var = self._valued_item(wid, "get")
         if t == "custom":

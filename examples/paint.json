@@ -1,0 +1,79 @@
+{
+  "title": "お絵描き",
+  "cell": 32,
+  "panel": {
+    "cols": 20,
+    "rows": 11,
+    "grow_cols": [
+      0
+    ],
+    "grow_rows": [
+      0
+    ],
+    "widgets": [
+      {
+        "id": "paper",
+        "type": "canvas",
+        "text": "white",
+        "x": 0,
+        "y": 0,
+        "w": 15,
+        "h": 11
+      },
+      {
+        "id": "color_label",
+        "type": "label",
+        "text": "色",
+        "x": 16,
+        "y": 0,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "color",
+        "type": "radio",
+        "text": "黒,赤,青,緑",
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      {
+        "id": "width_label",
+        "type": "label",
+        "text": "太さ",
+        "x": 16,
+        "y": 5,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "width",
+        "type": "scale",
+        "text": "1,20",
+        "x": 16,
+        "y": 6,
+        "w": 4,
+        "h": 2
+      },
+      {
+        "id": "stamp",
+        "type": "checkbox",
+        "text": "丸のスタンプ",
+        "x": 16,
+        "y": 8,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "clear",
+        "type": "button",
+        "text": "全部消す",
+        "x": 16,
+        "y": 10,
+        "w": 4,
+        "h": 1
+      }
+    ]
+  }
+}

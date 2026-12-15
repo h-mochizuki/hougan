@@ -22,6 +22,9 @@
 - 「自由枠（custom）」部品を追加した。中身は handlers の `build_<id>(ui, frame)` で、tkinter の部品を自由に置いて作る。
   戻り値は `ui.custom(id)` で取り出せ、`get()` / `set(値)` があれば `ui.get` / `ui.set` で読み書きできる
   （[handlers の書き方](docs/handlers.md#自由枠に好きな部品を置く)、例は examples/custom.json）
+- 「キャンバス（canvas）」部品を追加した。`ui.canvas(id)` で線・四角・丸・文字・画像を描き、
+  マウスで押す・動かす・離すと `on_<id>` / `on_<id>_drag` / `on_<id>_release` が呼ばれる
+  （[handlers の書き方](docs/handlers.md#キャンバスに描く)、例は examples/paint.json）
 - エディタで部品の id を変えたとき、handlers の `ui.disable("id")`・`ui.focus("id")`・`ui.selected_index("id")` なども
   書き換えるようにした
 - handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`

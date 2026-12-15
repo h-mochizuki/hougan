@@ -58,15 +58,19 @@ handlers の中でエラーが起きたときや、id の書き間違い（`on_g
 | ラジオ（radio） | 項目が選ばれたとき |
 | 数値入力（spinbox） | 値が変わったとき（▲▼ を押した・Enter キーが押された） |
 | スライダー（scale） | 動かしたとき（動かしている間ずっと呼ばれる） |
+| キャンバス（canvas） | マウスのボタンが押されたとき（[キャンバスに描く](#キャンバスに描く)） |
 
 ラベル・表示欄・複数行入力・進捗バー・パネル・タブは、操作しても `on_<部品id>` は呼ばれない（値の読み書きだけ）。
+自由枠は `on_<部品id>` の代わりに `build_<部品id>` を書く。
 
-さらに、次の部品では関数名の後ろに `_change` / `_double` を付けた関数も呼ばれる:
+さらに、次の部品では関数名の後ろに `_change` / `_double` / `_drag` / `_release` を付けた関数も呼ばれる:
 
 | 関数 | 部品 | 呼ばれるとき |
 |---|---|---|
 | `on_<部品id>_change(ui)` | 入力欄・複数行入力 | 文字が変わるたびに（Enter を待たない。入力中の絞り込みやチェックに） |
 | `on_<部品id>_double(ui)` | リスト・表 | 項目（表は行）がダブルクリックされたとき（その前に、1 回目のクリックで `on_<部品id>` も呼ばれる） |
+| `on_<部品id>_drag(ui)` | キャンバス | マウスのボタンを押したまま動かしたとき（動かしている間ずっと） |
+| `on_<部品id>_release(ui)` | キャンバス | マウスのボタンを離したとき |
 
 - `ui.set` で値を変えたときは、どの関数も呼ばれない（呼ばれるのは人が操作したときだけ）。
   そのため `on_name_change` の中で `ui.set("name", ...)` としても、繰り返し呼ばれることはない
@@ -170,6 +174,41 @@ def on_send(ui):
 時間のかかる処理の間ボタンを押せなくする例は examples/sample_handlers.py の `on_sb1`
 （`ui.disable` して、`done` で `ui.enable` する）。`work` でエラーが起きると `done` は呼ばれないので、
 そのときも戻したいなら、`work` の中でエラーを受け止めて `done` に知らせる。
+
+### キャンバスに描く
+
+キャンバス（canvas）は、線・四角・丸・文字・画像を描ける部品です。お絵描き・図・簡単なゲームに使えます。
+`ui.canvas(id)` で描く窓口を取り出して描きます。
+
+```python
+def on_paper(ui):                                 # キャンバス paper でマウスのボタンを押した
+    cv = ui.canvas("paper")
+    x, y = cv.mouse                               # 押した位置（px。左上が 0, 0）
+    cv.oval(x - 3, y - 3, x + 3, y + 3, fill="black")
+
+
+def on_paper_drag(ui):                            # 押したまま動かした: 1 つ前の位置から線を引く
+    cv = ui.canvas("paper")
+    cv.line(*cv.prev_mouse, *cv.mouse, color="red", width=4)
+```
+
+| 書き方 | すること |
+|---|---|
+| `cv.line(x0, y0, x1, y1, color="black", width=2)` | 線を引く（点を続けて書くと折れ線） |
+| `cv.rect(x0, y0, x1, y1, color="black", fill="", width=1)` | 四角を描く（`fill` に色を書くと中を塗る） |
+| `cv.oval(x0, y0, x1, y1, color="black", fill="", width=1)` | 四角 (x0, y0)〜(x1, y1) に収まる丸を描く |
+| `cv.text(x, y, 文字, color="black", size=None, anchor="nw")` | 文字を書く（`anchor="center"` なら (x, y) が真ん中） |
+| `cv.image(x, y, "picture.png", anchor="nw")` | 画像（PNG・GIF）を置く。ファイル名はレイアウトのファイルからの相対パスでもよい |
+| `cv.move(番号, dx, dy)` / `cv.delete(番号)` | 描いたものを動かす / 消す（番号は描く関数が返す） |
+| `cv.clear()` | 全部消す |
+| `cv.mouse` / `cv.prev_mouse` | いちばん最近のマウスの位置 (x, y) / その 1 つ前の位置（押したときは同じ） |
+| `cv.size` | キャンバスの今の大きさ (幅, 高さ)（px。ウィンドウを広げると変わる） |
+| `cv.tk` | tkinter の `tk.Canvas` そのもの（上に無いことをしたいときに直接使う） |
+
+- 色は `"black"` `"red"` や `"#ff8800"` のように書く。レイアウトの `text` に色を書くと、背景の色になる（省略すると白）
+- 位置は px で数える。1 マスの大きさは画面の DPI で変わるので、大きさに合わせて描くときは `cv.size` を使う
+- `ui.disable` で使えなくすると、マウスで押しても `on_<id>` などは呼ばれない。`ui.get` / `ui.set` は使えない（値を持たない）
+- 例は examples/paint_handlers.py（`uv run hougan run examples/paint.json`）。色・太さ・スタンプを選んで描くお絵描き
 
 ### 自由枠に好きな部品を置く
 

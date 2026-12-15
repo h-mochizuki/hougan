@@ -8,7 +8,7 @@ from tkinter import messagebox
 from hougan import core
 
 # 値を持たない部品（中に部品を並べるだけ）
-NO_VALUE_TYPES = ("panel", "tabs")
+NO_VALUE_TYPES = ("panel", "tabs", "canvas")
 
 
 class UnknownIdError(KeyError):
@@ -23,13 +23,17 @@ class UnknownIdError(KeyError):
 
 
 class NoValueError(TypeError):
-    """パネル／タブのように値を持たない部品に ui.get / ui.set を使ったとき"""
+    """パネル／タブ／キャンバスのように値を持たない部品に ui.get / ui.set を使ったとき"""
 
     def __init__(self, wid, t, method):
         name = core.WIDGET_TYPES[t][0]
+        hint = (
+            f'描くには ui.canvas("{wid}") を使ってください'
+            if t == "canvas"
+            else "中の部品の id を指定してください"
+        )
         super().__init__(
-            f"'{wid}' は{name}なので値を持ちません（ui.{method} は使えません）。"
-            "中の部品の id を指定してください"
+            f"'{wid}' は{name}なので値を持ちません（ui.{method} は使えません）。{hint}"
         )
 
 

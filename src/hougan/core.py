@@ -33,6 +33,7 @@ WIDGET_TYPES = {
     "scale": ("スライダー", 3, 1, "0,100"),
     "panel": ("パネル", 3, 3, ""),
     "tabs": ("タブ", 4, 4, "タブ1,タブ2"),
+    "canvas": ("キャンバス", 3, 3, ""),
     "custom": ("自由枠", 2, 2, ""),
 }
 ORDER = list(WIDGET_TYPES)
@@ -331,12 +332,15 @@ EVENTS = {
     "radio": "項目が選ばれたとき",
     "spinbox": "値が変わったとき（矢印・Enter キー）",
     "scale": "動かしたとき（動かしている間ずっと）",
+    "canvas": "マウスのボタンが押されたとき",
 }
 
 # on_<id>_<名前>(ui) で呼ばれる追加のイベント: 名前 → (使える部品, 呼ばれるタイミング)
 EXTRA_EVENTS = {
     "change": (("entry", "text"), "文字が変わるたびに"),
     "double": (("listbox", "table"), "項目（表は行）がダブルクリックされたとき"),
+    "drag": (("canvas",), "ボタンを押したままマウスを動かしたとき"),
+    "release": (("canvas",), "マウスのボタンを離したとき"),
 }
 
 
@@ -403,6 +407,11 @@ def handler_stub(wd):
         "button": "    pass",
         "checkbox": f'    checked = ui.get("{wid}")  # True / False\n    pass',
         "table": f'    row = ui.get("{wid}")  # 選ばれた行（文字のリスト）\n    pass',
+        "canvas": (
+            f'    cv = ui.canvas("{wid}")\n'
+            "    x, y = cv.mouse  # 押した位置（px。左上が 0, 0）\n"
+            "    pass"
+        ),
     }.get(t, f'    value = ui.get("{wid}")  # 入力・選択された値\n    pass')
     extra = "".join(
         f"    # （{when}呼ぶなら on_{wid}_{ev}(ui) も書ける）\n"
@@ -490,7 +499,7 @@ def duplicate_widget(doc, panel, wd):
 # 部品の id を書く ui のメソッド（ui.get("id") など）
 ID_METHODS = (
     "get", "set", "set_items", "items_of", "selected_index", "values", "enable", "disable",
-    "is_enabled", "show", "hide", "is_shown", "focus", "custom",
+    "is_enabled", "show", "hide", "is_shown", "focus", "custom", "canvas",
 )  # fmt: skip
 
 

@@ -1,5 +1,6 @@
 """レイアウトの部品を tkinter のウィジェットとして組み立てる"""
 
+import os
 import tkinter as tk
 from tkinter import ttk
 
@@ -146,6 +147,80 @@ class Table(tk.Frame):
                 self.tree.selection_remove(*self.tree.selection())
 
         self._quietly(change)
+
+
+class CanvasArea:
+    """キャンバス部品の、handlers 向けの窓口（ui.canvas(id) で取り出す）。
+    座標は px で、左上が (0, 0)。描く関数は、描いたものの番号を返す（move / delete に使う）。
+    色は "black" "red" や "#ff8800" のように書く。
+    tk: tkinter の tk.Canvas そのもの（ここに無いことをしたいときに直接使う）
+    mouse: いちばん最近のマウスの位置 (x, y)
+    prev_mouse: その 1 つ前の位置（押したときは mouse と同じ）"""
+
+    def __init__(self, canvas, base_dir=None, fire=None):
+        self.tk = canvas
+        self.mouse = None
+        self.prev_mouse = None
+        self._fire = fire  # fire(event=...) で on_<id> / on_<id>_<event> を呼ぶ
+        self._base_dir = base_dir  # 画像のファイル名を、この場所からの相対パスとして読む
+        self._images = {}  # 描いた画像の番号 -> PhotoImage（持っていないと画像が消える）
+
+    def _on_mouse(self, event, x, y):
+        """マウスのボタンを押した（event=""）・押したまま動かした（"drag"）・離した（"release"）。
+        位置を覚えてから on_<id>(ui) / on_<id>_drag(ui) / on_<id>_release(ui) を呼ぶ"""
+        if str(self.tk.cget("state")) == "disabled":  # ui.disable 中は呼ばない
+            return
+        self.prev_mouse = self.mouse if event else (x, y)
+        self.mouse = (x, y)
+        if self._fire:
+            self._fire(event=event)
+
+    @property
+    def size(self):
+        """キャンバスの今の大きさ (幅, 高さ)（px）。ウィンドウを広げると変わる"""
+        return self.tk.winfo_width(), self.tk.winfo_height()
+
+    def line(self, *xy, color="black", width=2):
+        """線を引く。xy は x0, y0, x1, y1（さらに点を続けると折れ線）"""
+        return self.tk.create_line(
+            *xy, fill=color, width=width, capstyle="round", joinstyle="round"
+        )
+
+    def rect(self, x0, y0, x1, y1, color="black", fill="", width=1):
+        """四角を描く（fill に色を書くと中を塗る）"""
+        return self.tk.create_rectangle(x0, y0, x1, y1, outline=color, fill=fill, width=width)
+
+    def oval(self, x0, y0, x1, y1, color="black", fill="", width=1):
+        """(x0, y0)〜(x1, y1) の四角に収まる丸を描く（fill に色を書くと中を塗る）"""
+        return self.tk.create_oval(x0, y0, x1, y1, outline=color, fill=fill, width=width)
+
+    def text(self, x, y, text, color="black", size=None, anchor="nw"):
+        """文字を書く。(x, y) は anchor の位置（"nw" なら左上、"center" なら真ん中）"""
+        font = ("", size) if size else None
+        return self.tk.create_text(x, y, text=str(text), fill=color, font=font, anchor=anchor)
+
+    def image(self, x, y, path, anchor="nw"):
+        """画像（PNG・GIF）を置く。path はレイアウトのファイルからの相対パスでもよい"""
+        if self._base_dir and not os.path.isabs(path):
+            path = os.path.join(self._base_dir, path)
+        img = tk.PhotoImage(master=self.tk, file=path)
+        item = self.tk.create_image(x, y, image=img, anchor=anchor)
+        self._images[item] = img
+        return item
+
+    def move(self, item, dx, dy):
+        """描いたもの item を (dx, dy) だけ動かす"""
+        self.tk.move(item, dx, dy)
+
+    def delete(self, item):
+        """描いたもの item を消す"""
+        self.tk.delete(item)
+        self._images.pop(item, None)
+
+    def clear(self):
+        """全部消す"""
+        self.tk.delete("all")
+        self._images.clear()
 
 
 def _is_int_input(text):
@@ -323,6 +398,19 @@ def make_widget(parent, wd, cell, ui, handlers):
             sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))
             w.add(sa, text=tab["title"])
             build_panel(sa.inner, sub, cell, ui, handlers)
+    elif t == "canvas":
+        try:
+            w = tk.Canvas(parent, bg=text.strip() or "white", highlightthickness=0)
+        except tk.TclError:  # 色として読めない文字なら白
+            w = tk.Canvas(parent, bg="white", highlightthickness=0)
+        base = os.path.dirname(os.path.abspath(ui.layout_path)) if ui.layout_path else None
+        var = CanvasArea(w, base, fire)
+        for seq, event in (
+            ("<ButtonPress-1>", ""),
+            ("<B1-Motion>", "drag"),
+            ("<ButtonRelease-1>", "release"),
+        ):
+            w.bind(seq, lambda e, event=event, area=var: area._on_mouse(event, e.x, e.y))
     elif t == "custom":
         # 中身は handlers の build_<id>(ui, frame) が作る。ほかの部品がそろってから呼ぶよう、
         # ここでは覚えておくだけ（screen.open_window が ui._run_builders で呼ぶ）

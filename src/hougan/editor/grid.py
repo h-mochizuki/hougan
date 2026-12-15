@@ -24,6 +24,7 @@ COLORS = {
     "scale": "#cdeeea",
     "panel": "#dddddd",
     "tabs": "#d9d4c7",
+    "canvas": "#fdfdf6",
     "custom": "#e4f2d0",
 }
 HANDLE = 10  # 右下のリサイズ用つまみ(px、倍率 1 のとき)
