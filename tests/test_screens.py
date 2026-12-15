@@ -5,7 +5,7 @@ import tkinter as tk
 
 import pytest
 
-from hougan import core, screen
+from hougan import core, runner, screen
 
 
 def write_screen(folder, name, handlers_src=None, widgets=()):
@@ -36,6 +36,40 @@ def main_ui(tmp_path):
         ui.root.destroy()
     except tk.TclError:
         pass  # テストの中で閉じた
+
+
+@pytest.fixture
+def need_display():
+    try:
+        tk.Tk().destroy()
+    except tk.TclError:
+        pytest.skip("画面が無いのでスキップ")
+
+
+def test_run_passes_data_and_returns_result(need_display, tmp_path):
+    path = write_screen(
+        tmp_path,
+        "main",
+        """
+        def startup(ui):
+            ui.set("name", ui.data["name"] + "さん")
+            ui.after(50, lambda u: u.close({"name": u.get("name")}))
+        """,
+        widgets=[entry("name")],
+    )
+    assert runner.run(str(path), data={"name": "太郎"}) == {"name": "太郎さん"}
+
+
+def test_run_returns_none_when_closed_without_result(need_display, tmp_path):
+    path = write_screen(
+        tmp_path, "main", "def startup(ui):\n    ui.after(50, lambda u: u.close())\n"
+    )
+    assert runner.run(str(path)) is None
+
+
+def test_run_closed_in_startup_returns_result(need_display, tmp_path):
+    path = write_screen(tmp_path, "main", "def startup(ui):\n    ui.close(ui.data * 2)\n")
+    assert runner.run(str(path), data=21) == 42
 
 
 def test_open_modal_passes_data_and_returns_result(main_ui, tmp_path):

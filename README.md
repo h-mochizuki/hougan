@@ -116,6 +116,26 @@ uv run hougan edit examples/sample.json    # サンプルをエディタで開�
 handlers の中でエラーが起きたときや、id の書き間違い（`on_gret` など）は、ダイアログで知らせます。
 詳しい説明と例は **[docs/handlers.md](docs/handlers.md)**、実際のコードは [examples/](examples/) を見てください。
 
+## 自分の Python プログラムから画面を出す
+
+`hougan run` の代わりに `hougan.runner.run` を呼ぶと、値を渡して画面を出し、閉じたときの結果を受け取れます。
+
+```python
+from hougan.runner import run
+
+result = run("screens/login.json", data={"user": "taro"})   # 画面を閉じるまで待つ
+print(result)                                               # handlers の ui.close(結果) の結果（× で閉じたら None）
+```
+
+```python
+# screens/login_handlers.py
+def startup(ui):
+    ui.set("user", ui.data["user"])                         # run の data は ui.data で読める
+
+def on_ok(ui):
+    ui.close(ui.values())                                   # これが run の戻り値になる
+```
+
 ## レイアウトファイル（JSON）
 
 ふつうはエディタで作るので、直接書く必要はありません。中身は次の形です。

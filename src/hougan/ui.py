@@ -18,7 +18,7 @@ class UI:
     """1つの画面（ウィンドウ）に対応する、handlers 向けの窓口。
 
     root: その画面のウィンドウ（メイン画面は tk.Tk、ui.open で開いた画面は tk.Toplevel）
-    data: ui.open / ui.open_modal で渡された値（メイン画面は None）
+    data: ui.open / ui.open_modal で渡された値（メイン画面は runner.run の data。省略すると None）
     """
 
     def __init__(self, root, *, layout_path=None, data=None, parent=None):
@@ -213,7 +213,8 @@ class UI:
     def close(self, result=None):
         """画面を閉じる。この画面から開いた画面も先に閉じる。
         shutdown(ui) が False を返したら（開いた画面のものも含む）閉じずに False を返す。
-        result は ui.open_modal の戻り値 / ui.open の done に渡る。"""
+        result は ui.open_modal の戻り値 / ui.open の done に渡る
+        （メイン画面なら runner.run の戻り値）。"""
         if self._closed:
             return True
         self._closing = True

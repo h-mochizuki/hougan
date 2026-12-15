@@ -112,7 +112,7 @@ def shutdown(ui):
 
 | メソッド | 説明 |
 |---|---|
-| `ui.close(結果=None)` | 画面を閉じる。`shutdown` を通り、動いているタイマーも止める。閉じたら `True`、`shutdown` が `False` を返したら閉じずに `False`。結果は、この画面を開いた側に返る（9 を参照） |
+| `ui.close(結果=None)` | 画面を閉じる。`shutdown` を通り、動いているタイマーも止める。閉じたら `True`、`shutdown` が `False` を返したら閉じずに `False`。結果は、この画面を開いた側に返る（9 を参照）。メイン画面なら `hougan.runner.run` の戻り値になる |
 
 ```python
 def on_quit(ui):    # 「終了」ボタン（id: quit）
@@ -183,7 +183,7 @@ def show(ui, result):                       # 終わったら画面側で呼ば�
 | 属性 | 説明 |
 |---|---|
 | `ui.root` | その画面の tkinter のウィンドウ（メイン画面は `tk.Tk`、9 で開いた画面は `tk.Toplevel`）。上の機能で足りないときに tkinter を直接使う |
-| `ui.data` | 9 で画面を開くときに渡された値（メイン画面は `None`） |
+| `ui.data` | 9 で画面を開くときに渡された値（メイン画面は `hougan.runner.run(..., data=...)` で渡された値。`hougan run` で動かしたときは `None`） |
 | `ui.parent` | この画面を開いた側の画面の `ui`（メイン画面は `None`） |
 
 ## 8. エラーと書き間違い

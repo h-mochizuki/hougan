@@ -17,7 +17,10 @@ docs/handlers.md を参照。
 from hougan import screen
 
 
-def run(layout_path, handlers_path=None):
-    """レイアウトを画面として開き、閉じるまで待つ（hougan run）"""
-    ui = screen.open_window(layout_path, handlers_path=handlers_path)
+def run(layout_path, handlers_path=None, *, data=None):
+    """レイアウトを画面として開き、閉じるまで待つ（hougan run）。
+    data は handlers から ui.data で読める。handlers が ui.close(結果) で閉じたら、その結果を返す
+    （× で閉じたときは None）。"""
+    ui = screen.open_window(layout_path, handlers_path=handlers_path, data=data)
     ui.root.mainloop()
+    return ui.result
