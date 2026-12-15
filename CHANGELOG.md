@@ -35,6 +35,10 @@
   `save=保存する関数` を渡すと「保存してから閉じますか？」と 3 択で聞く。いつも確認するなら、エディタの
   「設定 > 閉じるときの確認...」で決める（[handlers の書き方](docs/handlers.md#閉じるときの確認)）
 - 「はい／いいえ／キャンセル」で聞くダイアログ `ui.ask_yes_no_cancel` を追加した
+- 閉じたときの後片付けを登録する `ui.on_close(関数)` / `ui.remove_on_close(関数)` を追加した。
+  `ui.close()` を通さずに画面が消えたときも呼ぶ（[handlers の書き方](docs/handlers.md#閉じたときの後片付け)）
+- `ui.run_in_thread` の処理が動いているときに画面を閉じると、閉じる合図（`ui.is_closing()`）を出し、
+  処理が終わるのを待ってから閉じるようにした（最長 `ui.thread_wait` 秒。初めは 10 秒）
 - メニューに無いショートカットキーを、handlers の `on_key_<キー>(ui)`（例: `on_key_ctrl_s`）で受け取れるようにした
   （[handlers の書き方](docs/handlers.md#11-メニューバーとショートカットキー)）
 - エディタで部品の id を変えたとき、handlers の `ui.disable("id")`・`ui.focus("id")`・`ui.selected_index("id")` なども

@@ -61,6 +61,8 @@ def on_sb1(ui):
 
     def work():  # 別スレッドで動く。ここでは ui.get / ui.set を使わない
         for i in range(1, 11):
+            if ui.is_closing():  # 画面を閉じ始めたら、区切りのよいところで止める
+                return None
             time.sleep(0.3)
             ui.post(lambda u, v: u.set("bar", v * 10), i)  # 進み具合は ui.post で画面側へ
         return f"{name}さんの処理が終わりました"

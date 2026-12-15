@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -18,6 +19,10 @@ from hougan import errors, widgets
 WSL_OPENERS = ("wslview", "explorer.exe")
 
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
+# 閉じるときに、動いている別スレッドの処理（ui.run_in_thread）が終わるのを待つ長さ(秒)。
+# 画面ごとに ui.thread_wait で変えられる
+THREAD_WAIT_SECONDS = 10
+_waiting = set()  # 閉じる途中で、別スレッドの処理が終わるのを待っている画面の UI
 
 # ui.values() でまとめて読む部品（人が入力・選択する部品）
 CLOSE_MESSAGE = "閉じてもよろしいですか？"
@@ -59,9 +64,14 @@ class UI:
         # 1 マスの倍率の指定（None は自動。実際にかかった倍率ではない）。開く画面に引き継ぐ
         self._scale = None
         self._on_close = None  # 閉じたあとに呼ぶ関数（ui.open の done 用）
-        self._close_confirm = (
-            None  # 閉じるときの確認: (文, 保存する関数 or None)。None なら確認しない
-        )
+        # 閉じるときの確認: (文, 保存する関数 or None)。None なら確認しない
+        self._close_confirm = None
+        self._close_fns = []  # ui.on_close で登録した、閉じたときに呼ぶ関数
+        self._threads = set()  # ui.run_in_thread で動かしていて、まだ終わっていないスレッド
+        self._stop = threading.Event()  # 閉じる合図（別スレッドから ui.is_closing() で見る）
+        self._finish = None  # 別スレッドの終わりを待ったあとにする、閉じる処理の残り
+        self.thread_wait = THREAD_WAIT_SECONDS
+        self._app = root._root()  # アプリの tk.Tk（この画面が消えたあとも、待つのに使う）
         self._closed = False
         self._closing = False
         self._posted = queue.Queue()  # 別スレッドからの依頼: (関数, 引数)
@@ -538,16 +548,113 @@ class UI:
             self._closing = False
         self._closed = True
         self.result = result
+        # 開いた側の画面が閉じる途中なら、done は呼ばない
+        notify = self._on_close is not None and not (self.parent and self.parent._closing)
+        self._stop.set()  # 別スレッドの処理に、閉じる合図を出す
         self.cancel_all()
         if self._poll_id is not None:
             self.root.after_cancel(self._poll_id)
         if self.parent and self in self.parent.children:
             self.parent.children.remove(self)
-        self.root.destroy()
-        # 開いた側の画面が閉じる途中なら、done は呼ばない
-        if self._on_close and not (self.parent and self.parent._closing):
-            self._on_close(result)
+
+        def finish():
+            self._run_close_fns()
+            self.root.destroy()
+            if notify:
+                self._on_close(result)
+
+        self._after_threads(finish)
         return True
+
+    # --- 閉じたときの後片付け ---------------------------------------------------
+    def on_close(self, fn):
+        """画面を閉じたときに fn(ui) を呼ぶよう登録する（ロックの解除・接続を閉じる など）。
+        ui.close でも、ウィンドウを直接消されたときも、閉じたときに 1 回だけ呼ぶ。
+        別スレッドの処理（ui.run_in_thread）が動いていれば、終わるのを待ってから呼ぶ。
+        登録と逆の順に呼ぶ。fn を返す（@ui.on_close のようにも書ける）"""
+        if not callable(fn):
+            raise TypeError("ui.on_close には、関数 fn(ui) を渡してください")
+        self._close_fns.append(fn)
+        return fn
+
+    def remove_on_close(self, fn):
+        """ui.on_close の登録を外す（同じ関数を何度も登録していれば、最後の 1 つ）。
+        外せたら True、登録が無ければ False"""
+        for i in range(len(self._close_fns) - 1, -1, -1):
+            if self._close_fns[i] == fn:
+                del self._close_fns[i]
+                return True
+        return False
+
+    def is_closing(self):
+        """画面を閉じ始めていれば True。別スレッドの処理（ui.run_in_thread の work）からも呼べる。
+        True になったら、区切りのよいところで処理を終える"""
+        return self._stop.is_set()
+
+    def _run_close_fns(self):
+        fns, self._close_fns = self._close_fns, []
+        for fn in reversed(fns):
+            try:
+                fn(self)
+            except Exception as e:  # 1 つが失敗しても、残りの後片付けはする
+                errors.report_error(self.root, errors.name_of(fn), e)
+
+    def _busy(self):
+        """待つものがあるか: この画面の別スレッドの処理と、
+        メイン画面なら、同じアプリで閉じる途中の画面（アプリごと終わる前に待つ）"""
+        if any(t.is_alive() for t in self._threads):
+            return True
+        if self.root is self._app:
+            return any(w is not self and w._app is self._app for w in _waiting)
+        return False
+
+    def _after_threads(self, finish):
+        """別スレッドの処理が終わってから finish() を呼ぶ。待つあいだは画面を隠し、
+        アプリの tk.Tk のタイマーで様子を見る（画面は固まらない）。
+        thread_wait 秒たっても終わらなければ、知らせてから finish() を呼ぶ"""
+        if not self._busy():
+            finish()
+            return
+        self._hide()
+        self._finish = finish
+        _waiting.add(self)
+        deadline = time.monotonic() + self.thread_wait
+
+        def step():
+            if self._finish is None:
+                return  # メイン画面が先に終わらせた
+            if self._busy() and time.monotonic() < deadline:
+                self._app.after(POLL_MS, step)
+                return
+            self._done_waiting()
+
+        step()
+
+    def _done_waiting(self):
+        """待つのをやめて、閉じる処理の残りをする"""
+        if self._finish is None:
+            return
+        finish, self._finish = self._finish, None
+        _waiting.discard(self)
+        if any(t.is_alive() for t in self._threads):
+            print(
+                f"警告: {self.thread_wait} 秒待っても別スレッドの処理が終わらないので、"
+                "終わる前に閉じます",
+                file=sys.stderr,
+            )
+        if self.root is self._app:  # アプリごと終わるので、待っているほかの画面も先に閉じる
+            for other in [w for w in _waiting if w._app is self._app]:
+                other._done_waiting()
+        finish()
+
+    def _hide(self):
+        """閉じる途中の画面を見えなくする（別スレッドの処理の終わりを待つあいだ）"""
+        try:
+            self.root.grab_release()  # ui.open_modal の画面なら、元の画面を使えるように
+            if isinstance(self.root, tk.Tk | tk.Toplevel):
+                self.root.withdraw()
+        except tk.TclError:
+            pass
 
     def _destroyed(self, event):
         """ui.close を通らずにウィンドウが消えたとき（埋め込んだ先のアプリが destroy した など）の
@@ -559,11 +666,17 @@ class UI:
         if self._closed:
             return  # ui.close で閉じた（後片付けは済んでいる）
         self._closed = True
+        self._stop.set()
         self.cancel_all()
         if self._poll_id is not None:
             self.root.after_cancel(self._poll_id)
         if self.parent and self in self.parent.children:
             self.parent.children.remove(self)
+        # 画面はもう無いので、別スレッドの処理の終わりはここで待つ
+        # （アプリごと終わる途中かもしれず、タイマーでは待てない）
+        for t in list(self._threads):
+            t.join(self.thread_wait)
+        self._run_close_fns()
 
     def _release(self):
         """画面が消えたら、変数の監視（on_<id>_change 用）を外し、部品への参照を手放す。
@@ -632,16 +745,24 @@ class UI:
         """work() を別スレッドで動かし、終わったら画面側で done(ui, 結果) を呼ぶ。
         work の中では ui.get / ui.set を使わない（必要な値は先に読んで渡す）。"""
 
+        if self._stop.is_set():
+            return None  # 閉じる途中には、新しい処理を始めない
+
         def body():
             try:
                 result = work()
             except Exception as e:
                 self.post(_report_from_thread, f"スレッド（{errors.name_of(work)}）", e)
                 return
+            finally:
+                self._threads.discard(thread)
             if done:
                 self.post(done, result)
 
-        threading.Thread(target=body, daemon=True).start()
+        thread = threading.Thread(target=body, daemon=True)
+        self._threads.add(thread)
+        thread.start()
+        return thread
 
     def post(self, fn, *args):
         """どのスレッドからでも呼べる。画面側で fn(ui, *args) を呼ぶ（進み具合の表示など）"""
