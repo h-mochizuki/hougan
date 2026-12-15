@@ -8,6 +8,7 @@ on:
 jobs:
   check:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10  # 普段は 1 分ほど。テストが止まったときに 6 時間（GitHub の既定）待たずに失敗させる
     strategy:
       fail-fast: false  # 1 つの版で失敗しても、ほかの版の結果も見る
       matrix:
