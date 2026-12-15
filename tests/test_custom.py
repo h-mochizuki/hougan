@@ -246,3 +246,15 @@ def test_rename_id_renames_build_function():
     assert new == 'def build_panel2(ui, frame):\n    pass\n\nui.custom("panel2")\n'
     assert (n_func, n_call) == (1, 1)
     assert core.defines_handler(new, "panel2")
+
+
+def test_closing_window_with_custom_has_no_error(make_root):
+    """画面を閉じたときの後片付けで、build_<id> の戻り値を Tk の変数と取り違えない"""
+    r = make_root()
+    r.withdraw()
+    errors_seen = []
+    r.report_callback_exception = lambda typ, exc, tb: errors_seen.append(exc)
+    ui = build(r, PANEL, handlers_for([]))
+    assert isinstance(ui.custom("box"), Box)
+    r.destroy()
+    assert errors_seen == []

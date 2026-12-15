@@ -464,7 +464,8 @@ class UI:
         監視のコールバックは Tcl 側に残って、この UI と画面の部品すべてを参照し続けるので、
         外さないと、既存のアプリに出した画面を閉じてもメモリが解放されない"""
         for _, _, var in self.items.values():
-            if var is None:
+            # 自由枠の build_<id> の戻り値や、キャンバスの窓口は Tk の変数ではない
+            if not isinstance(var, tk.Variable):
                 continue
             for mode, cbname in var.trace_info():
                 try:

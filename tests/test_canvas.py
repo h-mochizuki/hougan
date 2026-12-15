@@ -210,3 +210,14 @@ def test_paint_example(root, monkeypatch):
     monkeypatch.setattr(UI, "confirm", lambda self, message, title="確認": True)
     handlers.on_clear(ui)
     assert kinds(cv) == []
+
+
+def test_closing_window_with_canvas_has_no_error(make_root):
+    """画面を閉じたときの後片付けで、キャンバスの窓口を Tk の変数と取り違えない"""
+    r = make_root()
+    r.withdraw()
+    errors_seen = []
+    r.report_callback_exception = lambda typ, exc, tb: errors_seen.append(exc)
+    build(r, panel_of())
+    r.destroy()
+    assert errors_seen == []
