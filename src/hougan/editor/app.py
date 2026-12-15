@@ -21,7 +21,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from hougan import checks, core, menu, screen
+from hougan import checks, core, menu, screen, tips
 from hougan import ui as ui_module
 from hougan.editor import model, sidebar
 from hougan.editor.grid import GridView
@@ -612,11 +612,12 @@ class Editor:
         v["pgcols"].set(",".join(map(str, core.grow_list(p, "cols"))))
         v["pgrows"].set(",".join(map(str, core.grow_list(p, "rows"))))
         if not wd:
-            for k in ("id", "text", "x", "y", "w", "h", "icols", "irows"):
+            for k in ("id", "text", "tip", "x", "y", "w", "h", "icols", "irows"):
                 v[k].set("")
             return
         for k in ("id", "text", "x", "y", "w", "h"):
             v[k].set(str(wd[k]))
+        v["tip"].set(wd.get("tip", ""))
         subs = core.child_panels(wd)
         if subs:
             i = model.tab_index(v["itab"].get(), len(subs))
@@ -640,9 +641,16 @@ class Editor:
         problem = model.props_problem(self.doc, self.cur_panel(), wd, new_id, x, y, w, h)
         if problem:
             return self.err(problem)
+        tip = v["tip"].get().strip()
+        if tip and wd["type"] in tips.NO_TIP_TYPES:
+            return self.err("パネル・タブには説明を付けられません（中の部品に付けてください）")
         old_id = wd["id"]
         self.push_undo()
         wd.update(id=new_id, text=v["text"].get(), x=x, y=y, w=w, h=h)
+        if tip:
+            wd["tip"] = tip
+        else:
+            wd.pop("tip", None)
         core.fix_children(wd)
         self.sel_id = new_id
         self.refresh()

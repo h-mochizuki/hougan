@@ -9,13 +9,14 @@ HINT = "#555"  # 説明の文字の色
 PROP_FIELDS = (
     ("id", "id"),
     ("文字", "text"),
+    ("説明", "tip"),
     ("x (左)", "x"),
     ("y (上)", "y"),
     ("横マス", "w"),
     ("縦マス", "h"),
 )
 VAR_NAMES = (
-    "id", "text", "x", "y", "w", "h",  # 選択中の部品
+    "id", "text", "tip", "x", "y", "w", "h",  # 選択中の部品
     "icols", "irows", "itab",  # 中身（パネル／タブ）
     "pcols", "prows", "pgcols", "pgrows",  # いま編集中のパネル
 )  # fmt: skip

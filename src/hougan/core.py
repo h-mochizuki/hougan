@@ -16,7 +16,7 @@ import json
 import os
 import re
 
-from . import checks, menu
+from . import checks, menu, tips
 
 # type: (表示名, 最小の横マス, 最小の縦マス, 初期の文字)
 WIDGET_TYPES = {
@@ -295,6 +295,8 @@ def validate(doc):
             if wd["w"] < mw or wd["h"] < mh:
                 errs.append(f"'{wid}' が最小サイズ {mw}x{mh} より小さいです")
             errs.extend(checks.rule_problems(wd))
+            if tips.tip_problem(wd):
+                errs.append(tips.tip_problem(wd))
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):
                 errs.append(f"'{wid}' がパネルの外に出ています")
             elif overlaps(p, wd["x"], wd["y"], wd["w"], wd["h"], wd):

@@ -13,7 +13,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from hougan import checks, errors, widgets
+from hougan import checks, errors, tips, widgets
 
 # WSL で、Windows 側の既定のブラウザでページを開くコマンド（上から順に、あるものを使う）
 WSL_OPENERS = ("wslview", "explorer.exe")
@@ -71,6 +71,7 @@ class UI:
         self._check_names = {}  # 入力チェックのエラーの文に使う、部品の名前
         self._check_touched = set()  # 一度確かめた部品（直すとその場で赤い枠を外す）
         self._check_bound = set()  # 入力チェックのためにイベントを結び付けた部品
+        self._tips = {}  # ツールチップ: id -> hougan.tips.Tip
         self._threads = set()  # ui.run_in_thread で動かしていて、まだ終わっていないスレッド
         self._stop = threading.Event()  # 閉じる合図（別スレッドから ui.is_closing() で見る）
         self._finish = None  # 別スレッドの終わりを待ったあとにする、閉じる処理の残り
@@ -439,6 +440,18 @@ class UI:
         if problems:
             raise ValueError("\n".join(problems))
         checks.attach(self, wid, new or None)
+        if new:
+            tips.ensure(self, wid)  # 赤くなった理由をツールチップで出す
+
+    def set_tip(self, wid, text=None):
+        """部品 wid にマウスを当てたときに出す説明（ツールチップ）を text にする。
+        text を省略するか空にすると、説明を外す（入力チェックの理由は、そのまま出す）"""
+        t, _, _ = self._item(wid)
+        if t in tips.NO_TIP_TYPES or wid not in self.outer:
+            kind = "パネル／タブ" if t in tips.NO_TIP_TYPES else "メニューの項目"
+            raise TypeError(f"'{wid}' は{kind}なので、説明は出せません（ui.set_tip）")
+        tip = tips.ensure(self, wid)
+        tip.text = str(text).strip() if text else ""
 
     # --- フォームの値をまとめて読み書きする ---------------------------------
     def values(self, *ids):

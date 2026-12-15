@@ -10,7 +10,7 @@ import sys
 import tkinter as tk
 from tkinter import messagebox
 
-from hougan import checks, core, errors, menu
+from hougan import checks, core, errors, menu, tips
 from hougan.ui import UI
 from hougan.widgets import build_panel
 
@@ -221,6 +221,7 @@ def open_window(
     if not isinstance(win, tk.Frame):  # 埋め込んだ画面には、メニューバーもショートカットキーも無い
         menu.build_menubar(win, doc, ui, handlers)
     checks.setup(ui, doc)  # 入力チェックの決まりを付ける
+    tips.setup(ui, doc)  # ツールチップ（説明と、入力チェックの理由）
     ui._run_builders()  # 自由枠の中身を作る
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる

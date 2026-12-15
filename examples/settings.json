@@ -25,7 +25,8 @@
         "check": {
           "required": true,
           "max_len": 20
-        }
+        },
+        "tip": "あいさつに使う名前（20 文字まで）"
       },
       {
         "id": "ok",
