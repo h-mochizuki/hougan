@@ -21,7 +21,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
-from hougan import core, screen
+from hougan import core, menu, screen
 from hougan.editor import model, sidebar
 from hougan.editor.grid import GridView
 
@@ -96,6 +96,7 @@ class Editor:
                 "設定",
                 (
                     ("画面のタイトル...", self.set_title),
+                    ("メニューバー...", self.edit_menu),
                     ("1マスの大きさ(px)...", self.set_cell),
                 ),
             ),
@@ -738,6 +739,35 @@ class Editor:
             self.doc["title"] = t
             self.refresh()
 
+    def edit_menu(self):
+        """メニューバーを、字下げした文章の形で編集するダイアログを開く"""
+        MenuDialog(self.root, menu.menu_to_text(self.doc.get("menu")), self.apply_menu_text)
+
+    def apply_menu_text(self, text):
+        """メニューバーを文章 text の内容にする。書き方に誤りがあれば、変えずにその説明を返す"""
+        try:
+            entries = menu.text_to_menu(text)
+        except ValueError as e:
+            return str(e)
+        trial = {**self.doc, "menu": entries}
+        ids = [wd["id"] for wd in core.all_widgets(self.doc["panel"])]
+        problems = menu.validate_menu(trial, ids)
+        if problems:
+            return "\n".join(problems)
+        if entries == (self.doc.get("menu") or []):
+            return None
+        self.push_undo()
+        if entries:
+            self.doc["menu"] = entries
+        else:
+            self.doc.pop("menu", None)
+        self.refresh()
+        self.msg.set(
+            f"メニューバーを変えました（項目 {len(menu.menu_items(self.doc))} 個）。"
+            "動作は「動作をまとめて書く」で書けます"
+        )
+        return None
+
     def set_cell(self):
         n = simpledialog.askinteger(
             "1マスの大きさ",
@@ -835,7 +865,7 @@ class Editor:
     def write_handlers(self, every=False):
         """handlers ファイルに on_<id>(ui) のひな形を書き足す（選択中の部品、または全部品）"""
         if every:
-            widgets = list(core.all_widgets(self.doc["panel"]))
+            widgets = list(core.all_widgets(self.doc["panel"])) + core.menu_handler_items(self.doc)
         else:
             wd = self.sel_widget()
             if not wd:
@@ -872,6 +902,39 @@ class Editor:
     def quit(self):
         if self.confirm_discard():
             self.root.destroy()
+
+
+class MenuDialog:
+    """メニューバーを文章で編集するダイアログ。OK で apply(text) を呼び、誤りの説明が返れば
+    知らせて開いたままにする"""
+
+    def __init__(self, root, text, apply):
+        self.apply = apply
+        self.win = win = tk.Toplevel(root)
+        win.title("メニューバー")
+        win.transient(root)
+        tk.Label(win, text=menu.TEXT_HELP, justify="left", anchor="w").pack(
+            fill="x", padx=10, pady=(10, 4)
+        )
+        example = "例:\nファイル\n  開く... = open [Ctrl+O]\n  -\n  終了 = quit [Ctrl+Q]\n"
+        example += "表示\n  [x] 折り返す = wrap"
+        tk.Label(win, text=example, justify="left", anchor="w", fg="#555").pack(fill="x", padx=10)
+        self.text = tk.Text(win, width=50, height=14, undo=True)
+        self.text.pack(fill="both", expand=True, padx=10, pady=6)
+        self.text.insert("1.0", text)
+        buttons = tk.Frame(win)
+        buttons.pack(fill="x", padx=10, pady=(0, 10))
+        tk.Button(buttons, text="キャンセル", width=10, command=win.destroy).pack(side="right")
+        tk.Button(buttons, text="OK", width=10, command=self.ok).pack(side="right", padx=6)
+        self.text.focus_set()
+        win.grab_set()
+
+    def ok(self):
+        problem = self.apply(self.text.get("1.0", "end-1c"))
+        if problem:
+            messagebox.showwarning("メニューバー", problem, parent=self.win)
+            return
+        self.win.destroy()
 
 
 def add_menu_items(menu, items):

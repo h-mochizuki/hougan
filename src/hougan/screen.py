@@ -10,7 +10,7 @@ import sys
 import tkinter as tk
 from tkinter import messagebox
 
-from hougan import core, errors
+from hougan import core, errors, menu
 from hougan.ui import UI
 from hougan.widgets import build_panel
 
@@ -65,12 +65,19 @@ def check_handler_names(names, doc):
     """on_ / build_ で始まる関数名 names のうち、呼ばれないものと、
     自由枠なのに build_<id> が無いものを文章のリストで返す"""
     types = {wd["id"]: wd["type"] for wd in core.all_widgets(doc["panel"])}
-    ids = list(types)
-    problems = []
+    menu_ids = {e["id"] for e in menu.menu_items(doc) if isinstance(e.get("id"), str)}
+    ids = list(types) + sorted(menu_ids - set(types))
+    problems = menu.check_key_handlers(names, doc, set(ids))
     for name in sorted(set(names)):
+        if name.startswith(menu.HANDLER_PREFIX) and name[len("on_") :] not in ids:
+            continue  # on_key_<キー>（check_key_handlers で調べた）
         if name.startswith("build_"):
             wid = name[len("build_") :]
-            if wid not in types:
+            if wid in menu_ids and wid not in types:
+                problems.append(
+                    f"{name}: '{wid}' はメニューの項目なので呼ばれません（build_ は自由枠だけ）"
+                )
+            elif wid not in types:
                 problems.append(
                     f"{name}: id '{wid}' の部品がレイアウトにありません"
                     + errors.did_you_mean(wid, ids)
@@ -82,6 +89,12 @@ def check_handler_names(names, doc):
                 )
             continue
         wid, event = core.split_handler_name(name, ids)
+        if wid in menu_ids and wid not in types:
+            if event is not None:
+                problems.append(
+                    f"{name}: '{wid}' はメニューの項目なので呼ばれません（_{event} は無い）"
+                )
+            continue
         if wid is None:
             wid = name[len("on_") :]
             for ev in core.EXTRA_EVENTS:  # on_nmae_change なら id 'nmae' の打ち間違いとして知らせる
@@ -200,6 +213,8 @@ def open_window(
     frame = tk.Frame(win, width=W, height=H)
     frame.place(x=0, y=0, relwidth=1, relheight=1)
     build_panel(frame, p, cell, ui, handlers)
+    if not isinstance(win, tk.Frame):  # 埋め込んだ画面には、メニューバーもショートカットキーも無い
+        menu.build_menubar(win, doc, ui, handlers)
     ui._run_builders()  # 自由枠の中身を作る
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる

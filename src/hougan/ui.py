@@ -20,6 +20,8 @@ WSL_OPENERS = ("wslview", "explorer.exe")
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
 # ui.values() でまとめて読む部品（人が入力・選択する部品）
+MENU_TYPES = ("menuitem", "menucheck")  # メニューの項目（hougan.menu が作る）
+
 INPUT_TYPES = (
     "entry", "text", "checkbox", "combobox", "listbox", "table", "radio", "spinbox", "scale",
 )  # fmt: skip
@@ -44,6 +46,9 @@ class UI:
         self.outer = {}  # id -> 部品のいちばん外側の tkウィジェット（画面に置いているもの）
         self._disabled = set()  # ui.disable で使えなくしている部品の id
         self._builders = []  # 自由枠の (id, build_<id>)。画面の部品がそろってから呼ぶ
+        self._menubar = None  # メニューバー（tk.Menu。レイアウトに menu が無ければ None）
+        self._menu_keys = {}  # メニューの項目に付けたキー: menu.Key -> 項目の id
+        self._key_handlers = {}  # ショートカットキー: menu.Key -> 押したときの処理
         self.quiet = False  # ui.set で値を入れている間は True（その間は on_<id> を呼ばない）
         self.timers = {}  # 番号 -> [関数, tkのafter id]
         self._next_tid = 1
@@ -129,6 +134,10 @@ class UI:
             return round(float(w["value"]))  # 0〜100 の整数
         if t == "image":
             return w.path
+        if t == "menucheck":
+            return bool(var.get())
+        if t == "menuitem":
+            return w.cget("label")
         return w.cget("text")  # label / button
 
     def set(self, wid, value):
@@ -191,6 +200,10 @@ class UI:
             w["value"] = min(100, max(0, round(float(value))))  # 0〜100 に収める
         elif t == "image":
             w.load(value, strict=True)
+        elif t == "menucheck":
+            var.set(bool(value))
+        elif t == "menuitem":
+            w.configure(label=str(value))
         else:
             w.config(text=str(value))
 
@@ -252,7 +265,7 @@ class UI:
     def show(self, wid, on=True):
         """ui.hide で隠した部品を、元の位置に出す。on=False なら ui.hide と同じ"""
         for one in self._ids(wid):
-            self._item(one)
+            self._not_menu(one, "show / hide")
             w = self.outer[one]
             w.hougan_hidden = not on
             if on:
@@ -266,7 +279,7 @@ class UI:
 
     def is_shown(self, wid):
         """隠していなければ True。外側のパネル／タブを隠しているときも False"""
-        self._item(wid)
+        self._not_menu(wid, "is_shown")
         path = str(self.outer[wid])
         return not any(
             getattr(w, "hougan_hidden", False) and (path == str(w) or path.startswith(f"{w}."))
@@ -275,7 +288,7 @@ class UI:
 
     def focus(self, wid):
         """部品にカーソル（キーボードの入力先）を移す。タブの中の部品なら、そのタブを開く"""
-        t, w, var = self._item(wid)
+        t, w, var = self._not_menu(wid, "focus")
         if t == "panel":
             raise TypeError(
                 f"'{wid}' はパネルなのでカーソルを移せません。中の部品の id を指定してください"
@@ -298,6 +311,16 @@ class UI:
         """ウィンドウのタイトルを変える（hougan.embed.frame で埋め込んだ画面では何もしない）"""
         if isinstance(self.root, tk.Tk | tk.Toplevel):
             self.root.title(str(title))
+
+    def _not_menu(self, wid, method):
+        """メニューの項目でなければ (種類, 部品, 変数) を返す。メニューの項目なら TypeError"""
+        item = self._item(wid)
+        if item[0] in MENU_TYPES:
+            raise TypeError(
+                f"ui.{method} はメニューの項目 '{wid}' には使えません"
+                "（使えるのは get・set・enable・disable・is_enabled）"
+            )
+        return item
 
     def _ids(self, wid):
         return list(wid) if isinstance(wid, list | tuple) else [wid]
@@ -326,6 +349,8 @@ class UI:
                 b.configure(state=state)
         elif t == "progress":
             w.state(["!disabled"] if on else ["disabled"])
+        elif t in MENU_TYPES:
+            w.configure(state=state)  # 使えない項目は、キーでも選ばれない
         elif t == "custom":  # 中に置かれた tkinter の部品を、変えられるものだけ変える
             _set_state_deep(w, on)
         elif t not in ("panel", "tabs"):  # パネル／タブ自体は変えるものが無い（中の部品を変える）

@@ -1,0 +1,115 @@
+{
+  "title": "メモ帳",
+  "cell": 32,
+  "menu": [
+    {
+      "label": "ファイル",
+      "items": [
+        {
+          "id": "new",
+          "label": "新規",
+          "key": "Ctrl+N"
+        },
+        {
+          "id": "open",
+          "label": "開く...",
+          "key": "Ctrl+O"
+        },
+        {
+          "id": "save",
+          "label": "保存",
+          "key": "Ctrl+S"
+        },
+        {
+          "id": "save_as",
+          "label": "名前を付けて保存...",
+          "key": "Ctrl+Shift+S"
+        },
+        "-",
+        {
+          "id": "quit",
+          "label": "閉じる",
+          "key": "Ctrl+Q"
+        }
+      ]
+    },
+    {
+      "label": "編集",
+      "items": [
+        {
+          "id": "insert_date",
+          "label": "今日の日付を書き足す",
+          "key": "F5"
+        },
+        {
+          "label": "定型文",
+          "items": [
+            {
+              "id": "greeting",
+              "label": "あいさつ"
+            },
+            {
+              "id": "thanks",
+              "label": "お礼"
+            }
+          ]
+        },
+        "-",
+        {
+          "id": "clear",
+          "label": "すべて消す"
+        }
+      ]
+    },
+    {
+      "label": "表示",
+      "items": [
+        {
+          "id": "show_count",
+          "label": "文字数を表示",
+          "check": true
+        }
+      ]
+    },
+    {
+      "label": "ヘルプ",
+      "items": [
+        {
+          "id": "help",
+          "label": "使い方",
+          "key": "F1"
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "cols": 16,
+    "rows": 10,
+    "grow_cols": [
+      8
+    ],
+    "grow_rows": [
+      4
+    ],
+    "widgets": [
+      {
+        "id": "body",
+        "type": "text",
+        "text": "",
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 9
+      },
+      {
+        "id": "status",
+        "type": "display",
+        "text": "",
+        "x": 0,
+        "y": 9,
+        "w": 16,
+        "h": 1
+      }
+    ]
+  }
+}

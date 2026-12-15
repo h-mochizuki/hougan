@@ -29,6 +29,10 @@
   `ui.set` で差し替え、クリックで `on_<id>` が呼ばれる（例は examples/image.json）
 - ブラウザでページを開く `ui.open_url(url)` を追加した（WSL では Windows 側のブラウザで開く）
 - ラベルと表示欄は、高さを 2 マス以上にすると、長い文字を幅に合わせて折り返すようにした
+- メニューバーを追加した。エディタの「設定 > メニューバー...」で作り、項目を選ぶと `on_<項目id>(ui)` が呼ばれる。
+  チェック付きの項目・区切り線・サブメニューと、項目のショートカットキー（`Ctrl+S` など）に対応
+- メニューに無いショートカットキーを、handlers の `on_key_<キー>(ui)`（例: `on_key_ctrl_s`）で受け取れるようにした
+  （[handlers の書き方](docs/handlers.md#11-メニューバーとショートカットキー)）
 - エディタで部品の id を変えたとき、handlers の `ui.disable("id")`・`ui.focus("id")`・`ui.selected_index("id")` なども
   書き換えるようにした
 - handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`

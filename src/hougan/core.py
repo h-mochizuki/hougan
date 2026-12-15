@@ -16,6 +16,8 @@ import json
 import os
 import re
 
+from . import menu
+
 # type: (表示名, 最小の横マス, 最小の縦マス, 初期の文字)
 WIDGET_TYPES = {
     "label": ("ラベル", 1, 1, "ラベル"),
@@ -296,7 +298,7 @@ def validate(doc):
                 errs.append(f"'{wid}' がパネルの外に出ています")
             elif overlaps(p, wd["x"], wd["y"], wd["w"], wd["h"], wd):
                 errs.append(f"'{wid}' が他の部品と重なっています")
-    return errs
+    return errs + menu.validate_menu(doc, seen)
 
 
 def _fix_all(panel):
@@ -379,7 +381,7 @@ def handler_name(wd):
     on_<id>。どちらでもない（書く関数が無い）部品は None"""
     if wd["type"] == "custom":
         return "build_" + wd["id"]
-    if wd["type"] in EVENTS:
+    if wd["type"] in EVENTS or wd["type"] == "menuitem":
         return "on_" + wd["id"]
     return None
 
@@ -397,11 +399,40 @@ def custom_stub(wid):
     )
 
 
+def menu_handler_items(doc):
+    """メニューの項目を、ひな形を書くための形 {"type": "menuitem", "id", "text", "check"?}
+    にしたリスト（add_handler_stubs に部品と一緒に渡せる）"""
+    out = []
+    for e in menu.menu_items(doc):
+        if isinstance(e.get("id"), str) and e["id"].isidentifier():
+            item = {"type": "menuitem", "id": e["id"], "text": e.get("label", "")}
+            if "check" in e:
+                item["check"] = e["check"]
+            if e.get("key"):
+                item["key"] = e["key"]
+            out.append(item)
+    return out
+
+
+def menu_stub(item):
+    """メニューの項目用の on_<id>(ui) のひな形"""
+    wid = item["id"]
+    key = f"（{item['key']} でも）" if item.get("key") else ""
+    if "check" in item:
+        body = f'    checked = ui.get("{wid}")  # チェックが付いていれば True\n    pass'
+    else:
+        body = "    pass"
+    note = f"    # メニューの「{item['text']}」: 選ばれたときに呼ばれる{key}\n"
+    return f"def on_{wid}(ui):\n{note}{body}\n"
+
+
 def handler_stub(wd):
     """部品 wd 用の on_<id>(ui)（自由枠なら build_<id>(ui, frame)）のひな形（関数1つ分の文字列）"""
     wid, t = wd["id"], wd["type"]
     if t == "custom":
         return custom_stub(wid)
+    if t == "menuitem":
+        return menu_stub(wd)
     name = WIDGET_TYPES[t][0]
     text = wd.get("text", "")
     shown = f"「{text}」" if text and t in ("button", "checkbox") else ""
