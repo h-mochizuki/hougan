@@ -28,6 +28,8 @@ class ScrollArea(tk.Frame):
         self.bind("<Configure>", self._layout)
         self.canvas.bind("<Enter>", self._wheel_on)
         self.canvas.bind("<Leave>", self._wheel_off)
+        # マウスが上にあるまま画面が閉じても、ホイールの割り当て（bind_all）を残さない
+        self.canvas.bind("<Destroy>", self._wheel_off, add="+")
 
     def _layout(self, e):
         W, H, sb = e.width, e.height, 17

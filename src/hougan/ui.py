@@ -271,14 +271,31 @@ class UI:
         """ui.close を通らずにウィンドウが消えたとき（埋め込んだ先のアプリが destroy した など）の
         後片付け。shutdown はもう呼べない（部品が消えている）ので、タイマーと
         別スレッドからの依頼の確認を止めるだけ"""
-        if str(event.widget) != str(self.root) or self._closed:
-            return  # 中の部品が消えた / ui.close で閉じた
+        if str(event.widget) != str(self.root):
+            return  # 中の部品が消えた
+        self._release()
+        if self._closed:
+            return  # ui.close で閉じた（後片付けは済んでいる）
         self._closed = True
         self.cancel_all()
         if self._poll_id is not None:
             self.root.after_cancel(self._poll_id)
         if self.parent and self in self.parent.children:
             self.parent.children.remove(self)
+
+    def _release(self):
+        """画面が消えたら、変数の監視（on_<id>_change 用）を外し、部品への参照を手放す。
+        監視のコールバックは Tcl 側に残って、この UI と画面の部品すべてを参照し続けるので、
+        外さないと、既存のアプリに出した画面を閉じてもメモリが解放されない"""
+        for _, _, var in self.items.values():
+            if var is None:
+                continue
+            for mode, cbname in var.trace_info():
+                try:
+                    var.trace_remove(mode, cbname)
+                except tk.TclError:
+                    pass  # アプリごと終わっている
+        self.items.clear()
 
     def _call(self, fn, *args):
         """画面側で fn(ui, *args) を呼ぶ。エラーはダイアログで知らせる"""
