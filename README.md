@@ -120,6 +120,9 @@ Python のプログラムから画面を出す方法は、下の「自分の Pyt
 一覧が広がり、ボタンは右下に付いていきます。エディタでは伸びる列は薄い青、伸びる行は薄い緑で塗られ、
 伸びる部品には ↔（横）↕（縦）⤡（両方）の印が付きます。
 
+`uv run hougan run examples/grow.json` で試せます（都道府県の一覧を絞り込む画面。伸びる列は 6、伸びる行は 4）。
+`uv run hougan edit examples/grow.json` で開くと、どこが伸びる設定かを色で確かめられます。
+
 パネル／タブの中のパネルにも伸びる列・行を決められます。決めておくと、外側の部品が広がったとき中身も広がります
 （決めていなければ中身は元の大きさのまま）。`embed.frame` で埋め込んだ画面も、
 `ui.root.pack(fill="both", expand=True)` のように置けば、枠の大きさに合わせて並び直します。
@@ -273,7 +276,8 @@ src/hougan/    本体
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
   embed.py       既存の tkinter アプリに画面を出す入り口
 examples/      サンプル（sample.json とその動作 sample_handlers.py。settings / about はそこから開く画面。
-               widgets.json はラジオ・数値入力・スライダーと追加のイベントの見本）
+               widgets.json はラジオ・数値入力・スライダーと追加のイベントの見本、
+               grow.json はウインドウを広げると伸びる画面の見本）
 docs/          ドキュメント（handlers.md: 動作の書き方 / wsl2-setup.md: WSL2 の環境設定）
 tests/         テスト
 tools/         環境設定用の補助スクリプト

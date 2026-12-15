@@ -26,3 +26,23 @@ def test_on_greet_message():
     ui = FakeUI(name="太郎", loud=True, bar=0)
     sample_handlers.on_greet(ui)
     assert ui.values["result"] == "こんにちは、太郎さん!!!"
+
+
+# --- grow_handlers（伸びる列・行の見本） ------------------------------------
+
+
+class FakeListUI(FakeUI):
+    def set_items(self, wid, items):
+        self.values[wid] = list(items)
+
+
+def test_grow_filters_prefectures():
+    import grow_handlers
+
+    ui = FakeListUI(q=" 山 ")
+    grow_handlers.on_q_change(ui)
+    assert ui.values["items"] == ["山形県", "富山県", "山梨県", "和歌山県", "岡山県", "山口県"]
+    assert ui.values["status"].startswith("6 件")
+
+    grow_handlers.on_clear(ui)
+    assert ui.values["q"] == "" and len(ui.values["items"]) == 47

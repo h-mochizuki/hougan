@@ -1,12 +1,14 @@
 """伸びる列・行（grow_cols / grow_rows）のテスト。画面が無い環境ではスキップする。"""
 
 import tkinter as tk
+from pathlib import Path
 
 import pytest
 
 from hougan import core, embed, screen
 
 CELL = 20
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
 def w(wid, t, x, y, ww, h, **extra):
@@ -134,3 +136,13 @@ def test_scale_sizes_window_and_is_passed_to_child(app, tmp_path):
     app.update()
     assert child.scale == 1.5
     assert rect(child, "items")[2] == 10 * big - 4
+
+
+def test_grow_example_stretches_list(app):
+    ui = embed.frame(app, EXAMPLES / "grow.json")
+    ui.root.place(x=0, y=0, relwidth=1, relheight=1)
+    app.geometry(f"{16 * 32 + 100}x{9 * 32 + 60}")
+    app.update()
+    assert rect(ui, "items")[2:] == (16 * 32 + 100 - 4, 7 * 32 + 60 - 4)
+    assert rect(ui, "close")[:2] == (13 * 32 + 100 + 2, 8 * 32 + 60 + 2)
+    assert len(ui.items_of("items")) == 47
