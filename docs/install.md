@@ -74,6 +74,9 @@ hougan は tkinter のほかに使うパッケージが無いので、入れる�
 - 上の zip の形なら Git は要りません。Git が入っていれば `pip install git+https://github.com/h-mochizuki/hougan.git@v0.2.1` でも同じです
 - 入れるときはインターネットが要ります。pip が組み立て用のパッケージ（`uv_build`。uv そのものではない）を
   PyPI から取ってきて使います。組み立てが終われば残りません
+- [リリースページ](https://github.com/h-mochizuki/hougan/releases) の Assets にある
+  `hougan-<版>-py3-none-any.whl`（組み立て済みのファイル）を落として `pip install hougan-0.2.1-py3-none-any.whl`
+  とすれば、組み立てが要らないので、インターネットにつながらない PC にも入れられます
 - 最新にする・版を変えるときは、URL の版（`v0.2.1`）を変えて、`pip install --force-reinstall --no-deps` で入れ直します
 
 ## 最新にする・版を固定する

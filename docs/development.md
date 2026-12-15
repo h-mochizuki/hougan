@@ -18,7 +18,7 @@ examples/      サンプル（sample.json とその動作 sample_handlers.py。s
                grow.json はウィンドウを広げると伸びる画面と表の見本）
 docs/          ドキュメント
 tests/         テスト
-tools/         環境設定用の補助スクリプト
+tools/         補助スクリプト（WSLg の日本語入力の設定、リリースページの本文づくり）
 ```
 
 ## テストと静的チェック
@@ -62,6 +62,8 @@ main への push と pull request では、GitHub Actions（`.github/workflows/c
 - 静的チェックと整形の確認（Linux の Python 3.15 で 1 回）
 - テスト: Linux は Python 3.11〜3.15 のすべて（仮想の画面 Xvfb を使う）、Windows と macOS は 3.11 と 3.15
 
+`v` で始まるタグを push したときは、`.github/workflows/release.yml` がリリースページを作ります（下の「リリース」）。
+
 ## 使っているものの更新（Dependabot）
 
 `.github/dependabot.yml` により、Dependabot が毎週月曜に次の新しい版を確かめ、あれば更新の pull request を出します。
@@ -92,15 +94,19 @@ ruff の新しい版で静的チェックや整形の決まりが変わり、CI 
    git push origin v0.3.0
    ```
 
-6. **リリースページを作る**: `CHANGELOG.md` の節を本文にして、GitHub のリリースを作る
+6. **リリースページを確かめる**: タグを push すると、GitHub Actions の「Release」（`.github/workflows/release.yml`）が
+   次を自動で行う。終わったら、GitHub のリリースページを開いて本文と添付のファイルを確かめる
+   - タグと `pyproject.toml` の版が同じか確かめる（違えば止まる）
+   - `uv build` で wheel（`hougan-0.3.0-py3-none-any.whl`）と sdist（`hougan-0.3.0.tar.gz`）を作り、
+     wheel を新しい環境に入れて `hougan --version` が同じ版を出すか確かめる
+   - `CHANGELOG.md` のその版の節にインストールの案内を足した本文で、リリースページを作り、2 つのファイルを付ける。
+     本文のドキュメントへのリンク（`docs/...`）は、そのタグの GitHub の URL に書き換わる
 
-   ```bash
-   awk '/^## 0.3.0/{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/notes.md   # その版の節だけ取り出す
-   gh release create v0.3.0 --verify-tag --title "v0.3.0" --notes-file /tmp/notes.md
-   ```
-
-   本文のドキュメントへのリンク（`docs/...`）は、リリースページからも開けるよう
-   `https://github.com/h-mochizuki/hougan/blob/v0.3.0/docs/...` に書き換えておく
+   本文は `tools/release_notes.py` が作る。手元で `uv run python tools/release_notes.py 0.3.0` とすると、
+   タグを付ける前に中身を見られる。
+   Release が失敗したときや、既にあるタグにファイルを付け直したいときは、GitHub の Actions の画面で
+   「Release」を選び、「Run workflow」にタグ（`v0.3.0`）を入れて動かす
+   （リリースページが既にあれば、ファイルを付け直し、本文も作り直す）
 
 7. **案内を更新する**: [インストール](install.md) にある版（`@v0.2.1` や `tags/v0.2.1.zip`、`v0.2.1`）を新しい版にする
    （`grep -n "v0\.2\.1" docs/install.md` で探せる）

@@ -1,0 +1,73 @@
+name: Release
+
+# v で始まるタグ（v0.3.0 など）を push したら、wheel と sdist を作り、
+# CHANGELOG.md のその版の節を本文にして GitHub のリリースページを作る（docs/development.md の「リリース」）。
+# 既にあるタグに作り直したファイルを付けたいときは、Actions の画面からタグを入れて手で動かす
+# （リリースページが既にあれば、ファイルを付け直し、本文も CHANGELOG.md から作り直す）。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "リリースするタグ（例: v0.3.0）"
+        required: true
+
+permissions:
+  contents: write  # リリースページを作り、ファイルを付けるため
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}  # gh コマンドが使う
+      # tkinter の入っていないシステムの Python を選ばないよう、uv が管理する Python だけを使う
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      # 本文を作るスクリプト（tools/release_notes.py）は、この作業と同じ版のものを使う。
+      # 前に付けたタグ（v0.2.1 など）にはスクリプトが無いことがあるため
+      - uses: actions/checkout@v7
+
+      # wheel と本文のもとの CHANGELOG.md は、タグの中身から作る
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          path: tagged
+
+      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv は v10 のようなメジャー版だけのタグを作らない
+
+      - name: Check version
+        # タグと pyproject.toml の版が違うまま出さないよう、ここで止める
+        working-directory: tagged
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::タグ $TAG と pyproject.toml の版 $version が違います"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build
+        # dist/ に hougan-<版>-py3-none-any.whl と hougan-<版>.tar.gz を作る
+        run: uv build --out-dir dist tagged
+
+      - name: Check wheel
+        # 作った wheel を新しい環境に入れて、版を表示できるか確かめる
+        run: |
+          uv venv /tmp/check
+          uv pip install --python /tmp/check dist/*.whl
+          /tmp/check/bin/hougan --version | tee /tmp/version.txt
+          grep -qx "hougan $VERSION" /tmp/version.txt
+
+      - name: Release notes
+        run: python3 tools/release_notes.py "$VERSION" --changelog tagged/CHANGELOG.md > notes.md
+
+      - name: Create or update release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md
+          fi

@@ -14,6 +14,9 @@
 
 ### その他
 
+- リリースページに、組み立て済みのファイル（wheel）と sdist を付けるようにした。
+  wheel なら、インターネットにつながらない PC にも `pip install` で入れられる
+- Windows で uv を使わずに入れる手順を [インストール](docs/install.md#windows-で-uv-を使わずに入れる) に書いた
 - 変更履歴を、変更のたびに「未リリース」の節に書くようにした
 - GitHub Actions と開発用のパッケージ（pytest・ruff）の新しい版を、Dependabot が毎週確かめて更新の pull request を出すようにした
 
