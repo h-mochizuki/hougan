@@ -144,6 +144,76 @@ def test_move_group_keeps_inside_and_checks_others():
     assert model.move_group(p, [], 1, 1) == ([], (0, 0), False)
 
 
+# --- 整列 ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("how", "button", "label"),
+    [
+        ("left", (2, 0, 2, 1), (2, 2, 3, 1)),
+        ("right", (6, 0, 2, 1), (5, 2, 3, 1)),
+        ("hcenter", (4, 0, 2, 1), (3, 2, 3, 1)),  # 全体 2〜8 の中央
+        ("top", (2, 0, 2, 1), (5, 0, 3, 1)),
+        ("bottom", (2, 2, 2, 1), (5, 2, 3, 1)),
+        ("vcenter", (2, 1, 2, 1), (5, 1, 3, 1)),
+        ("width", (2, 0, 2, 1), (5, 2, 2, 1)),  # 最初に選んだ button1 の幅
+        ("height", (2, 0, 2, 1), (5, 2, 3, 1)),
+    ],
+)
+def test_align(how, button, label):
+    p = doc_with(("button", 2, 0, 2, 1), ("label", 5, 2, 3, 1))["panel"]
+    rects, problem = model.align(p, ["button1", "label1"], how)
+    assert problem is None
+    assert rects == {"button1": button, "label1": label}
+    assert (p["widgets"][0]["x"], p["widgets"][1]["x"]) == (2, 5)  # 計算だけで、部品は変えない
+
+
+def test_align_size_follows_first_selected():
+    p = doc_with(("button", 2, 0, 2, 1), ("label", 5, 2, 3, 1))["panel"]
+    rects, _ = model.align(p, ["label1", "button1"], "width")
+    assert rects["button1"] == (2, 0, 3, 1)
+
+
+@pytest.mark.parametrize(
+    ("xs", "expected"),
+    [
+        ((0, 3, 8), [0, 4, 8]),  # すき間 2 ずつ
+        ((0, 1, 7), [0, 4, 7]),  # すき間 3 を 2 と 1 に分ける（前から 1 マス多く）
+    ],
+)
+def test_align_hspace_keeps_both_ends(xs, expected):
+    p = doc_with(*[("button", x, y * 2, 2, 1) for y, x in enumerate(xs)])["panel"]
+    rects, problem = model.align(p, ["button3", "button1", "button2"], "hspace")
+    assert problem is None
+    assert [rects[f"button{i}"][0] for i in (1, 2, 3)] == expected
+
+
+def test_align_vspace():
+    p = doc_with(("label", 0, 0, 1, 1), ("label", 2, 1, 1, 1), ("label", 4, 7, 1, 1))["panel"]
+    rects, _ = model.align(p, ["label1", "label2", "label3"], "vspace")
+    assert [rects[f"label{i}"][1] for i in (1, 2, 3)] == [0, 4, 7]
+
+
+def test_align_problems():
+    p = doc_with(("button", 0, 0, 2, 1), ("label", 5, 3, 1, 1), ("label", 5, 0, 1, 1))["panel"]
+    assert "2 個以上" in model.align(p, ["button1"], "left")[1]
+    assert "3 個以上" in model.align(p, ["button1", "label1"], "hspace")[1]
+    # 選んでいない label2 と重なる
+    assert model.align(p, ["button1", "label1"], "top") == (
+        {},
+        "そろえると、範囲からはみ出すか、ほかの部品と重なります",
+    )
+    # 選んだ部品どうしが重なる
+    p = doc_with(("button", 0, 0, 2, 1), ("button", 1, 2, 2, 1))["panel"]
+    assert model.align(p, ["button1", "button2"], "top")[0] == {}
+    # 最小サイズより小さくなる
+    p = doc_with(("label", 0, 0, 1, 1), ("listbox", 3, 0, 3, 3))["panel"]
+    assert "listbox1 は 3×3" in model.align(p, ["label1", "listbox1"], "height")[1]
+    # 横に重なり合っていて、等間隔にできない
+    p = doc_with(("button", 0, 0, 2, 1), ("button", 1, 2, 2, 1), ("button", 2, 4, 2, 1))["panel"]
+    assert "重なり合って" in model.align(p, ["button1", "button2", "button3"], "hspace")[1]
+
+
 # --- コピーと貼り付け --------------------------------------------------------
 
 

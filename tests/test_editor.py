@@ -282,3 +282,44 @@ def test_ctrl_wheel_zooms(ed):
 def test_zoom_keys_are_bound(ed):
     for key in ("<Control-plus>", "<Control-equal>", "<Control-minus>", "<Control-0>"):
         assert ed.root.bind(key), key
+
+
+def test_align_selected_and_undo(ed):
+    ed.new()
+    p = ed.cur_panel()
+    p["widgets"] += [
+        core.make_widget(ed.doc, "button", 2, 0, 2, 1),
+        core.make_widget(ed.doc, "label", 5, 2, 3, 1),
+    ]
+    ed.selection = ["button1", "label1"]
+    ed.align_selected("left")
+    assert [(w["x"], w["y"]) for w in p["widgets"]] == [(2, 0), (2, 2)]
+    assert "2 個を「左端をそろえる」でそろえました" in ed.msg.get()
+    assert ed.dirty
+
+    ed.align_selected("left")
+    assert ed.msg.get() == "もうそろっています"
+
+    ed.undo()
+    assert [(w["x"], w["y"]) for w in ed.cur_panel()["widgets"]] == [(2, 0), (5, 2)]
+
+
+def test_align_selected_problem_changes_nothing(ed):
+    ed.new()
+    ed.cur_panel()["widgets"].append(core.make_widget(ed.doc, "button", 2, 0, 2, 1))
+    ed.selection = ["button1"]
+    before = json.dumps(ed.doc)
+    ed.align_selected("top")
+    assert "2 個以上" in ed.msg.get()
+    assert json.dumps(ed.doc) == before
+    assert not ed.history.undo_stack
+
+
+def test_align_menu(ed):
+    bar = ed.root.nametowidget(ed.root["menu"])
+    labels = [bar.entrycget(i, "label") for i in range(bar.index("end") + 1)]
+    assert "整列" in labels
+    sub = bar.nametowidget(bar.entrycget(labels.index("整列"), "menu"))
+    commands = [i for i in range(sub.index("end") + 1) if sub.type(i) == "command"]
+    items = [sub.entrycget(i, "label") for i in commands]
+    assert items == [name for name, _ in model.ALIGNS.values()]

@@ -235,6 +235,83 @@ def move_group(panel, ids, dx, dy):
     return rects, (dx, dy), ok
 
 
+# ---------------------------------------------------------------- 整列
+# 整列の種類 -> (メニューの名前, 必要な部品の数)
+ALIGNS = {
+    "left": ("左端をそろえる", 2),
+    "right": ("右端をそろえる", 2),
+    "hcenter": ("左右の中央をそろえる", 2),
+    "top": ("上端をそろえる", 2),
+    "bottom": ("下端をそろえる", 2),
+    "vcenter": ("上下の中央をそろえる", 2),
+    "width": ("幅をそろえる（最初に選んだ部品に合わせる）", 2),
+    "height": ("高さをそろえる（最初に選んだ部品に合わせる）", 2),
+    "hspace": ("横に等間隔に並べる", 3),
+    "vspace": ("縦に等間隔に並べる", 3),
+}
+
+
+def align(panel, ids, how):
+    """ids（選んだ順）の部品を how（ALIGNS のキー）でそろえたときの、新しい位置と大きさを計算する。
+    ({id: (x, y, w, h)}, 問題) を返す。問題があれば {} と、その文（無ければ None）。
+    位置は選んだ部品全体を囲む範囲を基準にする（左端なら、いちばん左の部品に合わせる）。
+    等間隔は、両端の部品を動かさず、間の部品のすき間を同じにする
+    （割り切れない分は、前のすき間から 1 マスずつ足す）"""
+    name, need = ALIGNS[how]
+    group = [wd for wid in ids for wd in panel["widgets"] if wd["id"] == wid]
+    if len(group) < need:
+        return {}, f"「{name}」は部品を {need} 個以上選んでから使ってください"
+    left = min(w["x"] for w in group)
+    right = max(w["x"] + w["w"] for w in group)
+    top = min(w["y"] for w in group)
+    bottom = max(w["y"] + w["h"] for w in group)
+    rects = {w["id"]: [w["x"], w["y"], w["w"], w["h"]] for w in group}
+    first = group[0]
+    for w in group:
+        r = rects[w["id"]]
+        if how == "left":
+            r[0] = left
+        elif how == "right":
+            r[0] = right - w["w"]
+        elif how == "hcenter":
+            r[0] = (left + right - w["w"]) // 2
+        elif how == "top":
+            r[1] = top
+        elif how == "bottom":
+            r[1] = bottom - w["h"]
+        elif how == "vcenter":
+            r[1] = (top + bottom - w["h"]) // 2
+        elif how == "width":
+            r[2] = first["w"]
+        elif how == "height":
+            r[3] = first["h"]
+    if how in ("hspace", "vspace"):
+        pos, size, lo, hi = (0, 2, left, right) if how == "hspace" else (1, 3, top, bottom)
+        line = sorted(group, key=lambda w: rects[w["id"]][pos])
+        room = hi - lo - sum(rects[w["id"]][size] for w in line)
+        if room < 0:
+            what = "横" if how == "hspace" else "縦"
+            return {}, f"部品が{what}に重なり合っているので、等間隔に並べられません"
+        gap, extra = divmod(room, len(line) - 1)
+        at = lo
+        for i, w in enumerate(line):
+            rects[w["id"]][pos] = at
+            at += rects[w["id"]][size] + gap + (1 if i < extra else 0)
+    for w in group:
+        mw, mh = core.min_size(w["type"])
+        _, _, rw, rh = rects[w["id"]]
+        if rw < mw or rh < mh:
+            return {}, f"{w['id']} は {mw}×{mh} マスより小さくできません"
+    # 選んでいない部品と、先に確かめた（選んだ）部品の新しい位置に、重ならずに置けるか
+    placed = {"cols": panel["cols"], "rows": panel["rows"]}
+    placed["widgets"] = [wd for wd in panel["widgets"] if wd["id"] not in rects]
+    for x, y, w, h in rects.values():
+        if not core.can_place(placed, x, y, w, h):
+            return {}, "そろえると、範囲からはみ出すか、ほかの部品と重なります"
+        placed["widgets"].append({"x": x, "y": y, "w": w, "h": h})
+    return {wid: tuple(r) for wid, r in rects.items()}, None
+
+
 # ---------------------------------------------------------------- コピーと貼り付け
 def copy_widgets(panel, ids):
     """ids の部品（中のパネルやタブの部品も含む）を、貼り付け用の文字列にする"""

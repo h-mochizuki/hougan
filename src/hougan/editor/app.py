@@ -4,7 +4,7 @@
   1. 左の一覧から部品を選ぶ → 方眼をクリック（またはドラッグで大きさ指定）
   2. 「▶ 選択・移動」で部品をドラッグ移動、右下の■をドラッグで大きさ変更
      （Shift+クリックや、部品の無い所からのドラッグで、いくつか選んでまとめて動かせる。
-     Ctrl+C / Ctrl+X / Ctrl+V でコピー・切り取り・貼り付け）
+     Ctrl+C / Ctrl+X / Ctrl+V でコピー・切り取り・貼り付け。「整列」メニューで端をそろえる）
   3. パネル/タブはダブルクリックで中身を編集
   4. 方眼を右クリックで、その列・行を「伸びる」に切り替え（ウィンドウを広げたとき伸びる）
   5. F5 で実行して確認
@@ -87,6 +87,7 @@ class Editor:
                     ("動作をまとめて書く（全部品）", lambda: self.write_handlers(every=True)),
                 ),
             ),
+            ("整列", self.align_items()),
             (
                 "設定",
                 (
@@ -106,11 +107,7 @@ class Editor:
         for name, items in menus:
             sub = tk.Menu(m, tearoff=0)
             m.add_cascade(label=name, menu=sub)
-            for item in items:
-                if item is None:
-                    sub.add_separator()
-                else:
-                    sub.add_command(label=item[0], command=item[1])
+            add_menu_items(sub, items)
 
         keys = {
             # Ctrl+= は US 配列で「+」のキー（Shift なしでも拡大できるように）。
@@ -282,12 +279,18 @@ class Editor:
 
     # ---------------------------------------------------------------- マウス
     def on_context(self, ev):
-        """右クリック: その列・行の「伸びる」を切り替えるメニューを出す"""
+        """右クリック: その列・行の「伸びる」を切り替えるメニューを出す。
+        部品を 2 つ以上選んでいれば、整列のメニューも出す"""
         _, _, cx, cy = self.grid.pos(ev)
         p = self.cur_panel()
         if not (0 <= cx < p["cols"] and 0 <= cy < p["rows"]):
             return
         menu = tk.Menu(self.root, tearoff=0)
+        if len(self.selected_widgets()) > 1:
+            sub = tk.Menu(menu, tearoff=0)
+            add_menu_items(sub, self.align_items())
+            menu.add_cascade(label="整列", menu=sub)
+            menu.add_separator()
         menu.grow_vars = []  # メニューを出している間、チェックの変数を消さないように持っておく
         for axis, i, name in (("cols", cx, f"列 {cx}"), ("rows", cy, f"行 {cy}")):
             var = tk.BooleanVar(menu, value=i in core.grow_list(p, axis))
@@ -423,6 +426,33 @@ class Editor:
             self.enter_selected()
 
     # ---------------------------------------------------------------- 操作
+    def align_items(self):
+        """整列のメニューの項目（(名前, 関数) か、区切りの None）"""
+        items = []
+        for how, (name, _) in model.ALIGNS.items():
+            if how in ("top", "width", "hspace"):
+                items.append(None)
+            items.append((name, lambda how=how: self.align_selected(how)))
+        return tuple(items)
+
+    def align_selected(self, how):
+        """選択中の部品を how（model.ALIGNS のキー）でそろえる。そろえられなければ何も変えない"""
+        rects, problem = model.align(self.cur_panel(), self.selection, how)
+        if problem:
+            self.msg.set(problem)
+            return
+        group = self.selected_widgets()
+        if all((wd["x"], wd["y"], wd["w"], wd["h"]) == rects[wd["id"]] for wd in group):
+            self.msg.set("もうそろっています")
+            return
+        self.push_undo()
+        for wd in group:
+            x, y, w, h = rects[wd["id"]]
+            wd.update(x=x, y=y, w=w, h=h)
+        self.refresh()
+        name = model.ALIGNS[how][0]
+        self.msg.set(f"{len(group)} 個を「{name}」でそろえました（Ctrl+Z で元に戻せます）")
+
     def move_selected(self, dx, dy):
         """選択中の部品をまとめて (dx, dy) マス動かす。はみ出す・重なるなら動かさない"""
         rects, delta, ok = model.move_group(self.cur_panel(), self.selection, dx, dy)
@@ -779,6 +809,15 @@ class Editor:
     def quit(self):
         if self.confirm_discard():
             self.root.destroy()
+
+
+def add_menu_items(menu, items):
+    """items（(名前, 関数) か、区切りの None）をメニューに並べる"""
+    for item in items:
+        if item is None:
+            menu.add_separator()
+        else:
+            menu.add_command(label=item[0], command=item[1])
 
 
 def open_editor(path=None):

@@ -11,6 +11,8 @@
 - エディタに、部品のコピー・切り取り・貼り付け（Ctrl+C / Ctrl+X / Ctrl+V）を追加した。
   別のパネルやタブにも貼れる（[エディタの使い方](docs/editor.md#コピーと貼り付け)）
 - エディタの右の欄の入力欄で、Enter を押すと「適用」するようにした
+- エディタに「整列」メニューを追加した。選んだ部品の端（左・右・上・下・中央）や幅・高さをそろえる、
+  横や縦に等間隔に並べる。方眼の右クリックからも使える（[エディタの使い方](docs/editor.md#整列)）
 - handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`
   （と `ui.is_enabled` / `ui.is_shown`）、ウィンドウのタイトルを変える `ui.set_title` を追加した
   （[handlers の書き方](docs/handlers.md#使えなくする隠すカーソルを移す)）。
