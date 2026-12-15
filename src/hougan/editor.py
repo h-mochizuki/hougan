@@ -26,6 +26,7 @@ COLORS = {
     "checkbox": "#e8f5e1",
     "combobox": "#e9ddff",
     "listbox": "#ffe3d1",
+    "table": "#ffd9c2",
     "text": "#ffffff",
     "progress": "#cdeeea",
     "radio": "#e8f5e1",
@@ -174,7 +175,7 @@ class Editor:
         tk.Button(btns, text="複製", command=self.duplicate_selected).pack(side="left", padx=2)
         tk.Label(
             box,
-            text="選択肢・リスト・ラジオ・タブの文字は\n「A,B,C」のようにカンマ区切り。\n"
+            text="選択肢・リスト・ラジオ・タブの文字、\n表の列見出しは「A,B,C」のように\nカンマ区切り。\n"
             "数値入力・スライダーは「最小,最大」",
             justify="left",
             fg="#555",

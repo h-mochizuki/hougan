@@ -24,6 +24,7 @@ WIDGET_TYPES = {
     "checkbox": ("チェック", 2, 1, "チェック"),
     "combobox": ("選択肢", 3, 1, "A,B,C"),
     "listbox": ("リスト", 3, 3, "A,B,C"),
+    "table": ("表", 4, 3, "列1,列2,列3"),
     "text": ("複数行入力", 4, 3, ""),
     "progress": ("進捗バー", 3, 1, ""),
     "radio": ("ラジオ", 3, 1, "A,B,C"),
@@ -107,7 +108,7 @@ def fit_cell(panel, screen_w, screen_h):
 GROW_KEYS = {"cols": "grow_cols", "rows": "grow_rows"}
 
 # 縦に伸びる部品（ほかの部品は、伸びる行をまたいでも縦は元の高さのまま上に寄せる）
-GROW_TALL = {"listbox", "text", "panel", "tabs"}
+GROW_TALL = {"listbox", "table", "text", "panel", "tabs"}
 
 
 def grow_list(panel, axis):
@@ -324,6 +325,7 @@ EVENTS = {
     "checkbox": "チェックが切り替わったとき",
     "combobox": "項目が選ばれたとき",
     "listbox": "項目が選ばれたとき",
+    "table": "行が選ばれたとき",
     "radio": "項目が選ばれたとき",
     "spinbox": "値が変わったとき（矢印・Enter キー）",
     "scale": "動かしたとき（動かしている間ずっと）",
@@ -332,7 +334,7 @@ EVENTS = {
 # on_<id>_<名前>(ui) で呼ばれる追加のイベント: 名前 → (使える部品, 呼ばれるタイミング)
 EXTRA_EVENTS = {
     "change": (("entry", "text"), "文字が変わるたびに"),
-    "double": (("listbox",), "項目がダブルクリックされたとき"),
+    "double": (("listbox", "table"), "項目（表は行）がダブルクリックされたとき"),
 }
 
 
@@ -373,6 +375,7 @@ def handler_stub(wd):
     body = {
         "button": "    pass",
         "checkbox": f'    checked = ui.get("{wid}")  # True / False\n    pass',
+        "table": f'    row = ui.get("{wid}")  # 選ばれた行（文字のリスト）\n    pass',
     }.get(t, f'    value = ui.get("{wid}")  # 入力・選択された値\n    pass')
     extra = "".join(
         f"    # （{when}呼ぶなら on_{wid}_{ev}(ui) も書ける）\n"

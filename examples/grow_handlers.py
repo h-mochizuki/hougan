@@ -1,9 +1,10 @@
-"""grow.json 用の動作（伸びる列・行の見本）。
+"""grow.json 用の動作（伸びる列・行と、表の見本）。
 
 この画面は「伸びる列」が 6、「伸びる行」が 4 なので、ウインドウを広げると
-  - 絞り込みの入力欄・一覧・下の表示欄が伸びる（列 6 / 行 4 をまたいでいる）
+  - 絞り込みの入力欄・表・下の表示欄が伸びる（列 6 / 行 4 をまたいでいる）
   - 右の「クリア」「閉じる」は右へ、下の表示欄と「閉じる」は下へずれる
 エディタで開くと、伸びる列は薄い青、伸びる行は薄い緑で塗られている。
+表の列（都道府県・地方）は、表の幅に合わせて伸び縮みする。
 """
 
 PREFECTURES = (
@@ -13,10 +14,23 @@ PREFECTURES = (
     "香川県,愛媛県,高知県,福岡県,佐賀県,長崎県,熊本県,大分県,宮崎県,鹿児島県,沖縄県"
 ).split(",")
 
+# 地方: (名前, その地方の最初の都道府県の番号)。上の並び（北から順）で区切る
+REGIONS = [
+    ("北海道", 0), ("東北", 1), ("関東", 7), ("中部", 14),
+    ("近畿", 23), ("中国", 30), ("四国", 35), ("九州・沖縄", 39),
+]  # fmt: skip
+
+
+def region_of(i):
+    return next(name for name, start in reversed(REGIONS) if i >= start)
+
+
+ROWS = [[name, region_of(i)] for i, name in enumerate(PREFECTURES)]
+
 
 def matching(word):
-    """word を含む都道府県（word が空なら全部）"""
-    return [p for p in PREFECTURES if word in p]
+    """都道府県か地方に word を含む行（word が空なら全部）"""
+    return [row for row in ROWS if any(word in s for s in row)]
 
 
 def refresh(ui):
@@ -39,7 +53,12 @@ def on_clear(ui):
 
 
 def on_items(ui):
-    ui.set("status", f"{ui.get('items')} を選びました")
+    name, region = ui.get("items")  # 選ばれた行（文字のリスト）
+    ui.set("status", f"{name}（{region}地方）を選びました")
+
+
+def on_items_double(ui):
+    ui.alert(f"{ui.get('items')[0]} がダブルクリックされました")
 
 
 def on_close(ui):

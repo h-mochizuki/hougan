@@ -11,7 +11,9 @@ from hougan import errors
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
 # ui.values() でまとめて読む部品（人が入力・選択する部品）
-INPUT_TYPES = ("entry", "text", "checkbox", "combobox", "listbox", "radio", "spinbox", "scale")
+INPUT_TYPES = (
+    "entry", "text", "checkbox", "combobox", "listbox", "table", "radio", "spinbox", "scale",
+)  # fmt: skip
 
 
 class UI:
@@ -75,6 +77,9 @@ class UI:
             lb = w.listbox
             sel = lb.curselection()
             return lb.get(sel[0]) if sel else ""
+        if t == "table":
+            i = w.selected_index()
+            return list(w.data[i]) if i is not None else []
         if t == "progress":
             return round(float(w["value"]))  # 0〜100 の整数
         return w.cget("text")  # label / button
@@ -108,13 +113,20 @@ class UI:
             for i in range(lb.size()):
                 if lb.get(i) == str(value):
                     lb.selection_set(i)
+        elif t == "table":
+            # 行番号なら その行、行（値のリスト）なら同じ値の最初の行を選ぶ。無ければ選択なし
+            if isinstance(value, int) and not isinstance(value, bool):
+                w.select(value)
+            else:
+                row = [str(v) for v in value] if isinstance(value, list | tuple) else None
+                w.select(w.data.index(row) if row in w.data else None)
         elif t == "progress":
             w["value"] = min(100, max(0, round(float(value))))  # 0〜100 に収める
         else:
             w.config(text=str(value))
 
     def set_items(self, wid, items):
-        """combobox / listbox / radio の選択肢を入れ替える"""
+        """combobox / listbox / radio の選択肢、table の行を入れ替える"""
         t, w, var = self._item(wid)
         if t == "radio":
             w.rebuild(items)
@@ -124,6 +136,8 @@ class UI:
             w.listbox.delete(0, "end")
             for s in items:
                 w.listbox.insert("end", s)
+        elif t == "table":
+            w.set_rows(items)
 
     def items_of(self, wid):
         t, w, var = self._item(wid)
@@ -133,7 +147,19 @@ class UI:
             return list(w.listbox.get(0, "end"))
         if t == "radio":
             return list(w.items)
+        if t == "table":
+            return [list(row) for row in w.data]
         return []
+
+    def selected_index(self, wid):
+        """リスト・表で選ばれている項目（行）の番号（0 始まり）。選ばれていなければ None"""
+        t, w, var = self._item(wid)
+        if t == "listbox":
+            sel = w.listbox.curselection()
+            return sel[0] if sel else None
+        if t == "table":
+            return w.selected_index()
+        raise TypeError(f"selected_index はリストと表だけで使えます（'{wid}' は {t}）")
 
     # --- フォームの値をまとめて読み書きする ---------------------------------
     def values(self, *ids):

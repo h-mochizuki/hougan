@@ -208,3 +208,13 @@ def test_grow_mark_shows_which_widgets_stretch(ed):
     core.set_grow(p, "cols", [])
     core.set_grow(p, "rows", [button["y"]])
     assert ed.grow_mark(button) == ""  # ボタンは縦に伸びない
+
+
+def test_table_can_be_placed_and_gets_stub(ed, tmp_path):
+    ed.doc = core.new_doc()
+    ed.doc["panel"]["widgets"].append(core.make_widget(ed.doc, "table", 0, 0, 4, 3))
+    ed.refresh()  # 描けること
+    ed.sel_id = "table1"
+    ed.write_handlers()
+    src = (tmp_path / "sample_handlers.py").read_text(encoding="utf-8")
+    assert "def on_table1(ui):" in src and "行が選ばれたとき" in src

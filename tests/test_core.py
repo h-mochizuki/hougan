@@ -486,3 +486,11 @@ def test_scaled_cell_rounds_and_fits_screen():
 def test_fit_cell_uses_tighter_side():
     panel = core.new_panel(20, 10)
     assert core.fit_cell(panel, 2000, 500) == 500 * core.FIT_RATIO / 10
+
+
+def test_table_widget_and_handler_stub():
+    wd = core.make_widget(core.new_doc(), "table", 0, 0, 1, 1)
+    assert (wd["w"], wd["h"], wd["text"]) == (4, 3, "列1,列2,列3")
+    stub = core.handler_stub(wd)
+    assert "行が選ばれたとき" in stub and "on_table1_double" in stub
+    assert 'row = ui.get("table1")' in stub

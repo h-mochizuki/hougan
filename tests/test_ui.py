@@ -536,3 +536,75 @@ def test_widgets_example_opens(root):
         assert ui.items_of("fruits") == ["ぶどう"]
     finally:
         ui.close()
+
+
+# --- 表 -------------------------------------------------------------------
+
+
+def test_table_rows_get_set_and_index(root, ui):
+    put(root, ui, None, "tbl", "table", "コード,名前", w=8, h=4)
+    assert ui.items_of("tbl") == [] and ui.get("tbl") == []
+    ui.set_items("tbl", [("001", "りんご"), ["002", 3], "みかん"])
+    assert ui.items_of("tbl") == [["001", "りんご"], ["002", "3"], ["みかん"]]  # 文字のまま
+
+    ui.set("tbl", 1)
+    assert ui.get("tbl") == ["002", "3"] and ui.selected_index("tbl") == 1
+    ui.set("tbl", ["001", "りんご"])  # 同じ値の行を選ぶ
+    assert ui.selected_index("tbl") == 0
+    for nothing in (None, 9, ["x"]):
+        ui.set("tbl", nothing)
+        assert ui.get("tbl") == [] and ui.selected_index("tbl") is None
+
+    ui.set("tbl", 0)
+    ui.set_items("tbl", [["a", "b"]])  # 入れ替えると選択は外れる
+    assert ui.selected_index("tbl") is None
+    assert ui.values("tbl") == {"tbl": []}
+
+
+def test_table_event_only_on_user_selection(root, ui):
+    calls, rec = recorder()
+    w = put(root, ui, handlers_module(on_tbl=rec("select")), "tbl", "table", "名前", w=8, h=4)
+    ui.set_items("tbl", ["a", "b", "c"])
+    ui.set("tbl", 2)
+    pump(root, 50)
+    ui.set("tbl", 2)  # 同じ行を選び直しても
+    ui.set_items("tbl", ["x", "y"])  # 選ばれていた行を消しても
+    pump(root, 50)
+    assert calls == []  # ui.set / ui.set_items では呼ばない
+
+    w.tree.selection_set(w.iids[1])  # 利用者が選んだとき
+    pump(root, 50)
+    assert calls == ["select"] and ui.get("tbl") == ["y"]
+
+
+def test_table_double_click_event(root, ui):
+    calls, rec = recorder()
+    mod = handlers_module(on_tbl=rec("select"), on_tbl_double=rec("double"))
+    w = put(root, ui, mod, "tbl", "table", "名前", w=8, h=4)
+    ui.set_items("tbl", ["りんご", "みかん"])
+    root.deiconify()
+    pump(root, 100)
+    x, y, _, _ = w.tree.bbox(w.iids[0])
+    for _ in range(2):  # すばやく 2 回クリック
+        w.tree.event_generate("<ButtonPress-1>", x=x + 5, y=y + 5)
+        w.tree.event_generate("<ButtonRelease-1>", x=x + 5, y=y + 5)
+        root.update()  # 1 回目の選択（後から届く）を、2 回目のクリックの前に処理する
+    assert calls == ["select", "double"]
+    assert ui.get("tbl") == ["りんご"]
+
+
+def test_table_columns_fill_width(root, ui):
+    w = put(root, ui, None, "tbl", "table", "a,b,c", w=12, h=4)
+    root.deiconify()
+    pump(root, 100)
+    total = sum(w.tree.column(c, "width") for c in w.tree["columns"])
+    assert abs(total - w.tree.winfo_width()) <= 3  # 列が表の幅いっぱいに広がる
+
+
+def test_selected_index_only_for_list_and_table(root, ui):
+    put(root, ui, None, "fruit", "listbox", "りんご,みかん", h=3)
+    put(root, ui, None, "name", "entry")
+    ui.set("fruit", "みかん")
+    assert ui.selected_index("fruit") == 1
+    with pytest.raises(TypeError):
+        ui.selected_index("name")

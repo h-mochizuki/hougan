@@ -41,8 +41,28 @@ def test_grow_filters_prefectures():
 
     ui = FakeListUI(q=" 山 ")
     grow_handlers.on_q_change(ui)
-    assert ui.values["items"] == ["山形県", "富山県", "山梨県", "和歌山県", "岡山県", "山口県"]
+    names = [name for name, _ in ui.values["items"]]
+    assert names == ["山形県", "富山県", "山梨県", "和歌山県", "岡山県", "山口県"]
     assert ui.values["status"].startswith("6 件")
+
+    ui.values["q"] = "四国"  # 地方でも絞り込める
+    grow_handlers.on_q_change(ui)
+    assert ui.values["items"] == [
+        ["徳島県", "四国"],
+        ["香川県", "四国"],
+        ["愛媛県", "四国"],
+        ["高知県", "四国"],
+    ]
 
     grow_handlers.on_clear(ui)
     assert ui.values["q"] == "" and len(ui.values["items"]) == 47
+    assert ui.values["items"][0] == ["北海道", "北海道"]
+    assert ui.values["items"][-1] == ["沖縄県", "九州・沖縄"]
+
+
+def test_grow_shows_selected_row():
+    import grow_handlers
+
+    ui = FakeListUI(items=["京都府", "近畿"])
+    grow_handlers.on_items(ui)
+    assert ui.values["status"] == "京都府（近畿地方）を選びました"

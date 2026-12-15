@@ -71,6 +71,81 @@ class ScrollArea(tk.Frame):
             self.canvas.yview_scroll(d, "units")
 
 
+class Table(tk.Frame):
+    """表（ttk.Treeview）。行は文字のリストで持つ
+    （Treeview に入れると "001" が 1 になるなどするため、元の文字は self.data に取っておく）。
+    列は表の幅に合わせて伸び縮みする"""
+
+    def __init__(self, parent, headings, on_select):
+        super().__init__(parent)
+        self.ncols = len(headings)
+        cols = [str(i) for i in range(self.ncols)]
+        self.tree = ttk.Treeview(self, columns=cols, show="headings", selectmode="browse")
+        for c, title in zip(cols, headings, strict=True):
+            self.tree.heading(c, text=title)
+            self.tree.column(c, width=40, minwidth=20, stretch=True)
+        vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vsb.grid(row=0, column=1, sticky="ns")
+        hsb.grid(row=1, column=0, sticky="ew")
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+        self.data = []  # 行（文字のリスト）
+        self.iids = []  # 行ごとの Treeview の項目 id
+        # <<TreeviewSelect>> は、プログラムから選択を変えたときにも後から届く。
+        # その分は on_<id> を呼ばないよう、届くはずの数を数えておく
+        # （届いた分だけ減らし、アイドルになったら 0 に戻す）
+        self._pending = 0
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self._selected(on_select))
+
+    def _selected(self, on_select):
+        if self._pending:
+            self._pending -= 1
+            return
+        on_select()
+
+    def _quietly(self, change):
+        before = self.tree.selection()
+        change()
+        if before or self.tree.selection():  # 選択が空のまま変わらないときは、イベントが来ない
+            self._pending += 1
+            self.after_idle(self._forget)
+
+    def _forget(self):
+        self._pending = 0
+
+    def set_rows(self, rows):
+        """行を入れ替える（選択は外れる）。1 行は値のリスト。文字 1 つなら 1 列だけの行"""
+        rows = [[row] if isinstance(row, str) else [str(v) for v in row] for row in rows]
+
+        def change():
+            self.tree.delete(*self.iids)
+            self.data = rows
+            self.iids = [self.tree.insert("", "end", values=row) for row in rows]
+
+        self._quietly(change)
+
+    def selected_index(self):
+        """選ばれている行の番号（0 始まり）。選ばれていなければ None"""
+        sel = self.tree.selection()
+        return self.iids.index(sel[0]) if sel else None
+
+    def select(self, index):
+        """index 番の行を選ぶ（None や範囲外なら選択を外す）"""
+
+        def change():
+            if index is not None and 0 <= index < len(self.iids):
+                iid = self.iids[index]
+                self.tree.selection_set(iid)
+                self.tree.see(iid)
+            else:
+                self.tree.selection_remove(*self.tree.selection())
+
+        self._quietly(change)
+
+
 def _is_int_input(text):
     """数値入力に打てるのは、整数とその途中（空・「-」だけ）"""
     return text in ("", "-") or text.lstrip("-").isdigit() and text.count("-") <= 1
@@ -155,6 +230,12 @@ def make_widget(parent, wd, cell, ui, handlers):
         lb.bind("<<ListboxSelect>>", fire)
         lb.bind("<Double-Button-1>", lambda _: fire(event="double"))
         w.listbox = lb
+    elif t == "table":
+        w = Table(parent, core.split_items(text) or ["列1"], fire)
+        w.tree.bind(
+            "<Double-Button-1>",
+            lambda e: fire(event="double") if w.tree.identify_row(e.y) else None,
+        )
     elif t == "text":
         w = tk.Frame(parent)
         tx = tk.Text(w, wrap="word", width=1, height=1)
