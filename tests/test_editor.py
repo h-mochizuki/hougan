@@ -165,7 +165,17 @@ def test_rename_id_without_handlers_file_asks_nothing(ed, tmp_path, monkeypatch)
 # --- 伸びる列・行 ---------------------------------------------------------
 
 
-def test_toggle_grow_marks_panel_and_can_undo(ed):
+@pytest.fixture
+def no_grow(ed):
+    """伸びる列・行の無い状態から始める（サンプルの内容に左右されないように）"""
+    for axis in ("cols", "rows"):
+        core.set_grow(ed.doc["panel"], axis, [])
+    ed.refresh()
+    return ed
+
+
+def test_toggle_grow_marks_panel_and_can_undo(no_grow):
+    ed = no_grow
     ed.toggle_grow("cols", 3)
     assert ed.doc["panel"]["grow_cols"] == [3]
     assert "列 3 を伸ばす設定にしました" in ed.msg.get()
@@ -174,7 +184,8 @@ def test_toggle_grow_marks_panel_and_can_undo(ed):
     assert "grow_cols" not in ed.doc["panel"]
 
 
-def test_apply_panel_size_sets_grow(ed):
+def test_apply_panel_size_sets_grow(no_grow):
+    ed = no_grow
     ed.vars["pgcols"].set("2, 5")
     ed.vars["pgrows"].set("")
     ed.apply_panel_size()
@@ -183,7 +194,8 @@ def test_apply_panel_size_sets_grow(ed):
 
 
 @pytest.mark.parametrize("text", ["a", "999"])
-def test_apply_panel_size_rejects_bad_grow(ed, text):
+def test_apply_panel_size_rejects_bad_grow(no_grow, text):
+    ed = no_grow
     ed.vars["pgcols"].set(text)
     ed.apply_panel_size()
     assert "grow_cols" not in ed.doc["panel"]
