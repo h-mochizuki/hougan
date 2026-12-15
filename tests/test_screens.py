@@ -1,6 +1,7 @@
 """別の画面を開く（ui.open / ui.open_modal）のテスト。画面が無い環境ではスキップする。"""
 
 import textwrap
+import time
 import tkinter as tk
 
 import pytest
@@ -158,4 +159,21 @@ def test_child_shutdown_can_stop_parent_closing(main_ui, tmp_path):
 def test_open_missing_layout_raises(main_ui):
     with pytest.raises(FileNotFoundError):
         main_ui.open("no_such_screen.json")
+    assert main_ui.children == []
+
+
+def test_open_modal_closed_while_appearing(main_ui, tmp_path, monkeypatch):
+    """表示されるのを待っている間に閉じても、エラーにならず結果を返す（macOS は表示が遅い）"""
+    src = "def startup(ui):\n    ui.after(10, lambda u: u.close('閉じた'))\n"
+    write_screen(tmp_path, "fast", src)
+
+    def slow_visibility(widget):  # 表示を待つ間にタイマーが動いて、画面が閉じる
+        end = time.monotonic() + 0.2
+        while time.monotonic() < end:
+            widget.update()
+            time.sleep(0.01)
+        raise tk.TclError("window was deleted before its visibility changed")
+
+    monkeypatch.setattr(tk.Misc, "wait_visibility", slow_visibility)
+    assert main_ui.open_modal("fast.json") == "閉じた"
     assert main_ui.children == []

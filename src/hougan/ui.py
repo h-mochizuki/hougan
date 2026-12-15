@@ -368,6 +368,9 @@ def wait_modal(owner, child):
         child.root.grab_set()  # ほかの画面の操作を止める
     except tk.TclError:
         pass
+    # 表示を待つ間（macOS は時間がかかる）に、タイマーなどで閉じられていることもある
+    if child._closed or not child.root.winfo_exists():
+        return
     owner.wait_window(child.root)
 
 
