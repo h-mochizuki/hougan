@@ -224,3 +224,7 @@ main への push と pull request では、GitHub Actions（`.github/workflows/c
 ```bash
 UV_PROJECT_ENVIRONMENT=/tmp/venv311 uv run --managed-python --python 3.11 pytest
 ```
+
+## ライセンス
+
+[MIT](LICENSE)
