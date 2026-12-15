@@ -317,9 +317,15 @@ def test_align_selected_problem_changes_nothing(ed):
 
 def test_align_menu(ed):
     bar = ed.root.nametowidget(ed.root["menu"])
-    labels = [bar.entrycget(i, "label") for i in range(bar.index("end") + 1)]
-    assert "整列" in labels
-    sub = bar.nametowidget(bar.entrycget(labels.index("整列"), "menu"))
+    # Windows の Tk では、メニューバーの先頭に名前の無い切り離し線（tearoff）が入るので、
+    # 名前を持つ cascade の項目だけを見る
+    cascades = {
+        bar.entrycget(i, "label"): bar.entrycget(i, "menu")
+        for i in range(bar.index("end") + 1)
+        if bar.type(i) == "cascade"
+    }
+    assert "整列" in cascades
+    sub = bar.nametowidget(cascades["整列"])
     commands = [i for i in range(sub.index("end") + 1) if sub.type(i) == "command"]
     items = [sub.entrycget(i, "label") for i in commands]
     assert items == [name for name, _ in model.ALIGNS.values()]
