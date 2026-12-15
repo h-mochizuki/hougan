@@ -343,12 +343,15 @@ def test_settings_example_requires_name(root, dialogs):
 def test_real_focus_out_marks_field(ui, root):
     """欄から離れると確かめて、赤い枠を付ける（カーソルの移動は表示している画面でしか起きないので、
     画面に出す。手元では流さず CI で）"""
+    ui.root.pack()  # 埋め込んだ画面は、置くまで画面に出ない
     root.deiconify()
     root.update()
     age, free = ui.items["age"][1], ui.items["free"][1]
     age.focus_force()
     root.update()
+    assert root.focus_get() is age
     free.focus_force()  # 年齢の欄から離れる（まだ空）
     root.update()
+    assert root.focus_get() is free
     assert red(ui, "age")
     assert not red(ui, "mail")  # まだ触っていない欄は赤くしない
