@@ -173,6 +173,11 @@ def build_panel(parent, panel, cell, ui, handlers):
 
 
 def _place(w, rect):
+    """部品を rect（x, y, 幅, 高さ。px）に置く。ui.hide で隠している部品は、位置だけ覚えて置かない
+    （ui.show で、覚えた位置に出す）"""
+    w.hougan_rect = rect
+    if getattr(w, "hougan_hidden", False):
+        return
     x, y, ww, hh = rect
     w.place(x=x + PAD, y=y + PAD, width=ww - 2 * PAD, height=hh - 2 * PAD)
 
@@ -255,6 +260,7 @@ def make_widget(parent, wd, cell, ui, handlers):
 
         tx.bind("<<Modified>>", on_modified)
         ui.items[wid] = (t, tx, None)
+        ui.outer[wid] = w
         _place(w, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
         return w
     elif t == "progress":
@@ -263,6 +269,7 @@ def make_widget(parent, wd, cell, ui, handlers):
         var = tk.StringVar(parent)
         w = tk.Frame(parent)
         w.rows = wd["h"]
+        w.disabled = False
 
         def rebuild(items):
             """項目を並べ直す。縦に並べきれる高さ（マス）なら縦、そうでなければ横"""
@@ -270,10 +277,11 @@ def make_widget(parent, wd, cell, ui, handlers):
                 b.destroy()
             w.items = list(items)
             side = "top" if 1 < len(w.items) <= w.rows else "left"
+            state = "disabled" if w.disabled else "normal"  # ui.disable 中は新しい項目も押せない
             for s in w.items:
-                tk.Radiobutton(w, text=s, value=s, variable=var, anchor="w", command=fire).pack(
-                    side=side, anchor="w", padx=(0, 6)
-                )
+                tk.Radiobutton(
+                    w, text=s, value=s, variable=var, anchor="w", command=fire, state=state
+                ).pack(side=side, anchor="w", padx=(0, 6))
             if var.get() not in w.items:
                 var.set(w.items[0] if w.items else "")
 
@@ -319,5 +327,6 @@ def make_widget(parent, wd, cell, ui, handlers):
         raise ValueError(f"未対応の部品: {t}")
 
     ui.items[wid] = (t, w, var)
+    ui.outer[wid] = w
     _place(w, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
     return w

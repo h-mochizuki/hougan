@@ -57,6 +57,7 @@ def on_sb1(ui):
     name = ui.get("name") or "名無し"  # 画面の値は、スレッドを始める前に読んでおく
     ui.set("result", "処理中…（その間も画面は操作できます）")
     ui.set("bar", 0)
+    ui.disable("sb1")  # 終わるまで、このボタンをもう一度押せないようにする
 
     def work():  # 別スレッドで動く。ここでは ui.get / ui.set を使わない
         for i in range(1, 11):
@@ -69,6 +70,7 @@ def on_sb1(ui):
 
 def show_result(ui, message):  # 画面側で呼ばれる
     ui.set("result", message)
+    ui.enable("sb1")
 
 
 def on_sb2(ui):

@@ -1,12 +1,13 @@
 """handlers から画面を読み書きするための窓口（UI）"""
 
+import contextlib
 import os
 import queue
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
-from hougan import errors
+from hougan import errors, widgets
 
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
@@ -32,6 +33,8 @@ class UI:
         self.children = []  # この画面から開いて、まだ開いている画面の UI
         self.result = None  # ui.close(結果) で渡された結果
         self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
+        self.outer = {}  # id -> 部品のいちばん外側の tkウィジェット（画面に置いているもの）
+        self._disabled = set()  # ui.disable で使えなくしている部品の id
         self.quiet = False  # ui.set で値を入れている間は True（その間は on_<id> を呼ばない）
         self.timers = {}  # 番号 -> [関数, tkのafter id]
         self._next_tid = 1
@@ -89,9 +92,24 @@ class UI:
         t, w, var = self._valued_item(wid, "set")
         self.quiet = True
         try:
-            self._set(t, w, var, value)
+            with self._unlocked(t, w):
+                self._set(t, w, var, value)
         finally:
             self.quiet = False
+
+    @contextlib.contextmanager
+    def _unlocked(self, t, w):
+        """使えなくしてある複数行入力・リストは、プログラムからも中身や選択を
+        変えられない（Tk の決まり）。ui.set / ui.set_items の間だけ使える状態に戻す"""
+        target = w.listbox if t == "listbox" else w
+        locked = t in ("text", "listbox") and str(target.cget("state")) == "disabled"
+        if locked:
+            target.configure(state="normal")
+        try:
+            yield
+        finally:
+            if locked:
+                target.configure(state="disabled")
 
     def _set(self, t, w, var, value):
         if t in ("entry", "display", "combobox", "radio"):
@@ -134,9 +152,10 @@ class UI:
         elif t == "combobox":
             w["values"] = list(items)
         elif t == "listbox":
-            w.listbox.delete(0, "end")
-            for s in items:
-                w.listbox.insert("end", s)
+            with self._unlocked(t, w):
+                w.listbox.delete(0, "end")
+                for s in items:
+                    w.listbox.insert("end", s)
         elif t == "table":
             w.set_rows(items)
 
@@ -161,6 +180,116 @@ class UI:
         if t == "table":
             return w.selected_index()
         raise TypeError(f"selected_index はリストと表だけで使えます（'{wid}' は {t}）")
+
+    # --- 使えなくする・隠す・カーソルを移す ---------------------------------
+    # wid は id か、id のリスト（まとめて変える）。
+    # パネル／タブを指定すると、中の部品すべてが変わる。
+    def enable(self, wid, on=True):
+        """部品を使える（押せる・入力できる）ようにする。on=False なら ui.disable と同じ"""
+        for one in self._ids(wid):
+            for each in [one, *self._inside(one)]:
+                self._set_enabled(each, bool(on))
+
+    def disable(self, wid):
+        """部品を使えなくする（灰色になり、押せない・入力できない）。
+        ui.get / ui.set はそのまま使える"""
+        self.enable(wid, False)
+
+    def is_enabled(self, wid):
+        self._item(wid)
+        return wid not in self._disabled
+
+    def show(self, wid, on=True):
+        """ui.hide で隠した部品を、元の位置に出す。on=False なら ui.hide と同じ"""
+        for one in self._ids(wid):
+            self._item(one)
+            w = self.outer[one]
+            w.hougan_hidden = not on
+            if on:
+                widgets._place(w, w.hougan_rect)
+            else:
+                w.place_forget()
+
+    def hide(self, wid):
+        """部品を隠す（置いてあった場所は空く）。ui.get / ui.set はそのまま使える"""
+        self.show(wid, False)
+
+    def is_shown(self, wid):
+        """隠していなければ True。外側のパネル／タブを隠しているときも False"""
+        self._item(wid)
+        path = str(self.outer[wid])
+        return not any(
+            getattr(w, "hougan_hidden", False) and (path == str(w) or path.startswith(f"{w}."))
+            for w in self.outer.values()
+        )
+
+    def focus(self, wid):
+        """部品にカーソル（キーボードの入力先）を移す。タブの中の部品なら、そのタブを開く"""
+        t, w, var = self._item(wid)
+        if t == "panel":
+            raise TypeError(
+                f"'{wid}' はパネルなのでカーソルを移せません。中の部品の id を指定してください"
+            )
+        self._open_tabs_of(wid)
+        target = w
+        if t == "listbox":
+            target = w.listbox
+        elif t == "table":
+            target = w.tree
+        elif t == "radio":
+            buttons = w.winfo_children()
+            chosen = [b for b in buttons if str(b.cget("value")) == var.get()]
+            target = (chosen or buttons or [w])[0]
+        target.focus_set()
+
+    def set_title(self, title):
+        """ウィンドウのタイトルを変える（hougan.embed.frame で埋め込んだ画面では何もしない）"""
+        if isinstance(self.root, tk.Tk | tk.Toplevel):
+            self.root.title(str(title))
+
+    def _ids(self, wid):
+        return list(wid) if isinstance(wid, list | tuple) else [wid]
+
+    def _inside(self, wid):
+        """パネル／タブ wid の中にある部品の id（入れ子の中も）。ほかの部品なら []"""
+        t, _, _ = self._item(wid)
+        if t not in ("panel", "tabs"):
+            return []
+        prefix = f"{self.outer[wid]}."
+        return [other for other, w in self.outer.items() if str(w).startswith(prefix)]
+
+    def _set_enabled(self, wid, on):
+        t, w, var = self.items[wid]
+        state = "normal" if on else "disabled"
+        if t == "combobox":
+            w.configure(state="readonly" if on else "disabled")
+        elif t == "listbox":
+            w.listbox.configure(state=state)
+        elif t == "table":
+            w.tree.state(["!disabled"] if on else ["disabled"])
+            w.tree.configure(selectmode="browse" if on else "none")  # クリックで選べないように
+        elif t == "radio":
+            w.disabled = not on
+            for b in w.winfo_children():
+                b.configure(state=state)
+        elif t == "progress":
+            w.state(["!disabled"] if on else ["disabled"])
+        elif t not in ("panel", "tabs"):  # パネル／タブ自体は変えるものが無い（中の部品を変える）
+            w.configure(state=state)
+        if on:
+            self._disabled.discard(wid)
+        else:
+            self._disabled.add(wid)
+
+    def _open_tabs_of(self, wid):
+        """wid を中に持つタブ部品で、wid のあるタブを選ぶ（外側のタブから順に）"""
+        path = str(self.outer[wid])
+        for t, w, _ in self.items.values():
+            if t != "tabs" or not path.startswith(f"{w}."):
+                continue
+            for tab in w.tabs():
+                if path.startswith(f"{tab}."):
+                    w.select(tab)
 
     # --- フォームの値をまとめて読み書きする ---------------------------------
     def values(self, *ids):

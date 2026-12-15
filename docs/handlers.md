@@ -9,6 +9,7 @@
 |---|---|---|
 | 部品の値を読む・書く | `ui.get("id")` / `ui.set("id", 値)` / `ui.set_items("id", [...])` | [3](#3-部品の値を読み書きする) |
 | 入力内容をまとめて読む・書く | `ui.values()` → `{"name": "太郎", ...}` / `ui.set_values({...})` | [3](#3-部品の値を読み書きする) |
+| 使えなくする・隠す・カーソルを移す | `ui.disable("id")` / `ui.enable("id")` / `ui.hide("id")` / `ui.show("id")` / `ui.focus("id")` | [3](#使えなくする隠すカーソルを移す) |
 | 画面の始まり・終わりの処理 | `def startup(ui):` / `def shutdown(ui):`（`False` を返すと閉じない） | [2](#2-呼ばれる関数) |
 | 画面を閉じる | `ui.close()` | [4](#4-画面を閉じる) |
 | タイマー | `ui.every(ミリ秒, 関数)` / `ui.after(ミリ秒, 関数)` / `ui.cancel(関数)` | [5](#5-タイマー) |
@@ -132,6 +133,43 @@ def shutdown(ui):
 - `ui.values()` の結果は JSON に保存でき、読み込んだものを `ui.set_values` で戻せる（例は examples/sample_handlers.py の `on_sb4` / `on_sb5`）。
   `ui.open_modal` で開いた画面から `ui.close(ui.values())` のように入力内容を返すのにも使える
 
+### 使えなくする・隠す・カーソルを移す
+
+| メソッド | 説明 |
+|---|---|
+| `ui.disable(id)` | 部品を使えなくする（灰色になり、押せない・入力できない・選べない） |
+| `ui.enable(id)` | 使えるように戻す。`ui.enable(id, 条件)` のように書くと、条件が真なら使える・偽なら使えない |
+| `ui.is_enabled(id)` | 使えるなら `True` |
+| `ui.hide(id)` | 部品を隠す（置いてあった場所は空く。ほかの部品は動かない） |
+| `ui.show(id)` | 隠した部品を元の位置に出す。`ui.show(id, 条件)` のように書くと、条件が真なら出す・偽なら隠す |
+| `ui.is_shown(id)` | 出ているなら `True`（外側のパネル／タブを隠しているときは `False`） |
+| `ui.focus(id)` | 部品にカーソル（キーボードの入力先）を移す。タブの中の部品なら、そのタブを開く。パネルには使えない |
+
+- `id` の代わりに `["run", "clear"]` のように id のリストを渡すと、まとめて変えられる（`ui.focus` 以外）
+- パネル／タブを指定すると、中の部品（入れ子の中も）すべてが変わる。
+  パネルを `ui.enable` すると、中で個別に `ui.disable` していた部品も使えるようになる
+- 使えなくしたり隠したりした部品も、`ui.get` / `ui.set` / `ui.set_items` はそのまま使える
+- 表を使えなくすると、クリックで行を選べなくなる（見た目はあまり変わらない）
+
+```python
+def on_agree(ui):                                 # チェックを入れたときだけ「送信」を押せる
+    ui.enable("send", ui.get("agree"))
+
+def on_detail(ui):                                # チェックを入れたときだけ詳しい欄を出す
+    ui.show("detail_panel", ui.get("detail"))
+
+def on_send(ui):
+    if not ui.get("name"):
+        ui.alert("名前を入れてください")
+        ui.focus("name")                          # 名前の欄にカーソルを戻す
+        return
+    ...
+```
+
+時間のかかる処理の間ボタンを押せなくする例は examples/sample_handlers.py の `on_sb1`
+（`ui.disable` して、`done` で `ui.enable` する）。`work` でエラーが起きると `done` は呼ばれないので、
+そのときも戻したいなら、`work` の中でエラーを受け止めて `done` に知らせる。
+
 ## 4. 画面を閉じる
 
 | メソッド | 説明 |
@@ -209,6 +247,10 @@ def show(ui, result):                       # 終わったら画面側で呼ば�
 | `ui.root` | その画面の tkinter のウィンドウ（メイン画面は `tk.Tk`、9 で開いた画面は `tk.Toplevel`、`hougan.embed.frame` で既存のアプリに埋め込んだ画面は `tk.Frame`）。上の機能で足りないときに tkinter を直接使う |
 | `ui.data` | 9 で画面を開くときに渡された値（メイン画面は `hougan.runner.run(..., data=...)` で渡された値。`hougan run` で動かしたときは `None`） |
 | `ui.parent` | この画面を開いた側の画面の `ui`（メイン画面は `None`） |
+
+| メソッド | 説明 |
+|---|---|
+| `ui.set_title(文字)` | ウィンドウのタイトルを変える（例: 開いているファイルの名前を出す）。`hougan.embed.frame` で埋め込んだ画面では何もしない |
 
 ## 8. エラーと書き間違い
 

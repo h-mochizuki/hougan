@@ -11,6 +11,10 @@
 - エディタに、部品のコピー・切り取り・貼り付け（Ctrl+C / Ctrl+X / Ctrl+V）を追加した。
   別のパネルやタブにも貼れる（[エディタの使い方](docs/editor.md#コピーと貼り付け)）
 - エディタの右の欄の入力欄で、Enter を押すと「適用」するようにした
+- handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`
+  （と `ui.is_enabled` / `ui.is_shown`）、ウィンドウのタイトルを変える `ui.set_title` を追加した
+  （[handlers の書き方](docs/handlers.md#使えなくする隠すカーソルを移す)）。
+  サンプルの「重い処理」ボタンは、処理中は押せないようにした
 
 ### その他
 
