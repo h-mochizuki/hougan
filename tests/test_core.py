@@ -384,3 +384,71 @@ def test_rename_id_in_source_renames_extra_event_handlers():
     new, n_func, _ = core.rename_id_in_source(src, "name", "user")
     assert n_func == 1
     assert "def on_user_change(ui):" in new and "def on_name_changed(ui):" in new
+
+
+# --- 伸びる列・行 ---------------------------------------------------------
+
+
+def test_grow_list_drops_out_of_range_duplicates_and_non_int():
+    panel = {**core.new_panel(5, 3), "grow_cols": [4, 1, 1, 9, -1, "2", True]}
+    assert core.grow_list(panel, "cols") == [1, 4]
+    assert core.grow_list(panel, "rows") == []
+    assert core.can_grow(panel) == (True, False)
+
+
+def test_set_and_toggle_grow_remove_key_when_empty():
+    panel = core.new_panel(5, 3)
+    assert core.toggle_grow(panel, "rows", 2) is True
+    assert panel["grow_rows"] == [2]
+    assert core.toggle_grow(panel, "rows", 2) is False
+    assert "grow_rows" not in panel  # 空ならキーごと消す（今までどおりの JSON）
+    core.set_grow(panel, "cols", [3, 0, 3, 7])
+    assert panel["grow_cols"] == [0, 3]
+
+
+def test_trim_grow_after_shrinking():
+    panel = {**core.new_panel(5, 5), "grow_cols": [1, 4], "grow_rows": [4]}
+    panel.update(cols=3, rows=3)
+    assert core.trim_grow(panel) is True
+    assert panel["grow_cols"] == [1] and "grow_rows" not in panel
+    assert core.trim_grow(panel) is False
+
+
+def test_parse_grow():
+    assert core.parse_grow(" 3, 10 ,") == [3, 10]
+    assert core.parse_grow("") == []
+    with pytest.raises(ValueError):
+        core.parse_grow("a")
+
+
+def test_track_edges_without_extra_is_plain_grid():
+    assert core.track_edges(3, 10, [1], 0) == [0, 10, 20, 30]
+    assert core.track_edges(3, 10, [1], -5) == [0, 10, 20, 30]  # 設計より小さくはしない
+    assert core.track_edges(3, 10, [], 50) == [0, 10, 20, 30]  # 伸びる列が無ければ伸びない
+
+
+def test_track_edges_spreads_extra_and_rest_goes_to_last():
+    assert core.track_edges(4, 10, [1, 3], 11) == [0, 10, 25, 35, 51]
+
+
+def test_widget_rect_stretches_spanning_and_shifts_following():
+    xs = core.track_edges(6, 10, [2], 30)  # 列2が 40px になる
+    ys = core.track_edges(4, 10, [1], 20)  # 行1が 30px になる
+    assert core.widget_rect(widget("left", 0, 0, 2, 1), xs, ys, 10) == (0, 0, 20, 10)
+    assert core.widget_rect(widget("over", 1, 0, 3, 1), xs, ys, 10) == (10, 0, 60, 10)
+    assert core.widget_rect(widget("right", 4, 3, 2, 1), xs, ys, 10) == (70, 50, 20, 10)
+    tall = widget("list", 0, 0, 6, 3, t="listbox")
+    assert core.widget_rect(tall, xs, ys, 10) == (0, 0, 90, 50)
+    # 縦に伸びない部品は、伸びる行をまたいでも元の高さのまま
+    assert core.widget_rect(widget("b", 0, 0, 2, 3), xs, ys, 10) == (0, 0, 20, 30)
+
+
+def test_validate_reports_bad_grow():
+    doc = doc_with(cols=4, rows=4)
+    doc["panel"]["grow_cols"] = [1, 4]
+    doc["panel"]["grow_rows"] = [2, 2]
+    errs = core.validate(doc)
+    assert any(e.startswith("grow_cols [1, 4]") and "0〜3" in e for e in errs)
+    assert any(e.startswith("grow_rows [2, 2]") for e in errs)
+    doc["panel"].update(grow_cols=[1], grow_rows=[2])
+    assert core.validate(doc) == []

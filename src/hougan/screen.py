@@ -92,12 +92,16 @@ def open_window(
     else:
         win.title(doc["title"])
         win.geometry(f"{W}x{H}")
-        win.resizable(False, False)
+        # 伸びる列・行がある向きだけ広げられる。設計した大きさより小さくはしない
+        grow_x, grow_y = core.can_grow(p)
+        win.resizable(grow_x, grow_y)
+        if grow_x or grow_y:
+            win.minsize(W, H)
     ui = UI(win, layout_path=layout_path, data=data, parent=parent)
     if parent is not None:
         parent.children.append(ui)
     frame = tk.Frame(win, width=W, height=H)
-    frame.place(x=0, y=0)
+    frame.place(x=0, y=0, relwidth=1, relheight=1)
     build_panel(frame, p, cell, ui, handlers)
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる

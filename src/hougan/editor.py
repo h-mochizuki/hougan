@@ -4,7 +4,8 @@
   1. 左の一覧から部品を選ぶ → 方眼をクリック（またはドラッグで大きさ指定）
   2. 「▶ 選択・移動」で部品をドラッグ移動、右下の■をドラッグで大きさ変更
   3. パネル/タブはダブルクリックで中身を編集
-  4. F5 で実行して確認
+  4. 方眼を右クリックで、その列・行を「伸びる」に切り替え（ウインドウを広げたとき伸びる）
+  5. F5 で実行して確認
 """
 
 import json
@@ -34,6 +35,9 @@ COLORS = {
     "tabs": "#d9d4c7",
 }
 HANDLE = 10  # 右下のリサイズ用つまみ(px)
+GROW_COL_BG = "#dcecff"  # 伸びる列の背景
+GROW_ROW_BG = "#dcf5dc"  # 伸びる行の背景
+GROW_BOTH_BG = "#cfe6e6"  # 伸びる列と行が重なるところ
 
 
 class Editor:
@@ -50,7 +54,10 @@ class Editor:
         self.undo_stack = []
         self.redo_stack = []
         self.crumbs = ["画面"]
-        names = ("id", "text", "x", "y", "w", "h", "pcols", "prows", "icols", "irows", "itab")
+        names = (
+            "id", "text", "x", "y", "w", "h",
+            "pcols", "prows", "pgcols", "pgrows", "icols", "irows", "itab",
+        )  # fmt: skip
         self.vars = {k: tk.StringVar() for k in names}
         self.msg = tk.StringVar(value="部品を選んで方眼をクリック／ドラッグ")
         self.build_menu()
@@ -138,6 +145,7 @@ class Editor:
         self.canvas.bind("<B1-Motion>", self.on_motion)
         self.canvas.bind("<ButtonRelease-1>", self.on_release)
         self.canvas.bind("<Double-Button-1>", self.on_double)
+        self.canvas.bind("<Button-3>", self.on_context)
         self.canvas.bind("<Delete>", lambda e: self.delete_selected())
         self.canvas.bind("<Control-d>", lambda e: self.duplicate_selected())
         for key, dx, dy in (("Left", -1, 0), ("Right", 1, 0), ("Up", 0, -1), ("Down", 0, 1)):
@@ -198,9 +206,20 @@ class Editor:
         tk.Entry(pbox, textvariable=self.vars["pcols"], width=8).grid(row=0, column=1)
         tk.Label(pbox, text="縦マス").grid(row=1, column=0, sticky="e")
         tk.Entry(pbox, textvariable=self.vars["prows"], width=8).grid(row=1, column=1)
+        tk.Label(pbox, text="伸びる列").grid(row=2, column=0, sticky="e")
+        tk.Entry(pbox, textvariable=self.vars["pgcols"], width=8).grid(row=2, column=1)
+        tk.Label(pbox, text="伸びる行").grid(row=3, column=0, sticky="e")
+        tk.Entry(pbox, textvariable=self.vars["pgrows"], width=8).grid(row=3, column=1)
         tk.Button(pbox, text="適用", command=self.apply_panel_size).grid(
-            row=2, column=0, columnspan=2
+            row=4, column=0, columnspan=2
         )
+        tk.Label(
+            pbox,
+            text="伸びる列・行は「3,10」のように\n0 始まりの番号をカンマ区切り。\n"
+            "方眼の右クリックでも切り替え",
+            justify="left",
+            fg="#555",
+        ).grid(row=5, column=0, columnspan=2)
 
     # ---------------------------------------------------------------- 状態
     def cur_panel(self):
@@ -270,6 +289,16 @@ class Editor:
         c.delete("all")
         W, H = p["cols"] * s, p["rows"] * s
         c.create_rectangle(0, 0, W, H, fill="white", outline="#333")
+        gx, gy = core.grow_list(p, "cols"), core.grow_list(p, "rows")
+        for i in gx:
+            c.create_rectangle(i * s, 0, (i + 1) * s, H, fill=GROW_COL_BG, outline="")
+        for j in gy:
+            c.create_rectangle(0, j * s, W, (j + 1) * s, fill=GROW_ROW_BG, outline="")
+        for i in gx:
+            for j in gy:
+                c.create_rectangle(
+                    i * s, j * s, (i + 1) * s, (j + 1) * s, fill=GROW_BOTH_BG, outline=""
+                )
         for i in range(1, p["cols"]):
             c.create_line(i * s, 0, i * s, H, fill="#e2e2e2")
         for j in range(1, p["rows"]):
@@ -304,8 +333,20 @@ class Editor:
             width=max(10, x1 - x0 - 10),
             fill="#222",
         )
+        mark = self.grow_mark(wd)
+        if mark:
+            c.create_text(x1 - HANDLE - 3, y1 - 2, anchor="se", text=mark, fill="#1a5fb4")
         if sel:
             c.create_rectangle(x1 - HANDLE, y1 - HANDLE, x1, y1, fill="#d22", outline="")
+
+    def grow_mark(self, wd):
+        """ウインドウを広げたときに伸びる部品の印（↔ 横 / ↕ 縦 / ⤡ 両方）"""
+        p = self.cur_panel()
+        wide = any(wd["x"] <= i < wd["x"] + wd["w"] for i in core.grow_list(p, "cols"))
+        tall = wd["type"] in core.GROW_TALL and any(
+            wd["y"] <= j < wd["y"] + wd["h"] for j in core.grow_list(p, "rows")
+        )
+        return {(True, False): "↔", (False, True): "↕", (True, True): "⤡"}.get((wide, tall), "")
 
     def draw_ghost(self):
         self.canvas.delete("ghost")
@@ -335,6 +376,41 @@ class Editor:
             if wd["x"] <= cx < wd["x"] + wd["w"] and wd["y"] <= cy < wd["y"] + wd["h"]:
                 return wd
         return None
+
+    def on_context(self, ev):
+        """右クリック: その列・行の「伸びる」を切り替えるメニューを出す"""
+        _, _, cx, cy = self.pos(ev)
+        p = self.cur_panel()
+        if not (0 <= cx < p["cols"] and 0 <= cy < p["rows"]):
+            return
+        menu = tk.Menu(self.root, tearoff=0)
+        menu.grow_vars = []  # メニューを出している間、チェックの変数を消さないように持っておく
+        for axis, i, name in (("cols", cx, f"列 {cx}"), ("rows", cy, f"行 {cy}")):
+            var = tk.BooleanVar(menu, value=i in core.grow_list(p, axis))
+            menu.grow_vars.append(var)
+            menu.add_checkbutton(
+                label=f"{name} を伸ばす",
+                variable=var,
+                command=lambda axis=axis, i=i: self.toggle_grow(axis, i),
+            )
+        self.context_menu = menu
+        try:
+            menu.tk_popup(ev.x_root, ev.y_root)
+        finally:
+            menu.grab_release()
+
+    def toggle_grow(self, axis, i):
+        self.push_undo()
+        on = core.toggle_grow(self.cur_panel(), axis, i)
+        name, side = (f"列 {i}", "右") if axis == "cols" else (f"行 {i}", "下")
+        if on:
+            self.msg.set(
+                f"{name} を伸ばす設定にしました"
+                f"（またぐ部品は伸び、{side}側の部品は{side}へ動きます）"
+            )
+        else:
+            self.msg.set(f"{name} は伸びない設定に戻しました")
+        self.refresh()
 
     def on_palette(self, _):
         sel = self.palette.curselection()
@@ -507,6 +583,8 @@ class Editor:
         p = self.cur_panel()
         v["pcols"].set(str(p["cols"]))
         v["prows"].set(str(p["rows"]))
+        v["pgcols"].set(",".join(map(str, core.grow_list(p, "cols"))))
+        v["pgrows"].set(",".join(map(str, core.grow_list(p, "rows"))))
         if not wd:
             for k in ("id", "text", "x", "y", "w", "h", "icols", "irows"):
                 v[k].set("")
@@ -608,18 +686,31 @@ class Editor:
             return
         self.push_undo()
         sub.update(cols=cols, rows=rows)
+        trimmed = core.trim_grow(sub)
         self.refresh()
+        if trimmed:
+            self.msg.set("範囲外になった伸びる列・行を取り除きました")
 
     def apply_panel_size(self):
         try:
             cols, rows = int(self.vars["pcols"].get()), int(self.vars["prows"].get())
         except ValueError:
             return self.err("整数で入力してください")
+        try:
+            gx, gy = (core.parse_grow(self.vars[k].get()) for k in ("pgcols", "pgrows"))
+        except ValueError:
+            return self.err("伸びる列・行は「3,10」のように整数をカンマ区切りで入力してください")
+        if any(not 0 <= i < cols for i in gx) or any(not 0 <= j < rows for j in gy):
+            return self.err(
+                f"伸びる列は 0〜{cols - 1}、伸びる行は 0〜{rows - 1} の番号で入力してください"
+            )
         p = self.cur_panel()
         if not self.size_ok(p, cols, rows):
             return
         self.push_undo()
         p.update(cols=cols, rows=rows)
+        core.set_grow(p, "cols", gx)
+        core.set_grow(p, "rows", gy)
         self.refresh()
 
     def size_ok(self, panel, cols, rows):

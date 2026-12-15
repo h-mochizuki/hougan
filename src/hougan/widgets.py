@@ -9,17 +9,21 @@ PAD = 2  # 部品の周りの余白(px)
 
 
 class ScrollArea(tk.Frame):
-    """中身(inner)が枠より大きいときだけスクロールバーを出す"""
+    """中身(inner)が枠より大きいときだけスクロールバーを出す。
+    grow_x / grow_y なら、枠が中身より大きいとき中身をその方向に枠いっぱいまで広げる"""
 
-    def __init__(self, parent, inner_w, inner_h):
+    def __init__(self, parent, inner_w, inner_h, grow_x=False, grow_y=False):
         super().__init__(parent)
         self.iw, self.ih = inner_w, inner_h
+        self.grow_x, self.grow_y = grow_x, grow_y
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
         self.vbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
         self.hbar = ttk.Scrollbar(self, orient="horizontal", command=self.canvas.xview)
         self.canvas.configure(yscrollcommand=self.vbar.set, xscrollcommand=self.hbar.set)
         self.inner = tk.Frame(self.canvas, width=inner_w, height=inner_h)
-        self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
+        self.win = self.canvas.create_window(
+            0, 0, window=self.inner, anchor="nw", width=inner_w, height=inner_h
+        )
         self.canvas.configure(scrollregion=(0, 0, inner_w, inner_h))
         self.bind("<Configure>", self._layout)
         self.canvas.bind("<Enter>", self._wheel_on)
@@ -44,6 +48,11 @@ class ScrollArea(tk.Frame):
         else:
             self.hbar.place_forget()
         self._need_v, self._need_h = need_v, need_h
+        if self.grow_x or self.grow_y:
+            w = max(self.iw, W - vw) if self.grow_x else self.iw
+            h = max(self.ih, H - hh) if self.grow_y else self.ih
+            self.canvas.itemconfigure(self.win, width=w, height=h)
+            self.canvas.configure(scrollregion=(0, 0, w, h))
 
     def _wheel_on(self, _):
         self.canvas.bind_all("<MouseWheel>", self._wheel)
@@ -68,11 +77,31 @@ def _is_int_input(text):
 
 
 def build_panel(parent, panel, cell, ui, handlers):
-    for wd in panel["widgets"]:
-        make_widget(parent, wd, cell, ui, handlers)
+    """parent の上にパネルの部品を並べる。
+    伸びる列・行（grow_cols / grow_rows）があれば、parent の大きさが変わるたびに並べ直す"""
+    placed = [(wd, make_widget(parent, wd, cell, ui, handlers)) for wd in panel["widgets"]]
+    gx, gy = core.grow_list(panel, "cols"), core.grow_list(panel, "rows")
+    cols, rows = panel["cols"], panel["rows"]
+
+    if not (gx or gy):
+        return  # 伸びないパネルは make_widget が置いたまま
+
+    def layout(e):
+        xs = core.track_edges(cols, cell, gx, e.width - cols * cell)
+        ys = core.track_edges(rows, cell, gy, e.height - rows * cell)
+        for wd, w in placed:
+            _place(w, core.widget_rect(wd, xs, ys, cell))
+
+    parent.bind("<Configure>", layout, add="+")
+
+
+def _place(w, rect):
+    x, y, ww, hh = rect
+    w.place(x=x + PAD, y=y + PAD, width=ww - 2 * PAD, height=hh - 2 * PAD)
 
 
 def make_widget(parent, wd, cell, ui, handlers):
+    """部品を作って設計どおりの位置に置き、いちばん外側のウィジェットを返す"""
     t, wid, text = wd["type"], wd["id"], wd.get("text", "")
 
     def fire(*_, event=""):
@@ -143,13 +172,8 @@ def make_widget(parent, wd, cell, ui, handlers):
 
         tx.bind("<<Modified>>", on_modified)
         ui.items[wid] = (t, tx, None)
-        w.place(
-            x=wd["x"] * cell + PAD,
-            y=wd["y"] * cell + PAD,
-            width=wd["w"] * cell - 2 * PAD,
-            height=wd["h"] * cell - 2 * PAD,
-        )
-        return
+        _place(w, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
+        return w
     elif t == "progress":
         w = ttk.Progressbar(parent, maximum=100)
     elif t == "radio":
@@ -198,23 +222,19 @@ def make_widget(parent, wd, cell, ui, handlers):
         w = tk.Frame(parent, relief="groove", borderwidth=2)
         w.pack_propagate(False)
         sub = wd["panel"]
-        sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell)
+        sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))
         sa.pack(fill="both", expand=True)
         build_panel(sa.inner, sub, cell, ui, handlers)
     elif t == "tabs":
         w = ttk.Notebook(parent)
         for tab in wd["tabs"]:
             sub = tab["panel"]
-            sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell)
+            sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))
             w.add(sa, text=tab["title"])
             build_panel(sa.inner, sub, cell, ui, handlers)
     else:
         raise ValueError(f"未対応の部品: {t}")
 
     ui.items[wid] = (t, w, var)
-    w.place(
-        x=wd["x"] * cell + PAD,
-        y=wd["y"] * cell + PAD,
-        width=wd["w"] * cell - 2 * PAD,
-        height=wd["h"] * cell - 2 * PAD,
-    )
+    _place(w, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
+    return w

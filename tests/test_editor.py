@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hougan import editor, screen
+from hougan import core, editor, screen
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -160,3 +160,43 @@ def test_rename_id_without_handlers_file_asks_nothing(ed, tmp_path, monkeypatch)
     asked = rename(ed, "greet", "hello", True, monkeypatch)
     assert asked == []
     assert not (tmp_path / "sample_handlers.py").exists()
+
+
+# --- 伸びる列・行 ---------------------------------------------------------
+
+
+def test_toggle_grow_marks_panel_and_can_undo(ed):
+    ed.toggle_grow("cols", 3)
+    assert ed.doc["panel"]["grow_cols"] == [3]
+    assert "列 3 を伸ばす設定にしました" in ed.msg.get()
+    assert ed.vars["pgcols"].get() == "3"
+    ed.undo()
+    assert "grow_cols" not in ed.doc["panel"]
+
+
+def test_apply_panel_size_sets_grow(ed):
+    ed.vars["pgcols"].set("2, 5")
+    ed.vars["pgrows"].set("")
+    ed.apply_panel_size()
+    assert ed.doc["panel"]["grow_cols"] == [2, 5]
+    assert "grow_rows" not in ed.doc["panel"]
+
+
+@pytest.mark.parametrize("text", ["a", "999"])
+def test_apply_panel_size_rejects_bad_grow(ed, text):
+    ed.vars["pgcols"].set(text)
+    ed.apply_panel_size()
+    assert "grow_cols" not in ed.doc["panel"]
+    assert ed.warnings and "伸びる列" in ed.warnings[0]
+
+
+def test_grow_mark_shows_which_widgets_stretch(ed):
+    p = ed.doc["panel"]
+    tabs = next(w for w in p["widgets"] if w["type"] == "tabs")
+    button = next(w for w in p["widgets"] if w["type"] == "button")
+    core.set_grow(p, "cols", [tabs["x"]])
+    core.set_grow(p, "rows", [tabs["y"]])
+    assert ed.grow_mark(tabs) == "⤡"
+    core.set_grow(p, "cols", [])
+    core.set_grow(p, "rows", [button["y"]])
+    assert ed.grow_mark(button) == ""  # ボタンは縦に伸びない

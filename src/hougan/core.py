@@ -60,6 +60,92 @@ def new_doc(title="新しい画面", cols=24, rows=14, cell=32):
     return {"title": title, "cell": cell, "panel": new_panel(cols, rows)}
 
 
+# ---------------------------------------------------------------- 伸びる列・行
+# パネルの "grow_cols" / "grow_rows"（0 始まりの番号のリスト）に挙げた列・行が、
+# 広げた分の幅・高さを受け持つ。その列・行をまたぐ部品は伸び、右・下の部品はずれる。
+GROW_KEYS = {"cols": "grow_cols", "rows": "grow_rows"}
+
+# 縦に伸びる部品（ほかの部品は、伸びる行をまたいでも縦は元の高さのまま上に寄せる）
+GROW_TALL = {"listbox", "text", "panel", "tabs"}
+
+
+def grow_list(panel, axis):
+    """パネルの伸びる列（axis="cols"）または行（axis="rows"）の番号。範囲外・重複は除く"""
+    n, nums = panel[axis], panel.get(GROW_KEYS[axis], [])
+    out = []
+    for i in nums if isinstance(nums, list) else []:
+        if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < n and i not in out:
+            out.append(i)
+    return sorted(out)
+
+
+def can_grow(panel):
+    """(横に伸びるか, 縦に伸びるか)"""
+    return bool(grow_list(panel, "cols")), bool(grow_list(panel, "rows"))
+
+
+def set_grow(panel, axis, nums):
+    """伸びる列・行を設定する（空ならキーごと消して、今までどおりの JSON にする）"""
+    key = GROW_KEYS[axis]
+    nums = sorted({i for i in nums if 0 <= i < panel[axis]})
+    if nums:
+        panel[key] = nums
+    else:
+        panel.pop(key, None)
+
+
+def toggle_grow(panel, axis, i):
+    """i 番の列・行の「伸びる」を切り替え、切り替えた後に伸びるなら True"""
+    nums = grow_list(panel, axis)
+    on = i not in nums
+    set_grow(panel, axis, [*nums, i] if on else [n for n in nums if n != i])
+    return on
+
+
+def trim_grow(panel):
+    """パネルを小さくしたとき、範囲外になった伸びる列・行を取り除く。取り除いたら True"""
+    changed = False
+    for axis, key in GROW_KEYS.items():
+        if key in panel:
+            before = panel[key]
+            set_grow(panel, axis, grow_list(panel, axis))
+            changed |= panel.get(key) != before
+    return changed
+
+
+def parse_grow(text):
+    """「3,10」のような文字を番号のリストにする。読めなければ ValueError"""
+    return [int(s) for s in split_items(text)]
+
+
+def track_edges(n, cell, grow, extra):
+    """n 本の列（行）の境目の位置(px)を [0, ..., 全体] で返す。
+    extra(px) を grow の列に均等に足し、割り切れない分は最後の grow の列に足す"""
+    extra = max(0, int(extra))
+    add = [0] * n
+    if grow and extra:
+        each, rest = divmod(extra, len(grow))
+        for i in grow:
+            add[i] = each
+        add[grow[-1]] += rest
+    edges = [0]
+    for i in range(n):
+        edges.append(edges[-1] + cell + add[i])
+    return edges
+
+
+def widget_rect(wd, xs, ys, cell):
+    """部品の位置と大きさ (x, y, 幅, 高さ) を px で返す（余白は含まない）。
+    xs, ys は track_edges の結果。縦に伸びない部品は元の高さのまま"""
+    x, y = xs[wd["x"]], ys[wd["y"]]
+    w = xs[wd["x"] + wd["w"]] - x
+    if wd["type"] in GROW_TALL:
+        h = ys[wd["y"] + wd["h"]] - y
+    else:
+        h = wd["h"] * cell
+    return x, y, w, h
+
+
 def child_panels(wd):
     if wd["type"] == "panel":
         return [wd["panel"]]
@@ -144,6 +230,14 @@ def validate(doc):
     """問題点を文章のリストで返す（空なら問題なし）"""
     errs, seen = [], set()
     for p in iter_panels(doc["panel"]):
+        for axis, key in GROW_KEYS.items():
+            nums = p.get(key, [])
+            if not isinstance(nums, list) or len(grow_list(p, axis)) != len(nums):
+                what = "列" if axis == "cols" else "行"
+                errs.append(
+                    f"{key} {nums!r} に使えない番号があります"
+                    f"（0〜{p[axis] - 1} の{what}番号を重複なしで）"
+                )
         for wd in p["widgets"]:
             wid = wd["id"]
             if wid in seen:
