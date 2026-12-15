@@ -3,6 +3,21 @@
 レイアウト（JSON）で置いた部品に、Python で動作をつけるための説明。
 例は [examples/sample_handlers.py](../examples/sample_handlers.py)。
 
+## 早見表
+
+| 機能 | 主な書き方 | 説明 |
+|---|---|---|
+| 部品の値を読む・書く | `ui.get("id")` / `ui.set("id", 値)` / `ui.set_items("id", [...])` | [3](#3-部品の値を読み書きする) |
+| 入力内容をまとめて読む・書く | `ui.values()` → `{"name": "太郎", ...}` / `ui.set_values({...})` | [3](#3-部品の値を読み書きする) |
+| 画面の始まり・終わりの処理 | `def startup(ui):` / `def shutdown(ui):`（`False` を返すと閉じない） | [2](#2-呼ばれる関数) |
+| 画面を閉じる | `ui.close()` | [4](#4-画面を閉じる) |
+| タイマー | `ui.every(ミリ秒, 関数)` / `ui.after(ミリ秒, 関数)` / `ui.cancel(関数)` | [5](#5-タイマー) |
+| 時間のかかる処理を別スレッドで | `ui.run_in_thread(処理, done=終わったら呼ぶ関数)` | [6](#6-重い処理別スレッド) |
+| 別の画面を開く | `ui.open_modal("settings.json", data=...)`（閉じるまで待つ）/ `ui.open(...)` | [9](#9-別の画面を開く) |
+| ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_text(...)` / `ui.ask_open_file()` / `ui.ask_save_file()` | [10](#10-ダイアログ) |
+
+handlers の中でエラーが起きたときや、id の書き間違い（`on_gret` など）は、ダイアログで知らせます（[8](#8-エラーと書き間違い)）。
+
 ## 1. handlers ファイル
 
 - レイアウトと同じフォルダの `<レイアウト名>_handlers.py` を自動で読み込む
