@@ -7,6 +7,7 @@
      Ctrl+C / Ctrl+X / Ctrl+V でコピー・切り取り・貼り付け。「整列」メニューで端をそろえる）
   3. パネル/タブはダブルクリックで中身を編集
   4. 方眼を右クリックで、その列・行を「伸びる」に切り替え（ウィンドウを広げたとき伸びる）
+  （「Tab の順番」メニューで、実行したとき Tab キーで移る順番を確かめ・変えられる）
   5. F5 で実行して確認
 表示は画面の DPI に合わせて拡大する（Ctrl++ / Ctrl+- / Ctrl+0 で拡大・縮小・自動に戻す。
 Ctrl+マウスホイールでも拡大・縮小できる）。
@@ -45,6 +46,7 @@ class Editor:
         self.crumbs = ["画面"]
         self.vars = {k: tk.StringVar() for k in sidebar.VAR_NAMES}
         self.msg = tk.StringVar(value=START_MESSAGE)
+        self.show_tab = tk.BooleanVar(value=False)  # 部品に Tab キーで移る順番を出すか
         self.build_menu()
         self.build_ui()
         if path:
@@ -89,6 +91,7 @@ class Editor:
                 ),
             ),
             ("整列", self.align_items()),
+            ("Tab の順番", self.tab_items()),
             (
                 "設定",
                 (
@@ -259,7 +262,8 @@ class Editor:
         p = self.cur_panel()
         ids = {wd["id"] for wd in p["widgets"]}
         self.selection = [wid for wid in self.selection if wid in ids]  # 消えた部品は外す
-        self.grid.draw(p, set(self.selection), self.ghosts)
+        numbers = model.tab_numbers(p) if self.show_tab.get() else None
+        self.grid.draw(p, set(self.selection), self.ghosts, numbers)
 
     # ---------------------------------------------------------------- 表示の倍率
     def set_zoom(self, zoom):
@@ -453,6 +457,46 @@ class Editor:
         self.refresh()
         name = model.ALIGNS[how][0]
         self.msg.set(f"{len(group)} 個を「{name}」でそろえました（Ctrl+Z で元に戻せます）")
+
+    def tab_items(self):
+        """「Tab の順番」メニューの項目"""
+        items = [("Tab の順番を表示", self.redraw, self.show_tab), None]
+        for how, name in model.TAB_MOVES.items():
+            items.append((f"選択中の部品を{name}", lambda how=how: self.reorder_tab(how)))
+        items += [None, ("位置の順に並べ直す（上の行から、左から右へ）", self.sort_tab)]
+        return tuple(items)
+
+    def reorder_tab(self, how):
+        """選択中の部品の Tab の順番を変える（how: model.TAB_MOVES のキー）"""
+        group = [wd for wd in self.selected_widgets() if wd["type"] in model.TAB_TYPES]
+        if not group:
+            self.show_tab.set(True)
+            self.redraw()
+            self.msg.set("Tab キーで止まる部品（ボタン・入力欄など）を選んでください")
+            return
+        changed = self._set_tab_order(model.reorder_tab(self.cur_panel(), self.selection, how))
+        if len(group) == 1:
+            n = model.tab_numbers(self.cur_panel())[group[0]["id"]]
+            more = "" if changed else "（これ以上動かせません）"
+            self.msg.set(f"{group[0]['id']} は Tab で {n} 番目です{more}")
+
+    def sort_tab(self):
+        """Tab の順番を、部品の位置の順（上の行から、左から右へ）に並べ直す"""
+        if self._set_tab_order(model.reorder_tab(self.cur_panel(), [], "position")):
+            self.msg.set("Tab の順番を、位置の順に並べ直しました（Ctrl+Z で元に戻せます）")
+
+    def _set_tab_order(self, widgets):
+        """widgets（並べ替えたリスト）を今のパネルに入れ、番号を表示する。変わらなければ False"""
+        self.show_tab.set(True)
+        p = self.cur_panel()
+        if [wd["id"] for wd in widgets] == [wd["id"] for wd in p["widgets"]]:
+            self.redraw()
+            self.msg.set("Tab の順番は変わりません")
+            return False
+        self.push_undo()
+        p["widgets"][:] = widgets
+        self.refresh()
+        return True
 
     def move_selected(self, dx, dy):
         """選択中の部品をまとめて (dx, dy) マス動かす。はみ出す・重なるなら動かさない"""
@@ -829,10 +873,12 @@ class Editor:
 
 
 def add_menu_items(menu, items):
-    """items（(名前, 関数) か、区切りの None）をメニューに並べる"""
+    """items（(名前, 関数)、(名前, 関数, チェックの変数)、区切りの None）をメニューに並べる"""
     for item in items:
         if item is None:
             menu.add_separator()
+        elif len(item) == 3:  # (名前, 関数, 変数): チェックの付く項目
+            menu.add_checkbutton(label=item[0], command=item[1], variable=item[2])
         else:
             menu.add_command(label=item[0], command=item[1])
 

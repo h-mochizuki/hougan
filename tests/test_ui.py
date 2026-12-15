@@ -518,6 +518,27 @@ def test_check_handlers_extra_events():
     ]
 
 
+def test_tab_key_follows_layout_order(root, ui):
+    """Tab キーで移る順番は、レイアウトの widgets の順（置いた位置ではない）"""
+    panel = {
+        "cols": 8,
+        "rows": 4,
+        "widgets": [
+            {"id": "b", "type": "entry", "text": "", "x": 0, "y": 2, "w": 3, "h": 1},
+            {"id": "skip", "type": "label", "text": "", "x": 0, "y": 0, "w": 2, "h": 1},
+            {"id": "a", "type": "entry", "text": "", "x": 0, "y": 0 + 1, "w": 3, "h": 1},
+            {"id": "c", "type": "button", "text": "", "x": 4, "y": 0, "w": 2, "h": 1},
+        ],
+    }
+    widgets.build_panel(root, panel, 32, ui, None)
+    root.geometry("300x150")
+    root.deiconify()  # 表示していない部品には、Tab キーで移れない
+    root.update()
+    b, a, c = (ui.items[wid][1] for wid in ("b", "a", "c"))
+    assert b.tk_focusNext() is a
+    assert a.tk_focusNext() is c
+
+
 def test_check_handlers_widget_without_event():
     doc = core.load(EXAMPLES / "sample.json")
     mod = handlers_module(on_result=lambda ui: None)  # 表示欄は操作しても呼ばれない

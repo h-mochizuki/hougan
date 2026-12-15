@@ -365,3 +365,60 @@ def test_save_without_problem_shows_no_dialog(ed):
     ed.save()
     assert ed.warnings == []
     assert ed.msg.get().startswith("保存しました: ")
+
+
+def tab_editor(ed):
+    ed.new()
+    p = ed.cur_panel()
+    # 置いた順: entry1, label1, button1, entry2（id は 1 つ置くごとに付く）
+    placed = (("entry", 0, 2, 3), ("label", 0, 0, 2), ("button", 0, 4, 2), ("entry", 4, 0, 3))
+    for t, x, y, w in placed:
+        p["widgets"].append(core.make_widget(ed.doc, t, x, y, w, 1))
+    return p
+
+
+def canvas_texts(ed):
+    c = ed.grid.canvas
+    return [c.itemcget(i, "text") for i in c.find_all() if c.type(i) == "text"]
+
+
+def test_tab_order_reorder_shows_numbers_and_undo(ed):
+    p = tab_editor(ed)
+    assert not ed.show_tab.get()
+    ed.selection = ["entry2"]
+    ed.reorder_tab("first")
+    assert [wd["id"] for wd in p["widgets"]] == ["entry2", "label1", "entry1", "button1"]
+    assert ed.show_tab.get()  # 順番を変えたら番号を出す
+    assert {"1", "2", "3"} <= set(canvas_texts(ed))
+    assert ed.msg.get() == "entry2 は Tab で 1 番目です"
+
+    ed.reorder_tab("first")
+    assert "これ以上動かせません" in ed.msg.get()
+
+    ed.undo()
+    assert [wd["id"] for wd in ed.cur_panel()["widgets"]] == [
+        "entry1", "label1", "button1", "entry2",
+    ]  # fmt: skip
+
+
+def test_tab_order_sort_by_position(ed):
+    p = tab_editor(ed)
+    ed.sort_tab()
+    assert [wd["id"] for wd in p["widgets"]] == ["entry2", "label1", "entry1", "button1"]
+    assert "位置の順に並べ直しました" in ed.msg.get()
+    ed.sort_tab()
+    assert ed.msg.get() == "Tab の順番は変わりません"
+
+
+def test_tab_order_needs_focusable_selection(ed):
+    tab_editor(ed)
+    ed.selection = ["label1"]
+    ed.reorder_tab("first")
+    assert "Tab キーで止まる部品" in ed.msg.get()
+    assert not ed.history.undo_stack
+
+
+def test_tab_numbers_hidden_by_default(ed):
+    tab_editor(ed)
+    ed.redraw()
+    assert "1" not in canvas_texts(ed)

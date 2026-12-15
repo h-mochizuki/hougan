@@ -214,6 +214,54 @@ def test_align_problems():
     assert "重なり合って" in model.align(p, ["button1", "button2", "button3"], "hspace")[1]
 
 
+# --- Tab キーで移る順番 ------------------------------------------------------
+
+
+def tab_doc():
+    # 置いた順: button1, label1（Tab で止まらない）, entry1, button2, entry2
+    return doc_with(
+        ("button", 0, 2, 2, 1),
+        ("label", 0, 0, 2, 1),
+        ("entry", 3, 0, 3, 1),
+        ("button", 7, 0, 2, 1),
+        ("entry", 0, 4, 3, 1),
+    )["panel"]
+
+
+def ids_of(widgets):
+    return [wd["id"] for wd in widgets]
+
+
+def test_tab_numbers_skip_widgets_without_focus():
+    p = tab_doc()
+    assert model.tab_numbers(p) == {"button1": 1, "entry1": 2, "button2": 3, "entry2": 4}
+
+
+@pytest.mark.parametrize(
+    ("ids", "how", "expected"),
+    [
+        (["entry2"], "first", ["entry2", "label1", "button1", "entry1", "button2"]),
+        (["button1"], "last", ["entry1", "label1", "button2", "entry2", "button1"]),
+        (["button2"], "prev", ["button1", "label1", "button2", "entry1", "entry2"]),
+        (["button1"], "next", ["entry1", "label1", "button1", "button2", "entry2"]),
+        # まとめて動かすと、並びを保ったまま動く
+        (["entry1", "button2"], "prev", ["entry1", "label1", "button2", "button1", "entry2"]),
+        (["button1", "entry1"], "next", ["button2", "label1", "button1", "entry1", "entry2"]),
+        # 端ではそれ以上動かない
+        (["button1"], "prev", ["button1", "label1", "entry1", "button2", "entry2"]),
+        # 位置の順（上の行から、左から右へ）
+        ([], "position", ["entry1", "label1", "button2", "button1", "entry2"]),
+    ],
+)
+def test_reorder_tab(ids, how, expected):
+    p = tab_doc()
+    before = ids_of(p["widgets"])
+    result = model.reorder_tab(p, ids, how)
+    assert ids_of(result) == expected
+    assert result[1]["id"] == "label1"  # Tab で止まらない部品は動かない
+    assert ids_of(p["widgets"]) == before  # 元のパネルは変えない
+
+
 # --- コピーと貼り付け --------------------------------------------------------
 
 

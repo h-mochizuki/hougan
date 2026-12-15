@@ -312,6 +312,60 @@ def align(panel, ids, how):
     return {wid: tuple(r) for wid, r in rects.items()}, None
 
 
+# ---------------------------------------------------------------- Tab キーで移る順番
+# 実行したとき Tab キーで止まる部品（Tk は部品を作った順、つまりレイアウトの widgets の順に回る）。
+# ラベル・表示欄・進捗バーには止まらない。パネルは枠には止まらず、その順番の所で中の部品を回る
+TAB_TYPES = (
+    "button", "entry", "checkbox", "combobox", "listbox", "table", "text", "radio", "spinbox",
+    "scale", "tabs", "panel",
+)  # fmt: skip
+TAB_MOVES = {
+    "first": "最初にする",
+    "prev": "1 つ前にする",
+    "next": "1 つ後にする",
+    "last": "最後にする",
+}
+
+
+def tab_numbers(panel):
+    """{id: Tab キーで移る順番（1 始まり）}。Tab で止まらない部品は入らない"""
+    order = [wd["id"] for wd in panel["widgets"] if wd["type"] in TAB_TYPES]
+    return {wid: i for i, wid in enumerate(order, 1)}
+
+
+def reorder_tab(panel, ids, how):
+    """Tab の順番を変えた widgets のリストを返す（panel は変えない）。
+    how: TAB_MOVES のキー（選んだ部品 ids を動かす）か、
+    "position"（位置の順。上の行から、同じ行は左から右へ）。
+    Tab で止まる部品の間だけで順番を入れ替え、止まらない部品（ラベルなど）は今の場所のまま"""
+    widgets = panel["widgets"]
+    slots = [i for i, wd in enumerate(widgets) if wd["type"] in TAB_TYPES]
+    order = [widgets[i] for i in slots]
+    chosen = [wd for wd in order if wd["id"] in ids]
+    rest = [wd for wd in order if wd["id"] not in ids]
+    if how == "position":
+        order = sorted(order, key=lambda wd: (wd["y"], wd["x"]))
+    elif how == "first":
+        order = chosen + rest
+    elif how == "last":
+        order = rest + chosen
+    elif how in ("prev", "next"):
+        # 選んだ部品を、選んでいない隣の部品と 1 つずつ入れ替える（まとまりの並びは保つ）
+        step = -1 if how == "prev" else 1
+        order = list(order)
+        indexes = range(len(order)) if step < 0 else range(len(order) - 1, -1, -1)
+        for i in indexes:
+            j = i + step
+            if order[i]["id"] in ids and 0 <= j < len(order) and order[j]["id"] not in ids:
+                order[i], order[j] = order[j], order[i]
+    else:
+        raise ValueError(how)
+    result = list(widgets)
+    for i, wd in zip(slots, order, strict=True):
+        result[i] = wd
+    return result
+
+
 # ---------------------------------------------------------------- コピーと貼り付け
 def copy_widgets(panel, ids):
     """ids の部品（中のパネルやタブの部品も含む）を、貼り付け用の文字列にする"""

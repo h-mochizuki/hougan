@@ -30,6 +30,7 @@ GROW_COL_BG = "#dcecff"  # 伸びる列の背景
 GROW_ROW_BG = "#dcf5dc"  # 伸びる行の背景
 GROW_BOTH_BG = "#cfe6e6"  # 伸びる列と行が重なるところ
 LINE = "#e2e2e2"  # 方眼の線
+TAB_NUMBER = "#6a3d9a"  # Tab キーで移る順番の番号の地の色
 SELECTED = "#d22"  # 選択中の部品の枠とつまみ
 BAND = "#1a5fb4"  # ドラッグで範囲を選ぶときの枠
 
@@ -102,9 +103,10 @@ class GridView:
         return hx - hd <= px <= hx and hy - hd <= py <= hy
 
     # ---------------------------------------------------------------- 描画
-    def draw(self, panel, selected, ghosts):
+    def draw(self, panel, selected, ghosts, numbers=None):
         """パネルの方眼・伸びる列と行・部品・ドラッグ中の枠を描き直す。
-        selected: 選択中の部品の id の集まり（右下のつまみは 1 つだけ選んでいるときに出す）"""
+        selected: 選択中の部品の id の集まり（右下のつまみは 1 つだけ選んでいるときに出す）
+        numbers: {id: Tab キーで移る順番}。渡すと部品の右上に番号を出す"""
         c, s = self.canvas, self.cell()
         c.delete("all")
         W, H = panel["cols"] * s, panel["rows"] * s
@@ -126,6 +128,8 @@ class GridView:
         for wd in panel["widgets"]:
             sel = wd["id"] in selected
             self._draw_widget(panel, wd, sel, sel and len(selected) == 1)
+            if numbers and wd["id"] in numbers:
+                self._draw_number(wd, numbers[wd["id"]])
         c.configure(scrollregion=(0, 0, W + 2, H + 2))
         self.draw_ghosts(ghosts)
 
@@ -161,6 +165,15 @@ class GridView:
             )
         if handle:
             c.create_rectangle(x1 - hd, y1 - hd, x1, y1, fill=SELECTED, outline="")
+
+    def _draw_number(self, wd, n):
+        """部品の右上に、Tab キーで移る順番を描く"""
+        c, s = self.canvas, self.cell()
+        x1, y0 = (wd["x"] + wd["w"]) * s - 3, wd["y"] * s + 3
+        t = c.create_text(x1 - 4, y0 + 1, anchor="ne", text=str(n), fill="white", font=self.font)
+        bx0, by0, bx1, by1 = c.bbox(t)
+        c.create_rectangle(bx0 - 4, by0 - 1, bx1 + 4, by1 + 1, fill=TAB_NUMBER, outline="")
+        c.tag_raise(t)
 
     def draw_ghosts(self, ghosts):
         """ドラッグ中の枠 [(x, y, w, h, 置けるか), ...] だけを描き直す（空なら消す）"""
