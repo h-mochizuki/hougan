@@ -49,5 +49,5 @@ Python のプログラムから画面を出す方法は [Python から使う](py
   pip なら `pip install --force-reinstall --no-deps git+https://github.com/h-mochizuki/hougan.git`
   （版の番号が同じだと、`--force-reinstall` を付けないと入れ直されない）
 - **版を固定する**: uv は `uv.lock` に使ったコミットを記録するので、`uv sync` するだけなら同じ版が入る。
-  URL の後ろに `@タグ`（例: `git+https://github.com/h-mochizuki/hougan.git@v0.2.0`）や `@コミットID` を付けて固定することもできる。
+  URL の後ろに `@タグ`（例: `git+https://github.com/h-mochizuki/hougan.git@v0.2.1`）や `@コミットID` を付けて固定することもできる。
   版ごとの変更は [変更履歴](../CHANGELOG.md) を見てください
