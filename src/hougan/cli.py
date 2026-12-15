@@ -1,5 +1,6 @@
 """コマンド hougan の入り口
 
+  hougan --version                               版を表示する
   hougan edit [layout.json]                      エディタでレイアウトを作る・直す
   hougan run layout.json [--handlers xxx.py] [--scale 1.5]
                                                  レイアウトを画面として動かす
@@ -28,6 +29,9 @@ def build_parser():
         prog="hougan",
         description="方眼GUI: 方眼紙に部品を並べて画面を作り、Python で動作をつけて動かす",
     )
+    from hougan import __version__
+
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="command", required=True, metavar="{edit,run}")
 
     edit = sub.add_parser("edit", help="エディタでレイアウトを作る・直す")

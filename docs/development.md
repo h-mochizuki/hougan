@@ -40,3 +40,36 @@ main への push と pull request では、GitHub Actions（`.github/workflows/c
 
 - 静的チェックと整形の確認（Linux の Python 3.15 で 1 回）
 - テスト: Linux は Python 3.11〜3.15 のすべて（仮想の画面 Xvfb を使う）、Windows と macOS は 3.11 と 3.15
+
+## リリース
+
+版番号は `MAJOR.MINOR.PATCH` です。0.x の間は、機能を足したら MINOR（0.2.0 → 0.3.0）、
+直しただけなら PATCH（0.2.0 → 0.2.1）を上げます。以下は 0.3.0 を出す例です。
+
+1. **版番号を書き換える**: `pyproject.toml` の `version` を書き換えて、`uv lock` を実行する
+   （`uv.lock` にも版番号が入っている。忘れると CI の `uv sync --locked` が失敗する）
+2. **変更履歴を書く**: `CHANGELOG.md` の先頭に `## 0.3.0（日付）` の節を足し、「追加」「修正」「その他」に分けて書く。
+   前の版からの変更は `git log --oneline v0.2.0..HEAD` で見られる
+3. **確かめる**: `uv run pytest`。`tests/test_release.py` が、`pyproject.toml`・`uv.lock`・`CHANGELOG.md` の版がそろっているか、
+   `hougan --version` が同じ版を出すかを確かめる
+4. **main に入れる**: コミットして main に push し、CI が通るのを待つ
+5. **タグを付ける**: 注釈付きタグを付けて push する
+
+   ```bash
+   git tag -a v0.3.0 -m "v0.3.0: 主な変更を一言で"
+   git push origin v0.3.0
+   ```
+
+6. **リリースページを作る**: `CHANGELOG.md` の節を本文にして、GitHub のリリースを作る
+
+   ```bash
+   awk '/^## 0.3.0/{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/notes.md   # その版の節だけ取り出す
+   gh release create v0.3.0 --verify-tag --title "v0.3.0" --notes-file /tmp/notes.md
+   ```
+
+   本文のドキュメントへのリンク（`docs/...`）は、リリースページからも開けるよう
+   `https://github.com/h-mochizuki/hougan/blob/v0.3.0/docs/...` に書き換えておく
+
+7. **案内を更新する**: [インストール](install.md) の版を固定する例（`@v0.2.0`）を新しい版にする
+
+タグを付けたあとに見つけた小さな直し（説明の補足など）は、タグを付け直さず、次の版に含めます。

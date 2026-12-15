@@ -40,6 +40,7 @@ pip install git+https://github.com/h-mochizuki/hougan.git
 uvx --from git+https://github.com/h-mochizuki/hougan.git hougan edit
 ```
 
+入っている版は `hougan --version`（uv なら `uv run hougan --version`）で確かめられます。
 Python のプログラムから画面を出す方法は [Python から使う](python.md) を見てください。
 
 ## 最新にする・版を固定する
