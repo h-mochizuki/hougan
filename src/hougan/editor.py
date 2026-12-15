@@ -6,6 +6,9 @@
   3. パネル/タブはダブルクリックで中身を編集
   4. 方眼を右クリックで、その列・行を「伸びる」に切り替え（ウインドウを広げたとき伸びる）
   5. F5 で実行して確認
+表示は画面の DPI に合わせて拡大する（Ctrl++ / Ctrl+- / Ctrl+0 で拡大・縮小・自動に戻す。
+Ctrl+マウスホイールでも拡大・縮小できる）。
+拡大・縮小は見え方だけで、レイアウトの cell は変わらない。
 """
 
 import json
@@ -15,8 +18,9 @@ import subprocess
 import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import font as tkfont
 
-from hougan import core
+from hougan import core, screen
 
 COLORS = {
     "label": "#f4f4f4",
@@ -35,7 +39,8 @@ COLORS = {
     "panel": "#dddddd",
     "tabs": "#d9d4c7",
 }
-HANDLE = 10  # 右下のリサイズ用つまみ(px)
+HANDLE = 10  # 右下のリサイズ用つまみ(px、倍率 1 のとき)
+ZOOMS = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)  # 表示の倍率の段階（Ctrl++ / Ctrl+-）
 GROW_COL_BG = "#dcecff"  # 伸びる列の背景
 GROW_ROW_BG = "#dcf5dc"  # 伸びる行の背景
 GROW_BOTH_BG = "#cfe6e6"  # 伸びる列と行が重なるところ
@@ -61,6 +66,11 @@ class Editor:
         )  # fmt: skip
         self.vars = {k: tk.StringVar() for k in names}
         self.msg = tk.StringVar(value="部品を選んで方眼をクリック／ドラッグ")
+        # 表示の倍率。None なら自動（HOUGAN_SCALE、無ければ画面の DPI。実行時と同じ決め方）
+        self.zoom = None
+        self.auto_zoom = self.find_auto_zoom()
+        self.canvas_font = tkfont.nametofont("TkDefaultFont").copy()
+        self.base_font_size = self.canvas_font.cget("size")
         self.build_menu()
         self.build_ui()
         if path:
@@ -98,6 +108,18 @@ class Editor:
         m.add_cascade(label="設定", menu=s)
         s.add_command(label="画面のタイトル...", command=self.set_title)
         s.add_command(label="1マスの大きさ(px)...", command=self.set_cell)
+        v = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="表示", menu=v)
+        v.add_command(label="拡大 (Ctrl++ / Ctrl+ホイール)", command=lambda: self.step_zoom(1))
+        v.add_command(label="縮小 (Ctrl+- / Ctrl+ホイール)", command=lambda: self.step_zoom(-1))
+        v.add_command(label="画面に合わせる（自動） (Ctrl+0)", command=lambda: self.set_zoom(None))
+        # Ctrl+= は US 配列で「+」のキー（Shift なしでも拡大できるように）。
+        # JIS 配列の Ctrl+; は、クリップボード履歴などの常駐ツールと重なりやすいので使わない
+        for key in ("<Control-plus>", "<Control-equal>", "<Control-KP_Add>"):
+            self.root.bind(key, lambda e: self.step_zoom(1))
+        for key in ("<Control-minus>", "<Control-KP_Subtract>"):
+            self.root.bind(key, lambda e: self.step_zoom(-1))
+        self.root.bind("<Control-0>", lambda e: self.set_zoom(None))
         self.root.bind("<Control-s>", lambda e: self.save())
         self.root.bind("<Control-o>", lambda e: self.open_dialog())
         self.root.bind("<Control-z>", lambda e: self.undo())
@@ -147,6 +169,10 @@ class Editor:
         self.canvas.bind("<ButtonRelease-1>", self.on_release)
         self.canvas.bind("<Double-Button-1>", self.on_double)
         self.canvas.bind("<Button-3>", self.on_context)
+        # Ctrl+マウスホイールで拡大・縮小（MouseWheel。Tk 8.6 の Linux だけは Button-4/5 で届く）
+        self.canvas.bind("<Control-MouseWheel>", lambda e: self.step_zoom(1 if e.delta > 0 else -1))
+        self.canvas.bind("<Control-Button-4>", lambda e: self.step_zoom(1))
+        self.canvas.bind("<Control-Button-5>", lambda e: self.step_zoom(-1))
         self.canvas.bind("<Delete>", lambda e: self.delete_selected())
         self.canvas.bind("<Control-d>", lambda e: self.duplicate_selected())
         for key, dx, dy in (("Left", -1, 0), ("Right", 1, 0), ("Up", 0, -1), ("Down", 0, 1)):
@@ -285,8 +311,49 @@ class Editor:
         name = os.path.basename(self.path) if self.path else "（未保存）"
         self.root.title(f"方眼GUIエディタ - {name}{' *' if self.dirty else ''}")
 
+    # ---------------------------------------------------------------- 表示の倍率
+    def find_auto_zoom(self):
+        """自動の表示倍率（実行時と同じく HOUGAN_SCALE、無ければ画面の DPI から）"""
+        try:
+            scale = core.parse_scale(os.environ.get(core.SCALE_ENV))
+        except ValueError:
+            scale = None
+        return scale or core.auto_scale(self.root.winfo_fpixels("1i"))
+
+    def zoom_factor(self):
+        return self.zoom or self.auto_zoom
+
+    def vcell(self):
+        """方眼の 1 マスの表示上の大きさ(px)。レイアウトの cell に表示の倍率をかけたもの"""
+        return core.scaled_cell(self.doc["cell"], self.zoom_factor())
+
+    def handle(self):
+        """右下のリサイズ用つまみの大きさ(px)"""
+        return max(HANDLE, round(HANDLE * self.zoom_factor()))
+
+    def set_zoom(self, zoom):
+        """表示の倍率を変える（None で自動に戻す）。見え方だけで、レイアウトは変わらない"""
+        self.zoom = zoom
+        # 文字も同じ割合で大きくする。ポイント指定の文字は Tk が DPI に合わせて拡大済みなので、
+        # 自動の倍率との比だけかける（ピクセル指定（負の値）のときは倍率をそのままかける）
+        f, base = self.zoom_factor(), self.base_font_size
+        size = round(base * f) if base < 0 else round(base * f / self.auto_zoom)
+        self.canvas_font.configure(size=size or base)
+        self.redraw()
+        how = "自動" if zoom is None else "手動"
+        self.msg.set(f"表示の倍率: {round(f * 100)}%（{how}。Ctrl++ / Ctrl+- / Ctrl+0）")
+
+    def step_zoom(self, d):
+        """表示の倍率を 1 段階上げる（d=1）／下げる（d=-1）"""
+        f = self.zoom_factor()
+        if d > 0:
+            nxt = next((z for z in ZOOMS if z > f + 1e-9), ZOOMS[-1])
+        else:
+            nxt = next((z for z in reversed(ZOOMS) if z < f - 1e-9), ZOOMS[0])
+        self.set_zoom(nxt)
+
     def redraw(self):
-        c, s, p = self.canvas, self.doc["cell"], self.cur_panel()
+        c, s, p = self.canvas, self.vcell(), self.cur_panel()
         c.delete("all")
         W, H = p["cols"] * s, p["rows"] * s
         c.create_rectangle(0, 0, W, H, fill="white", outline="#333")
@@ -310,7 +377,7 @@ class Editor:
         self.draw_ghost()
 
     def draw_widget(self, wd):
-        c, s = self.canvas, self.doc["cell"]
+        c, s, hd = self.canvas, self.vcell(), self.handle()
         x0, y0 = wd["x"] * s, wd["y"] * s
         x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
         sel = wd["id"] == self.sel_id
@@ -333,12 +400,15 @@ class Editor:
             text=f"{shown}\n[{wd['id']}]",
             width=max(10, x1 - x0 - 10),
             fill="#222",
+            font=self.canvas_font,
         )
         mark = self.grow_mark(wd)
         if mark:
-            c.create_text(x1 - HANDLE - 3, y1 - 2, anchor="se", text=mark, fill="#1a5fb4")
+            c.create_text(
+                x1 - hd - 3, y1 - 2, anchor="se", text=mark, fill="#1a5fb4", font=self.canvas_font
+            )
         if sel:
-            c.create_rectangle(x1 - HANDLE, y1 - HANDLE, x1, y1, fill="#d22", outline="")
+            c.create_rectangle(x1 - hd, y1 - hd, x1, y1, fill="#d22", outline="")
 
     def grow_mark(self, wd):
         """ウインドウを広げたときに伸びる部品の印（↔ 横 / ↕ 縦 / ⤡ 両方）"""
@@ -353,7 +423,7 @@ class Editor:
         self.canvas.delete("ghost")
         if not self.ghost:
             return
-        s = self.doc["cell"]
+        s = self.vcell()
         x, y, w, h, ok = self.ghost
         self.canvas.create_rectangle(
             x * s,
@@ -369,7 +439,7 @@ class Editor:
     # ---------------------------------------------------------------- マウス
     def pos(self, ev):
         px, py = self.canvas.canvasx(ev.x), self.canvas.canvasy(ev.y)
-        s = self.doc["cell"]
+        s = self.vcell()
         return px, py, int(px // s), int(py // s)
 
     def hit(self, cx, cy):
@@ -436,7 +506,7 @@ class Editor:
     def on_press(self, ev):
         self.canvas.focus_set()
         px, py, cx, cy = self.pos(ev)
-        p, s = self.cur_panel(), self.doc["cell"]
+        p, s, hd = self.cur_panel(), self.vcell(), self.handle()
         if self.tool:
             if 0 <= cx < p["cols"] and 0 <= cy < p["rows"]:
                 self.drag = {"mode": "new", "x0": cx, "y0": cy}
@@ -446,7 +516,7 @@ class Editor:
         sw = self.sel_widget()
         if sw:
             hx, hy = (sw["x"] + sw["w"]) * s, (sw["y"] + sw["h"]) * s
-            if hx - HANDLE <= px <= hx and hy - HANDLE <= py <= hy:
+            if hx - hd <= px <= hx and hy - hd <= py <= hy:
                 self.drag = {"mode": "resize", "id": sw["id"]}
                 return
         wd = self.hit(cx, cy)
@@ -741,7 +811,7 @@ class Editor:
     def set_cell(self):
         n = simpledialog.askinteger(
             "1マスの大きさ",
-            "1マスのピクセル数 (16〜96):",
+            "1マスのピクセル数 (16〜96、96dpi の画面での大きさ):",
             initialvalue=self.doc["cell"],
             minvalue=16,
             maxvalue=96,
@@ -858,6 +928,7 @@ class Editor:
 
 def open_editor(path=None):
     """エディタを開き、閉じるまで待つ（hougan edit）"""
+    screen.set_dpi_aware()  # Windows: OS による引き伸ばし（ぼやける）を止め、自分で拡大する
     root = tk.Tk()
     Editor(root, path)
     root.mainloop()

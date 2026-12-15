@@ -1,6 +1,8 @@
 """hougan.editor のテスト（動作のひな形づくり）。画面が無い環境ではスキップする。"""
 
+import json
 import shutil
+import types
 from pathlib import Path
 
 import pytest
@@ -218,3 +220,63 @@ def test_table_can_be_placed_and_gets_stub(ed, tmp_path):
     ed.write_handlers()
     src = (tmp_path / "sample_handlers.py").read_text(encoding="utf-8")
     assert "def on_table1(ui):" in src and "行が選ばれたとき" in src
+
+
+# --- 表示の倍率 -----------------------------------------------------------
+
+
+def test_zoom_changes_only_the_view(ed):
+    cell = ed.doc["cell"]
+    assert ed.zoom_factor() == 1.0 and ed.vcell() == cell  # テストでは HOUGAN_SCALE=1
+    before = json.dumps(ed.doc)
+    ed.step_zoom(1)
+    assert ed.zoom == 1.25 and ed.vcell() == round(cell * 1.25)
+    assert "表示の倍率: 125%" in ed.msg.get()
+    assert json.dumps(ed.doc) == before and not ed.undo_stack  # レイアウトは変わらない
+    ed.set_zoom(2.0)
+    ed.step_zoom(1)
+    assert ed.zoom == 2.5
+    ed.set_zoom(3.0)
+    ed.step_zoom(1)  # いちばん大きい段階より上には行かない
+    assert ed.zoom == 3.0
+    ed.set_zoom(None)
+    assert ed.vcell() == cell
+
+
+def test_zoomed_click_hits_same_cell(ed):
+    ed.set_zoom(2.0)
+    wd = ed.doc["panel"]["widgets"][0]
+    s = ed.vcell()
+    ev = types.SimpleNamespace(x=wd["x"] * s + s // 2, y=wd["y"] * s + s // 2)
+    assert ed.pos(ev)[2:] == (wd["x"], wd["y"])
+    assert ed.hit(*ed.pos(ev)[2:]) is wd
+
+
+def test_zoom_scales_canvas_font(ed):
+    base = ed.base_font_size
+    ed.set_zoom(2.0)
+    assert ed.canvas_font.cget("size") == base * 2
+    ed.set_zoom(None)
+    assert ed.canvas_font.cget("size") == base
+
+
+def test_auto_zoom_follows_env(ed, monkeypatch):
+    monkeypatch.setenv(core.SCALE_ENV, "1.5")
+    assert ed.find_auto_zoom() == 1.5
+    monkeypatch.setenv(core.SCALE_ENV, "auto")
+    monkeypatch.setattr(ed.root, "winfo_fpixels", lambda _: 144.0)
+    assert ed.find_auto_zoom() == 1.5
+
+
+def test_ctrl_wheel_zooms(ed):
+    ed.root.deiconify()  # 表示していない画面には、マウスのイベントが届かない
+    ed.root.update()
+    ed.canvas.event_generate("<Control-MouseWheel>", delta=120)
+    assert ed.zoom == 1.25
+    ed.canvas.event_generate("<Control-MouseWheel>", delta=-120)
+    assert ed.zoom == 1.0
+
+
+def test_zoom_keys_are_bound(ed):
+    for key in ("<Control-plus>", "<Control-equal>", "<Control-minus>", "<Control-0>"):
+        assert ed.root.bind(key), key
