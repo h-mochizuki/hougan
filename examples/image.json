@@ -1,0 +1,79 @@
+{
+  "title": "画像とリンク",
+  "cell": 32,
+  "panel": {
+    "cols": 13,
+    "rows": 6,
+    "grow_cols": [
+      0
+    ],
+    "grow_rows": [
+      0
+    ],
+    "widgets": [
+      {
+        "id": "pic",
+        "type": "image",
+        "text": "images/sun.png",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "sun",
+        "type": "button",
+        "text": "太陽",
+        "x": 7,
+        "y": 0,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "moon",
+        "type": "button",
+        "text": "月",
+        "x": 10,
+        "y": 0,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "info",
+        "type": "display",
+        "text": "",
+        "x": 7,
+        "y": 1,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "hint",
+        "type": "label",
+        "text": "画像をクリックしても切り替わります",
+        "x": 7,
+        "y": 2,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "docs",
+        "type": "button",
+        "text": "tkinter の説明を開く",
+        "x": 7,
+        "y": 4,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "note",
+        "type": "label",
+        "text": "ウィンドウを広げると、画像も大きくなります",
+        "x": 0,
+        "y": 5,
+        "w": 13,
+        "h": 1
+      }
+    ]
+  }
+}

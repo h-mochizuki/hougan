@@ -24,6 +24,7 @@ COLORS = {
     "scale": "#cdeeea",
     "panel": "#dddddd",
     "tabs": "#d9d4c7",
+    "image": "#e6f0f8",
     "canvas": "#fdfdf6",
     "custom": "#e4f2d0",
 }
@@ -150,7 +151,7 @@ class GridView:
         )
         label = core.WIDGET_TYPES[wd["type"]][0]
         text = wd.get("text", "")
-        shown = text if wd["type"] in ("label", "button", "checkbox") and text else label
+        shown = text if wd["type"] in ("label", "button", "checkbox", "image") and text else label
         c.create_text(
             x0 + 5,
             y0 + 3,

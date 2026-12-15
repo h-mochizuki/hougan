@@ -25,6 +25,9 @@
 - 「キャンバス（canvas）」部品を追加した。`ui.canvas(id)` で線・四角・丸・文字・画像を描き、
   マウスで押す・動かす・離すと `on_<id>` / `on_<id>_drag` / `on_<id>_release` が呼ばれる
   （[handlers の書き方](docs/handlers.md#キャンバスに描く)、例は examples/paint.json）
+- 「画像（image）」部品を追加した。「文字」に画像のファイル名（PNG・GIF）を書くと、枠に収まるように拡大・縮小して出す。
+  `ui.set` で差し替え、クリックで `on_<id>` が呼ばれる（例は examples/image.json）
+- ブラウザでページを開く `ui.open_url(url)` を追加した
 - エディタで部品の id を変えたとき、handlers の `ui.disable("id")`・`ui.focus("id")`・`ui.selected_index("id")` なども
   書き換えるようにした
 - handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`

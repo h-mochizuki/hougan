@@ -33,6 +33,7 @@ WIDGET_TYPES = {
     "scale": ("スライダー", 3, 1, "0,100"),
     "panel": ("パネル", 3, 3, ""),
     "tabs": ("タブ", 4, 4, "タブ1,タブ2"),
+    "image": ("画像", 1, 1, ""),
     "canvas": ("キャンバス", 3, 3, ""),
     "custom": ("自由枠", 2, 2, ""),
 }
@@ -332,6 +333,7 @@ EVENTS = {
     "radio": "項目が選ばれたとき",
     "spinbox": "値が変わったとき（矢印・Enter キー）",
     "scale": "動かしたとき（動かしている間ずっと）",
+    "image": "クリックされたとき",
     "canvas": "マウスのボタンが押されたとき",
 }
 
@@ -405,6 +407,7 @@ def handler_stub(wd):
     shown = f"「{text}」" if text and t in ("button", "checkbox") else ""
     body = {
         "button": "    pass",
+        "image": "    pass",
         "checkbox": f'    checked = ui.get("{wid}")  # True / False\n    pass',
         "table": f'    row = ui.get("{wid}")  # 選ばれた行（文字のリスト）\n    pass',
         "canvas": (

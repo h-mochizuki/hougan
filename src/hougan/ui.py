@@ -5,6 +5,7 @@ import os
 import queue
 import threading
 import tkinter as tk
+import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from hougan import errors, widgets
@@ -119,6 +120,8 @@ class UI:
             return list(w.data[i]) if i is not None else []
         if t == "progress":
             return round(float(w["value"]))  # 0〜100 の整数
+        if t == "image":
+            return w.path
         return w.cget("text")  # label / button
 
     def set(self, wid, value):
@@ -179,6 +182,8 @@ class UI:
                 w.select(w.data.index(row) if row in w.data else None)
         elif t == "progress":
             w["value"] = min(100, max(0, round(float(value))))  # 0〜100 に収める
+        elif t == "image":
+            w.load(value, strict=True)
         else:
             w.config(text=str(value))
 
@@ -383,6 +388,10 @@ class UI:
             parent=self.root,
         )
         return path or None
+
+    def open_url(self, url):
+        """url のページを、既定のブラウザで開く（開けたら True）"""
+        return webbrowser.open(str(url))
 
     # --- 画面を開く・閉じる -------------------------------------------------
     def open(self, layout, data=None, done=None):

@@ -1,5 +1,6 @@
 """レイアウトの部品を tkinter のウィジェットとして組み立てる"""
 
+import math
 import os
 import tkinter as tk
 from tkinter import ttk
@@ -147,6 +148,80 @@ class Table(tk.Frame):
                 self.tree.selection_remove(*self.tree.selection())
 
         self._quietly(change)
+
+
+def resolve_path(ui, path):
+    """path がレイアウトのファイルからの相対パスなら、レイアウトのフォルダからのパスにする"""
+    if ui.layout_path and path and not os.path.isabs(path):
+        return os.path.join(os.path.dirname(os.path.abspath(ui.layout_path)), path)
+    return path
+
+
+def fit_factor(iw, ih, w, h):
+    """iw×ih の画像を w×h の枠に収める倍率を ("zoom", n)（n 倍）か ("subsample", n)（1/n）で返す。
+    tkinter の画像は整数倍にしか拡大・縮小できないので、
+    枠からはみ出さない範囲でいちばん大きくする"""
+    s = min(w / iw, h / ih)
+    if s >= 1:
+        return "zoom", max(1, math.floor(s))
+    return "subsample", math.ceil(max(iw / w, ih / h))
+
+
+class ImageView(tk.Label):
+    """画像の部品。画像（PNG・GIF）を枠に収まるように拡大・縮小し、真ん中に出す。
+    path: 今出している画像のファイル名（レイアウトや ui.set で指定したまま）"""
+
+    def __init__(self, parent, ui, on_click):
+        super().__init__(parent, anchor="center", borderwidth=0)
+        self.ui = ui
+        self.path = ""
+        self.original = None  # 読み込んだままの画像
+        self.shown = None  # 枠に合わせて出している画像（持っていないと消える）
+        self._fitted = None  # 今の (枠の幅, 高さ)
+        self.bind("<Configure>", self._fit)
+        self.on_click = on_click
+        self.bind("<Button-1>", self._click)
+
+    def _click(self, _=None):
+        """クリックされた: on_<id>(ui) を呼ぶ（ui.disable 中は呼ばない）"""
+        if str(self.cget("state")) != "disabled":
+            self.on_click()
+
+    def load(self, path, strict=False):
+        """画像 path を出す（"" なら何も出さない）。読めなければ、strict なら ValueError、
+        そうでなければ代わりに「画像を読めません」と出す"""
+        path = str(path)
+        img = None
+        if path:
+            try:
+                img = tk.PhotoImage(master=self, file=resolve_path(self.ui, path))
+            except tk.TclError as e:
+                if strict:
+                    raise ValueError(
+                        f"画像を読めません: {path}（読めるのは PNG・GIF）: {e}"
+                    ) from None
+                self.configure(image="", text=f"画像を読めません\n{path}", fg="#a00")
+        self.path, self.original, self.shown, self._fitted = path, img, None, None
+        if img is None and not path:
+            self.configure(image="", text="")
+        self._fit()
+
+    def _fit(self, _=None):
+        """枠の大きさに合わせて、画像を拡大・縮小し直す"""
+        if self.original is None:
+            return
+        w, h = self.winfo_width(), self.winfo_height()
+        if w <= 1 or h <= 1:  # まだ置かれていない
+            w, h = self.original.width(), self.original.height()
+        if self._fitted == (w, h):
+            return
+        how, n = fit_factor(self.original.width(), self.original.height(), w, h)
+        if n == 1:
+            img = self.original
+        else:
+            img = self.original.zoom(n) if how == "zoom" else self.original.subsample(n)
+        self.configure(image=img, text="")
+        self.shown, self._fitted = img, (w, h)
 
 
 class CanvasArea:
@@ -398,6 +473,9 @@ def make_widget(parent, wd, cell, ui, handlers):
             sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))
             w.add(sa, text=tab["title"])
             build_panel(sa.inner, sub, cell, ui, handlers)
+    elif t == "image":
+        w = ImageView(parent, ui, fire)
+        w.load(text.strip())
     elif t == "canvas":
         try:
             w = tk.Canvas(parent, bg=text.strip() or "white", highlightthickness=0)
