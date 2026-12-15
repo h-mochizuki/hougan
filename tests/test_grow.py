@@ -130,11 +130,11 @@ def test_scale_sizes_window_and_is_passed_to_child(app, tmp_path):
     ui = screen.open_window(str(path), master=app, scale=1.5)
     app.update()
     big = int(CELL * 1.5)
-    assert ui.scale == 1.5
+    assert ui._scale == 1.5
     assert rect(ui, "go")[0] == 7 * big + 2
     child = ui.open(str(path))
     app.update()
-    assert child.scale == 1.5
+    assert child._scale == 1.5
     assert rect(child, "items")[2] == 10 * big - 4
 
 

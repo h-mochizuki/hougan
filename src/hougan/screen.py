@@ -112,7 +112,7 @@ def open_window(
     レイアウトが読めなければ例外（画面は作らない）。"""
     doc = core.load(layout_path)
     if scale is None and parent is not None:
-        scale = parent.scale
+        scale = parent._scale
 
     if parent is not None:
         win = tk.Toplevel(parent.root)
@@ -145,7 +145,7 @@ def open_window(
         if grow_x or grow_y:
             win.minsize(W, H)
     ui = UI(win, layout_path=layout_path, data=data, parent=parent)
-    ui.scale = scale  # この画面から開く画面にも同じ倍率の指定を引き継ぐ
+    ui._scale = scale  # この画面から開く画面にも同じ倍率の指定を引き継ぐ
     if parent is not None:
         parent.children.append(ui)
     frame = tk.Frame(win, width=W, height=H)
