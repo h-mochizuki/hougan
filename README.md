@@ -42,7 +42,7 @@ uv run hougan edit examples/sample.json    # サンプルをエディタで開�
 | `examples/image.json` | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url` |
 | `examples/paint.json` | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
 | `examples/custom.json` | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
-| `examples/memo.json` | メニューバーとショートカットキー（メモ帳。開く・保存・日付の書き足しなど） |
+| `examples/memo.json` | メニューバーとショートカットキー、閉じるときの確認（メモ帳。開く・保存・日付の書き足しなど） |
 
 ### 3. 自分の画面を作る
 

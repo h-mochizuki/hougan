@@ -20,6 +20,9 @@ WSL_OPENERS = ("wslview", "explorer.exe")
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
 # ui.values() でまとめて読む部品（人が入力・選択する部品）
+CLOSE_MESSAGE = "閉じてもよろしいですか？"
+CLOSE_SAVE_MESSAGE = "保存していない変更があります。保存してから閉じますか？"
+
 MENU_TYPES = ("menuitem", "menucheck")  # メニューの項目（hougan.menu が作る）
 
 INPUT_TYPES = (
@@ -56,6 +59,9 @@ class UI:
         # 1 マスの倍率の指定（None は自動。実際にかかった倍率ではない）。開く画面に引き継ぐ
         self._scale = None
         self._on_close = None  # 閉じたあとに呼ぶ関数（ui.open の done 用）
+        self._close_confirm = (
+            None  # 閉じるときの確認: (文, 保存する関数 or None)。None なら確認しない
+        )
         self._closed = False
         self._closing = False
         self._posted = queue.Queue()  # 別スレッドからの依頼: (関数, 引数)
@@ -398,6 +404,11 @@ class UI:
         """「はい／いいえ」で聞く。はいなら True"""
         return bool(messagebox.askyesno(title, message, parent=self.root))
 
+    def ask_yes_no_cancel(self, message, title="確認"):
+        """「はい／いいえ／キャンセル」で聞く。
+        はいなら True、いいえなら False、キャンセル（× で閉じた）なら None"""
+        return messagebox.askyesnocancel(title, message, parent=self.root)
+
     def ask_text(self, message, title="入力", initial=""):
         """文字を入力してもらう。キャンセルなら None"""
         return simpledialog.askstring(title, message, initialvalue=initial, parent=self.root)
@@ -464,9 +475,47 @@ class UI:
             path = os.path.join(os.path.dirname(self.layout_path), path)
         return screen.open_window(path, parent=self, data=data)
 
-    def close(self, result=None):
+    def confirm_close(self, on=True, message=None, save=None):
+        """閉じるときに確認する（on=False なら確認しない）。何度でも切り替えられる。
+        save（関数 save(ui)）を渡すと「はい（保存して閉じる）／いいえ（保存せずに閉じる）／
+        キャンセル」で聞く。save が False を返したら（保存をやめた・失敗した）閉じない。
+        message を省略すると、save の有無に合った文にする"""
+        if not on:
+            self._close_confirm = None
+            return
+        if save is not None and not callable(save):
+            raise TypeError("ui.confirm_close の save には、関数 save(ui) を渡してください")
+        if message is None:
+            message = CLOSE_SAVE_MESSAGE if save else CLOSE_MESSAGE
+        self._close_confirm = (str(message), save)
+
+    def is_confirm_close_on(self):
+        """閉じるときに確認するなら True"""
+        return self._close_confirm is not None
+
+    def _ask_close(self):
+        """閉じるときの確認。閉じてよければ True"""
+        if self._close_confirm is None:
+            return True
+        message, save = self._close_confirm
+        if save is None:
+            return self.confirm(message, "閉じる")
+        answer = self.ask_yes_no_cancel(message, "閉じる")
+        if answer is None:
+            return False
+        if answer:
+            try:
+                return save(self) is not False
+            except Exception as e:
+                errors.report_error(self.root, errors.name_of(save), e)
+                return False  # 保存できていないので閉じない
+        return True
+
+    def close(self, result=None, confirm=True):
         """画面を閉じる。この画面から開いた画面も先に閉じる。
-        shutdown(ui) が False を返したら（開いた画面のものも含む）閉じずに False を返す。
+        ui.confirm_close で確認を入れていれば先に聞き（confirm=False なら聞かない）、
+        やめたら閉じずに False を返す。shutdown(ui) が False を返したときも
+        （開いた画面のものも含む）閉じずに False を返す。
         result は ui.open_modal の戻り値 / ui.open の done に渡る
         （メイン画面なら runner.run の戻り値）。"""
         if self._closed:
@@ -474,8 +523,10 @@ class UI:
         self._closing = True
         try:
             for child in list(self.children):
-                if not child.close():
+                if not child.close(confirm=confirm):
                     return False
+            if confirm and not self._ask_close():
+                return False
             if self.shutdown:
                 try:
                     if self.shutdown(self) is False:

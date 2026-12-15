@@ -22,6 +22,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
 from hougan import core, menu, screen
+from hougan import ui as ui_module
 from hougan.editor import model, sidebar
 from hougan.editor.grid import GridView
 
@@ -97,6 +98,7 @@ class Editor:
                 (
                     ("画面のタイトル...", self.set_title),
                     ("メニューバー...", self.edit_menu),
+                    ("閉じるときの確認...", self.set_confirm_close),
                     ("1マスの大きさ(px)...", self.set_cell),
                 ),
             ),
@@ -738,6 +740,35 @@ class Editor:
             self.push_undo()
             self.doc["title"] = t
             self.refresh()
+
+    def set_confirm_close(self):
+        """閉じるときに出す確認の文を決める（空にすると確認しない）"""
+        now = self.doc.get("confirm_close")
+        if now is True:
+            now = ui_module.CLOSE_MESSAGE
+        text = simpledialog.askstring(
+            "閉じるときの確認",
+            "画面を閉じるときに出す確認の文（空にすると確認しない）:\n"
+            "動作の中で ui.confirm_close() / ui.confirm_close(False) で切り替えることもできます",
+            initialvalue=now if isinstance(now, str) and now else ui_module.CLOSE_MESSAGE,
+            parent=self.root,
+        )
+        if text is None:
+            return  # キャンセル
+        self.apply_confirm_close(text)
+
+    def apply_confirm_close(self, text):
+        text = text.strip()
+        if text == (self.doc.get("confirm_close") or ""):
+            return
+        self.push_undo()
+        if text:
+            self.doc["confirm_close"] = text
+            self.msg.set(f"閉じるときに「{text}」と確認します")
+        else:
+            self.doc.pop("confirm_close", None)
+            self.msg.set("閉じるときに確認しません")
+        self.refresh()
 
     def edit_menu(self):
         """メニューバーを、字下げした文章の形で編集するダイアログを開く"""

@@ -298,6 +298,9 @@ def validate(doc):
                 errs.append(f"'{wid}' がパネルの外に出ています")
             elif overlaps(p, wd["x"], wd["y"], wd["w"], wd["h"], wd):
                 errs.append(f"'{wid}' が他の部品と重なっています")
+    asked = doc.get("confirm_close")
+    if asked is not None and not isinstance(asked, bool | str):
+        errs.append("confirm_close は true / false か、閉じるときに出す確認の文で書いてください")
     return errs + menu.validate_menu(doc, seen)
 
 

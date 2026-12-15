@@ -12,10 +12,11 @@
 | 使えなくする・隠す・カーソルを移す | `ui.disable("id")` / `ui.enable("id")` / `ui.hide("id")` / `ui.show("id")` / `ui.focus("id")` | [3](#使えなくする隠すカーソルを移す) |
 | 画面の始まり・終わりの処理 | `def startup(ui):` / `def shutdown(ui):`（`False` を返すと閉じない） | [2](#2-呼ばれる関数) |
 | 画面を閉じる | `ui.close()` | [4](#4-画面を閉じる) |
+| 閉じるときに確認する | `ui.confirm_close()` / `ui.confirm_close(False)` / `ui.confirm_close(save=保存する関数)` | [4](#閉じるときの確認) |
 | タイマー | `ui.every(ミリ秒, 関数)` / `ui.after(ミリ秒, 関数)` / `ui.cancel(関数)` | [5](#5-タイマー) |
 | 時間のかかる処理を別スレッドで | `ui.run_in_thread(処理, done=終わったら呼ぶ関数)` | [6](#6-重い処理別スレッド) |
 | 別の画面を開く | `ui.open_modal("settings.json", data=...)`（閉じるまで待つ）/ `ui.open(...)` | [9](#9-別の画面を開く) |
-| ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_text(...)` / `ui.ask_open_file()` / `ui.ask_save_file()` | [10](#10-ダイアログ) |
+| ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_yes_no_cancel(...)` / `ui.ask_text(...)` / `ui.ask_open_file()` / `ui.ask_save_file()` | [10](#10-ダイアログ) |
 | ブラウザでページを開く | `ui.open_url("https://...")` | [7](#7-その他) |
 | メニューバー・ショートカットキー | `def on_<項目id>(ui):` / `def on_key_ctrl_s(ui):` | [11](#11-メニューバーとショートカットキー) |
 
@@ -251,12 +252,43 @@ def build_memo(ui, frame):                        # 自由枠 memo の中身を�
 
 | メソッド | 説明 |
 |---|---|
-| `ui.close(結果=None)` | 画面を閉じる。`shutdown` を通り、動いているタイマーも止める。閉じたら `True`、`shutdown` が `False` を返したら閉じずに `False`。結果は、この画面を開いた側に返る（9 を参照）。メイン画面なら `hougan.runner.run` の戻り値になる |
+| `ui.close(結果=None, confirm=True)` | 画面を閉じる。閉じるときの確認（下）を入れていれば先に聞き、`shutdown` を通り、動いているタイマーも止める。閉じたら `True`、確認でやめたときや `shutdown` が `False` を返したときは閉じずに `False`。`confirm=False` なら確認しない。結果は、この画面を開いた側に返る（9 を参照）。メイン画面なら `hougan.runner.run` の戻り値になる |
 
 ```python
 def on_quit(ui):    # 「終了」ボタン（id: quit）
     ui.close()
 ```
+
+### 閉じるときの確認
+
+× ボタンや `ui.close()` で閉じるときに、確認のダイアログを出せます。確認はいつでも入れたり外したりできます。
+
+| メソッド | 説明 |
+|---|---|
+| `ui.confirm_close(message=None)` | 閉じるときに「はい／いいえ」で聞く。いいえなら閉じない。`message` を省略すると「閉じてもよろしいですか？」 |
+| `ui.confirm_close(save=関数)` | 閉じるときに「はい／いいえ／キャンセル」で聞く。はいなら `関数(ui)` で保存してから閉じ（`関数` が `False` を返したら閉じない）、いいえなら保存せずに閉じ、キャンセルなら閉じない。`message` を省略すると「保存していない変更があります。保存してから閉じますか？」 |
+| `ui.confirm_close(False)` | 確認を外す |
+| `ui.is_confirm_close_on()` | 確認を入れていれば `True` |
+
+いつも確認するなら、エディタの「設定 > 閉じるときの確認...」で確認の文を書いておきます（レイアウトの `confirm_close`）。
+`startup` の中で `ui.confirm_close(False)` とすれば外せます。
+
+保存していない変更があるときだけ聞くには、変更したら入れ、保存したら外します（`examples/memo.json`）。
+
+```python
+def save(ui):
+    ...                                     # 保存する。やめた・失敗したら False を返す
+    ui.confirm_close(False)                 # 保存したので、もう聞かない
+    return True
+
+
+def on_body_change(ui):                     # 本文を書き換えたら
+    ui.confirm_close(save=save)             # 閉じるときに「保存してから閉じますか？」と聞く
+```
+
+- この画面から開いた画面があれば、先にそちらで聞く（どこかでやめたら、どの画面も閉じない）
+- 確認でやめたときは、`shutdown` は呼ばれない
+- `hougan.embed.frame` で埋め込んだ画面でも、`ui.close()` を呼ぶと聞く
 
 ## 5. タイマー
 
@@ -416,6 +448,7 @@ def on_cancel(ui):
 |---|---|---|
 | `ui.alert(メッセージ, title="お知らせ")` | メッセージを表示する | なし |
 | `ui.confirm(メッセージ, title="確認")` | 「はい／いいえ」で聞く | はいなら `True`、いいえなら `False` |
+| `ui.ask_yes_no_cancel(メッセージ, title="確認")` | 「はい／いいえ／キャンセル」で聞く | はいなら `True`、いいえなら `False`、キャンセル（× で閉じた）なら `None` |
 | `ui.ask_text(メッセージ, title="入力", initial="")` | 文字を入力してもらう | 入力された文字。キャンセルなら `None` |
 | `ui.ask_open_file(title="開く", filetypes=None)` | 開くファイルを選んでもらう | ファイルのパス。キャンセルなら `None` |
 | `ui.ask_save_file(title="保存", filetypes=None, default_ext="")` | 保存先を選んでもらう | ファイルのパス。キャンセルなら `None` |
