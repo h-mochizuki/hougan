@@ -111,8 +111,30 @@ def fixed_scale(monkeypatch):
     monkeypatch.setenv(core.SCALE_ENV, "1")
 
 
+# 1×1 の PNG 画像（Tk が PNG を読めるか確かめるのに使う）
+TINY_PNG = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4"
+    "2mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+
+
+def tk_problem(root):
+    """作った Tk が使える状態か確かめ、使えなければその理由を返す（使えれば None）。
+    Windows の CI では、tk.Tk() はできても初期化のスクリプト（init.tcl）が読めておらず、
+    あとで画像を読むときなどに中身の無い TclError になることがある"""
+    for command in ("tcl_findLibrary", "ttk::style"):
+        if not root.tk.call("info", "commands", command):
+            return f"{command} がありません（Tcl/Tk の初期化が途中で失敗しています）"
+    try:
+        tk.PhotoImage(master=root, data=TINY_PNG, format="png")
+    except tk.TclError as e:
+        return f"PNG 画像を読めません: {e!r}"
+    return None
+
+
 def new_root(tries=3 if sys.platform == "win32" else 1):
     """tk.Tk() を作って返す。作れなければスキップする（NEED_DISPLAY_ENV が 1 なら失敗にする）。
+    作れても使える状態でなければ（tk_problem）、作れなかったのと同じに扱う。
     Windows では、たまに作れないことがあるので、何度か作り直す（作り直したら警告で知らせる）"""
     errors = []
     for _ in range(tries):
@@ -120,6 +142,12 @@ def new_root(tries=3 if sys.platform == "win32" else 1):
             root = tk.Tk()
         except tk.TclError as e:
             errors.append(e)
+            time.sleep(0.2)
+            continue
+        problem = tk_problem(root)
+        if problem:
+            errors.append(problem)
+            root.destroy()
             time.sleep(0.2)
             continue
         if errors:
@@ -134,3 +162,9 @@ def new_root(tries=3 if sys.platform == "win32" else 1):
 def make_root():
     """new_root を使うための fixture（テストのファイルから conftest を import しないため）"""
     return new_root
+
+
+@pytest.fixture
+def check_tk():
+    """tk_problem を使うための fixture（make_root と同じ理由）"""
+    return tk_problem
