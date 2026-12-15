@@ -41,6 +41,7 @@ class Editor:
         self.ghosts = []  # ドラッグ中の枠 [(x, y, w, h, 置けるか), ...]
         self.clipboard = None  # コピーした部品（model.copy_widgets の文字列）
         self.history = model.History()
+        self.warned = []  # ダイアログで知らせた問題（保存のとき、これ以外が無ければ出し直さない）
         self.crumbs = ["画面"]
         self.vars = {k: tk.StringVar() for k in sidebar.VAR_NAMES}
         self.msg = tk.StringVar(value=START_MESSAGE)
@@ -720,6 +721,7 @@ class Editor:
         self.stack, self.sel_id = [], None
         self.history.clear()
         self.dirty = False
+        self.warned = []
 
     def new(self):
         if self.confirm_discard():
@@ -744,19 +746,35 @@ class Editor:
         self.path = path
         self.reset_state()
         self.warn_problems("このファイルには問題があります:")
+        self.warned = core.validate(self.doc)
 
-    def warn_problems(self, title):
-        problems = core.validate(self.doc)
+    def warn_problems(self, title, problems=None):
+        problems = core.validate(self.doc) if problems is None else problems
         if problems:
-            self.err(title + "\n" + "\n".join(problems[:8]))
+            more = f"\n（ほか {len(problems) - 8} 件）" if len(problems) > 8 else ""
+            self.err(title + "\n" + "\n".join(problems[:8]) + more)
+
+    def save_problems(self):
+        """保存したレイアウトの問題（id の重複など）と、handlers ファイルの呼ばれない on_<id>"""
+        handlers = core.handlers_path(self.path)
+        return core.validate(self.doc) + screen.check_handlers_file(handlers, self.doc)
 
     def save(self):
+        """保存する。問題があれば知らせる（保存はする）。
+        ダイアログは、まだ知らせていない問題があるときだけ出す（無ければ下の欄で知らせる）"""
         if not self.path:
             return self.save_as()
         core.save(self.path, self.doc)
         self.dirty = False
-        self.msg.set(f"保存しました: {self.path}")
         self.refresh()
+        problems = self.save_problems()
+        if not problems:
+            self.msg.set(f"保存しました: {self.path}")
+        else:
+            self.msg.set(f"保存しました（問題が {len(problems)} 件あります）: {self.path}")
+            if any(x not in self.warned for x in problems):
+                self.warn_problems("保存しました。ただし、次の問題があります:", problems)
+        self.warned = problems
         return True
 
     def save_as(self):
@@ -800,9 +818,8 @@ class Editor:
             self.msg.set("動作を書ける部品がありません")
 
     def run(self):
-        if not self.save():
+        if not self.save():  # 問題があれば、保存のときに知らせる
             return
-        self.warn_problems("このレイアウトには問題があります:")
         subprocess.Popen([sys.executable, "-m", "hougan", "run", self.path])
         self.msg.set("実行しました（別ウィンドウ）")
 

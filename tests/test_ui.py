@@ -518,6 +518,41 @@ def test_check_handlers_extra_events():
     ]
 
 
+def test_check_handlers_widget_without_event():
+    doc = core.load(EXAMPLES / "sample.json")
+    mod = handlers_module(on_result=lambda ui: None)  # 表示欄は操作しても呼ばれない
+    assert screen.check_handlers(mod, doc) == [
+        "on_result: 'result' は表示欄なので、操作しても呼ばれません"
+    ]
+
+
+def test_check_handlers_file_reads_without_running(tmp_path):
+    doc = core.load(EXAMPLES / "sample.json")
+    path = tmp_path / "x_handlers.py"
+    path.write_text(
+        "raise RuntimeError('実行してはいけない')\n"
+        "def on_greet(ui): pass\n"
+        "async def on_gret(ui): pass\n"
+        "def helper(): pass\n"
+        "class C:\n"
+        "    def on_zzz(self): pass  # クラスの中は対象外\n"
+        "def on_name_change(ui): pass\n",
+        encoding="utf-8",
+    )
+    assert screen.check_handlers_file(str(path), doc) == [
+        "on_gret: id 'gret' の部品がレイアウトにありません（もしかして 'greet'？）"
+    ]
+
+
+def test_check_handlers_file_missing_or_broken(tmp_path):
+    doc = core.load(EXAMPLES / "sample.json")
+    assert screen.check_handlers_file(str(tmp_path / "none.py"), doc) == []
+    path = tmp_path / "x_handlers.py"
+    path.write_text("def on_greet(ui)\n    pass\n", encoding="utf-8")
+    [problem] = screen.check_handlers_file(str(path), doc)
+    assert problem.startswith("x_handlers.py に文法エラーがあります（1 行目")
+
+
 @pytest.mark.parametrize("layout", sorted(p.name for p in EXAMPLES.glob("*.json")))
 def test_examples_have_no_problem(layout):
     """examples の画面はどれも、レイアウトの問題も handlers の書き間違いも無い"""
@@ -525,6 +560,7 @@ def test_examples_have_no_problem(layout):
     doc = core.load(path)
     assert core.validate(doc) == []
     assert screen.check_handlers(screen.load_handlers(path), doc) == []
+    assert screen.check_handlers_file(core.handlers_path(path), doc) == []
 
 
 def test_widgets_example_opens(root):

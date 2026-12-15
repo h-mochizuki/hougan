@@ -3,6 +3,7 @@
 メイン画面（hougan run）も、ui.open / ui.open_modal で開く画面も、ここの open_window で作る。
 """
 
+import ast
 import importlib.util
 import os
 import sys
@@ -28,16 +29,41 @@ def load_handlers(layout_path, explicit=None):
 
 
 def check_handlers(handlers, doc):
-    """handlers の on_<id> のうち、レイアウトに無い id を指しているものを文章のリストで返す"""
+    """handlers の on_<id> のうち、呼ばれないもの（レイアウトに無い id を指している、
+    その部品では起きない操作を指している）を文章のリストで返す"""
     if handlers is None:
         return []
+    names = [n for n in vars(handlers) if n.startswith("on_") and callable(getattr(handlers, n))]
+    return check_handler_names(names, doc)
+
+
+def check_handlers_file(path, doc):
+    """handlers ファイル path を（実行せずに）読み、check_handlers と同じことを調べる。
+    エディタで保存するときに使う。ファイルが無ければ []、文法エラーならそのことを返す"""
+    if not os.path.exists(path):
+        return []
+    name = os.path.basename(path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read(), filename=path)
+    except SyntaxError as e:
+        return [f"{name} に文法エラーがあります（{e.lineno} 行目: {e.msg}）"]
+    except (OSError, UnicodeDecodeError) as e:
+        return [f"{name} を読めません: {e}"]
+    names = [
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("on_")
+    ]
+    return check_handler_names(names, doc)
+
+
+def check_handler_names(names, doc):
+    """on_ で始まる関数名 names のうち、呼ばれないものを文章のリストで返す"""
     types = {wd["id"]: wd["type"] for wd in core.all_widgets(doc["panel"])}
     ids = list(types)
     problems = []
-    for name in sorted(vars(handlers)):
-        fn = getattr(handlers, name)
-        if not (name.startswith("on_") and callable(fn)):
-            continue
+    for name in sorted(set(names)):
         wid, event = core.split_handler_name(name, ids)
         if wid is None:
             wid = name[len("on_") :]
@@ -48,6 +74,9 @@ def check_handlers(handlers, doc):
             problems.append(
                 f"{name}: id '{wid}' の部品がレイアウトにありません" + errors.did_you_mean(wid, ids)
             )
+        elif event is None and types[wid] not in core.EVENTS:
+            kind = core.WIDGET_TYPES[types[wid]][0]
+            problems.append(f"{name}: '{wid}' は{kind}なので、操作しても呼ばれません")
         elif event is not None and types[wid] not in core.EXTRA_EVENTS[event][0]:
             usable = "・".join(core.WIDGET_TYPES[t][0] for t in core.EXTRA_EVENTS[event][0])
             problems.append(

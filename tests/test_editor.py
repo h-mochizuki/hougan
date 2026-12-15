@@ -329,3 +329,39 @@ def test_align_menu(ed):
     commands = [i for i in range(sub.index("end") + 1) if sub.type(i) == "command"]
     items = [sub.entrycget(i, "label") for i in commands]
     assert items == [name for name, _ in model.ALIGNS.values()]
+
+
+def test_save_warns_duplicate_id_once(ed, tmp_path):
+    p = ed.cur_panel()
+    dup = dict(p["widgets"][0])
+    p["widgets"].append(dup)  # JSON を手で書き換えたときのような、同じ id の部品
+    ed.save()
+    assert ed.warnings and "保存しました。ただし" in ed.warnings[0]
+    assert f"id '{dup['id']}' が重複しています" in ed.warnings[0]
+    assert "問題が" in ed.msg.get()
+    saved = json.loads((tmp_path / "sample.json").read_text(encoding="utf-8"))
+    assert saved == ed.doc  # 問題があっても保存はする
+
+    ed.warnings.clear()
+    ed.save()  # 同じ問題は、ダイアログで出し直さない
+    assert ed.warnings == []
+    assert "問題が" in ed.msg.get()
+
+
+def test_save_warns_unused_handler(ed, tmp_path):
+    handlers = tmp_path / "sample_handlers.py"
+    handlers.write_text("def on_greet(ui): pass\ndef on_gret(ui): pass\n", encoding="utf-8")
+    ed.save()
+    assert ed.warnings and "on_gret: id 'gret' の部品がレイアウトにありません" in ed.warnings[0]
+
+    ed.warnings.clear()
+    handlers.write_text("def on_greet(ui): pass\n", encoding="utf-8")
+    ed.save()
+    assert ed.warnings == []
+    assert ed.msg.get().startswith("保存しました: ")
+
+
+def test_save_without_problem_shows_no_dialog(ed):
+    ed.save()
+    assert ed.warnings == []
+    assert ed.msg.get().startswith("保存しました: ")
