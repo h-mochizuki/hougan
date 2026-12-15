@@ -58,6 +58,34 @@ uv run hougan edit examples/sample.json    # サンプルをエディタで開�
 
 5. **動かす**: エディタで F5（または `uv run hougan run screen.json`）
 
+## 自分のプロジェクトにインストールする
+
+上の「はじめに」は、このリポジトリを clone して動かす手順です。
+自分のアプリから使うときは、GitHub の URL を指定してインストールします（PyPI にはまだ登録していません）。
+「準備」と同じく、tkinter が入った Python（uv の Python など）が必要です。
+
+```bash
+# uv のプロジェクトに追加する
+uv add git+https://github.com/h-mochizuki/hougan.git
+uv run hougan edit                                  # エディタ
+uv run hougan run screens/main.json                 # 実行
+
+# pip で入れる
+pip install git+https://github.com/h-mochizuki/hougan.git
+
+# インストールせずに試す
+uvx --from git+https://github.com/h-mochizuki/hougan.git hougan edit
+```
+
+- **最新にする**: uv なら `uv lock --upgrade-package hougan && uv sync`。
+  pip なら `pip install --force-reinstall --no-deps git+https://github.com/h-mochizuki/hougan.git`
+  （版の番号が同じだと、`--force-reinstall` を付けないと入れ直されない）
+- **版を固定する**: uv は `uv.lock` に使ったコミットを記録するので、`uv sync` するだけなら同じ版が入る。
+  URL の後ろに `@コミットID`（例: `git+https://github.com/h-mochizuki/hougan.git@386ec30`）を付けて固定することもできる
+
+Python のプログラムから画面を出す方法は、下の「自分の Python プログラムから画面を出す」
+「既存の tkinter アプリに画面を出す」を見てください。
+
 ## エディタの操作
 
 | やりたいこと | 操作 |
