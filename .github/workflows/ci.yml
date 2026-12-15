@@ -7,13 +7,20 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false  # 1 つの版で失敗しても、ほかの版の結果も見る
       matrix:
+        os: [ubuntu-latest]
         # pyproject.toml の requires-python の下限から最新まで
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-    name: Python ${{ matrix.python }}
+        # Windows（DPI の扱い）と macOS（72dpi・Aqua の Tk）は、下限と最新の版だけ
+        include:
+          - { os: windows-latest, python: "3.11" }
+          - { os: windows-latest, python: "3.15" }
+          - { os: macos-latest, python: "3.11" }
+          - { os: macos-latest, python: "3.15" }
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
     env:
       UV_PYTHON: ${{ matrix.python }}  # uv sync / uv run が使う Python の版
       # tkinter の入っていないシステムの Python を選ばないよう、uv が管理する Python だけを使う
@@ -25,20 +32,27 @@ jobs:
         with:
           enable-cache: true
 
-      # 画面が無いので、仮想の画面（Xvfb）で Tk のテストも動かす
+      # Linux には画面が無いので、仮想の画面（Xvfb）で Tk のテストも動かす。
+      # Windows と macOS のランナーには画面があるので、そのまま動く
       - name: Install Xvfb
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb
 
       - name: Install dependencies
         run: uv sync --locked
 
       - name: Lint
-        if: matrix.python == '3.15'  # 静的チェックと整形は版によらないので 1 回だけ
+        if: runner.os == 'Linux' && matrix.python == '3.15'  # 版・OS によらないので 1 回だけ
         run: uv run ruff check .
 
       - name: Format
-        if: matrix.python == '3.15'  # 静的チェックと整形は版によらないので 1 回だけ
+        if: runner.os == 'Linux' && matrix.python == '3.15'  # 版・OS によらないので 1 回だけ
         run: uv run ruff format --check .
 
-      - name: Test
+      - name: Test (Linux)
+        if: runner.os == 'Linux'
         run: xvfb-run -a uv run pytest -v -rs
+
+      - name: Test
+        if: runner.os != 'Linux'
+        run: uv run pytest -v -rs
