@@ -27,4 +27,4 @@
 
 ## 0.1.0
 
-- 最初の版。エディタ（`hougan edit`）、実行（`hougan run`）、handlers、別の画面を開く、既存の tkinter アプリへの埋め込み（`hougan.embed`）
+- 最初の版（タグなし。0.2.0 より前のコミットはすべてこの版番号）。エディタ（`hougan edit`）、実行（`hougan run`）、handlers、別の画面を開く、既存の tkinter アプリへの埋め込み（`hougan.embed`）
