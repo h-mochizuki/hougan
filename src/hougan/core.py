@@ -60,6 +60,47 @@ def new_doc(title="新しい画面", cols=24, rows=14, cell=32):
     return {"title": title, "cell": cell, "panel": new_panel(cols, rows)}
 
 
+# ---------------------------------------------------------------- 画面の倍率（DPI）
+# レイアウトの cell は「96dpi の画面での 1 マス(px)」とみなし、
+# 実行時に画面の DPI に合わせて拡大する。
+# 文字（Tk の既定フォント）も DPI に合わせて大きくなるので、枠と文字の釣り合いが保たれる。
+BASE_DPI = 96
+SCALE_ENV = "HOUGAN_SCALE"  # 倍率を決め打ちする環境変数（例: 1.5。auto なら自動）
+FIT_RATIO = 0.9  # 自動の倍率で拡大するとき、画面のこの割合までに収める
+
+
+def auto_scale(dpi):
+    """DPI からの倍率。96dpi より小さい画面（macOS は 72 と報告する）では縮めない"""
+    return max(1.0, dpi / BASE_DPI)
+
+
+def parse_scale(text):
+    """倍率の文字（"1.5" など）を読む。"auto" や空なら None（自動）。
+    0 以下・10 より大きい・数でない、なら ValueError"""
+    text = (text or "").strip().lower()
+    if text in ("", "auto"):
+        return None
+    scale = float(text)
+    if not 0 < scale <= 10:
+        raise ValueError(f"倍率は 0 より大きく 10 以下にしてください: {text}")
+    return scale
+
+
+def scaled_cell(cell, scale, fit=None):
+    """倍率をかけた 1 マスの大きさ(px、整数)。
+    fit（画面に収まる 1 マスの大きさ）があれば、それを超えないように縮める。
+    ただし元の cell より小さくはしない（文字は縮まないので、枠だけ縮むと文字がはみ出すため）"""
+    size = max(1, round(cell * scale))
+    if fit is not None:
+        size = max(min(size, int(fit)), cell)
+    return size
+
+
+def fit_cell(panel, screen_w, screen_h):
+    """画面の FIT_RATIO に収まる 1 マスの大きさ(px)"""
+    return min(screen_w * FIT_RATIO / panel["cols"], screen_h * FIT_RATIO / panel["rows"])
+
+
 # ---------------------------------------------------------------- 伸びる列・行
 # パネルの "grow_cols" / "grow_rows"（0 始まりの番号のリスト）に挙げた列・行が、
 # 広げた分の幅・高さを受け持つ。その列・行をまたぐ部品は伸び、右・下の部品はずれる。

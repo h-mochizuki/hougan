@@ -12,7 +12,11 @@ from hougan import cli, editor, runner
 def called(monkeypatch):
     got = []
     monkeypatch.setattr(editor, "open_editor", lambda path: got.append(("edit", path)))
-    monkeypatch.setattr(runner, "run", lambda path, handlers: got.append(("run", path, handlers)))
+    monkeypatch.setattr(
+        runner,
+        "run",
+        lambda path, handlers, scale=None: got.append(("run", path, handlers, scale)),
+    )
     return got
 
 
@@ -25,7 +29,22 @@ def test_edit_with_and_without_layout(called):
 def test_run_with_handlers(called):
     cli.main(["run", "screen.json"])
     cli.main(["run", "screen.json", "--handlers", "my.py"])
-    assert called == [("run", "screen.json", None), ("run", "screen.json", "my.py")]
+    assert called == [("run", "screen.json", None, None), ("run", "screen.json", "my.py", None)]
+
+
+def test_run_with_scale(called):
+    cli.main(["run", "screen.json", "--scale", "1.5"])
+    cli.main(["run", "screen.json", "--scale", "auto"])
+    assert called == [("run", "screen.json", None, 1.5), ("run", "screen.json", None, None)]
+
+
+@pytest.mark.parametrize("bad", ["0", "-1", "x", "11"])
+def test_run_rejects_bad_scale(called, capsys, bad):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["run", "screen.json", "--scale", bad])
+    assert e.value.code == 2
+    assert "倍率は" in capsys.readouterr().err
+    assert called == []
 
 
 @pytest.mark.parametrize("argv", [[], ["run"], ["open", "x.json"]])

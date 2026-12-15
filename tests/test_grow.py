@@ -88,3 +88,52 @@ def test_nested_panel_grows_with_its_widget(app, tmp_path):
     assert rect(ui, "box")[2] == 6 * CELL + 40 - 4
     # 中のパネルも広がり、入力欄が伸びる（スクロールバーは出ない）
     assert rect(ui, "name")[2] > 4 * CELL
+
+
+# --- 画面の倍率（DPI） ----------------------------------------------------
+
+
+class FakeWin:
+    def __init__(self, dpi, screen=(1920, 1080)):
+        self.dpi, self.screen = dpi, screen
+
+    def winfo_fpixels(self, _):
+        return self.dpi
+
+    def winfo_screenwidth(self):
+        return self.screen[0]
+
+    def winfo_screenheight(self):
+        return self.screen[1]
+
+
+def test_cell_size_from_dpi_env_and_argument(monkeypatch):
+    monkeypatch.delenv(core.SCALE_ENV, raising=False)
+    doc = core.new_doc(cols=10, rows=6, cell=CELL)
+    assert screen.cell_size(FakeWin(96), doc) == CELL
+    assert screen.cell_size(FakeWin(144), doc) == CELL * 1.5
+    # 画面からはみ出す分は抑える（高さ 200px の 9 割 / 6 行 = 30px）
+    assert screen.cell_size(FakeWin(192, (1920, 200)), doc) == 30
+    monkeypatch.setenv(core.SCALE_ENV, "2")
+    assert screen.cell_size(FakeWin(96), doc) == CELL * 2
+    assert screen.cell_size(FakeWin(96), doc, scale=1.25) == CELL * 1.25  # 引数が優先
+
+
+def test_bad_env_scale_falls_back_to_dpi(monkeypatch, capsys):
+    monkeypatch.setenv(core.SCALE_ENV, "big")
+    doc = core.new_doc(cols=10, rows=6, cell=CELL)
+    assert screen.cell_size(FakeWin(144), doc) == CELL * 1.5
+    assert "HOUGAN_SCALE='big'" in capsys.readouterr().err
+
+
+def test_scale_sizes_window_and_is_passed_to_child(app, tmp_path):
+    path = layout(tmp_path)
+    ui = screen.open_window(str(path), master=app, scale=1.5)
+    app.update()
+    big = int(CELL * 1.5)
+    assert ui.scale == 1.5
+    assert rect(ui, "go")[0] == 7 * big + 2
+    child = ui.open(str(path))
+    app.update()
+    assert child.scale == 1.5
+    assert rect(child, "items")[2] == 10 * big - 4

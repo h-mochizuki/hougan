@@ -452,3 +452,37 @@ def test_validate_reports_bad_grow():
     assert any(e.startswith("grow_rows [2, 2]") for e in errs)
     doc["panel"].update(grow_cols=[1], grow_rows=[2])
     assert core.validate(doc) == []
+
+
+# --- 画面の倍率（DPI） ----------------------------------------------------
+
+
+def test_auto_scale_never_shrinks():
+    assert core.auto_scale(96) == 1.0
+    assert core.auto_scale(144) == 1.5
+    assert core.auto_scale(72) == 1.0  # macOS は 72dpi と報告するが縮めない
+
+
+@pytest.mark.parametrize(
+    ("text", "scale"), [("1.5", 1.5), (" 2 ", 2.0), ("auto", None), ("", None), (None, None)]
+)
+def test_parse_scale(text, scale):
+    assert core.parse_scale(text) == scale
+
+
+@pytest.mark.parametrize("text", ["0", "-1", "11", "x", "nan"])
+def test_parse_scale_rejects(text):
+    with pytest.raises(ValueError):
+        core.parse_scale(text)
+
+
+def test_scaled_cell_rounds_and_fits_screen():
+    assert core.scaled_cell(32, 1.25) == 40
+    assert core.scaled_cell(32, 1.5, fit=41.9) == 41  # 画面に収まる大きさまで
+    assert core.scaled_cell(32, 1.5, fit=20) == 32  # ただし設計より小さくはしない
+    assert core.scaled_cell(32, 0.5) == 16  # 決め打ちなら縮めることもできる
+
+
+def test_fit_cell_uses_tighter_side():
+    panel = core.new_panel(20, 10)
+    assert core.fit_cell(panel, 2000, 500) == 500 * core.FIT_RATIO / 10

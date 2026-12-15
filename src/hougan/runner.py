@@ -1,6 +1,6 @@
-"""方眼GUI 実行側: レイアウトJSONを読んで、固定サイズのウィンドウを作る
+"""方眼GUI 実行側: レイアウトJSONを読んで、ウィンドウを作る
 
-使い方:  uv run hougan run examples/sample.json [--handlers my_handlers.py]
+使い方:  uv run hougan run examples/sample.json [--handlers my_handlers.py] [--scale 1.5]
 
 ボタンなどの動作は handlers ファイルに  def on_<部品のid>(ui):  と書く。
 使える機能（ui.get / ui.set、startup / shutdown、タイマー、別スレッド、別の画面を開く など）は
@@ -18,10 +18,10 @@ docs/handlers.md を参照。
 from hougan import screen
 
 
-def run(layout_path, handlers_path=None, *, data=None):
+def run(layout_path, handlers_path=None, *, data=None, scale=None):
     """レイアウトを画面として開き、閉じるまで待つ（hougan run）。
     data は handlers から ui.data で読める。handlers が ui.close(結果) で閉じたら、その結果を返す
-    （× で閉じたときは None）。"""
-    ui = screen.open_window(layout_path, handlers_path=handlers_path, data=data)
+    （× で閉じたときは None）。scale は 1 マスの倍率（None なら画面の DPI から自動）。"""
+    ui = screen.open_window(layout_path, handlers_path=handlers_path, data=data, scale=scale)
     ui.root.mainloop()
     return ui.result

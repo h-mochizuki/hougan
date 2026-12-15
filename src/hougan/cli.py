@@ -1,13 +1,26 @@
 """コマンド hougan の入り口
 
   hougan edit [layout.json]                      エディタでレイアウトを作る・直す
-  hougan run layout.json [--handlers xxx.py]     レイアウトを画面として動かす
+  hougan run layout.json [--handlers xxx.py] [--scale 1.5]
+                                                 レイアウトを画面として動かす
 
 python -m hougan ... でも同じ。
 """
 
 import argparse
 import sys
+
+
+def _scale(text):
+    from hougan import core
+
+    try:
+        scale = core.parse_scale(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"倍率は 0 より大きく 10 以下の数か auto にしてください: {text}"
+        ) from None
+    return scale
 
 
 def build_parser():
@@ -23,6 +36,11 @@ def build_parser():
     run = sub.add_parser("run", help="レイアウトを画面として動かす")
     run.add_argument("layout", help="レイアウト（JSON）ファイル")
     run.add_argument("--handlers", help="handlers ファイル（省略時は <レイアウト名>_handlers.py）")
+    run.add_argument(
+        "--scale",
+        type=_scale,
+        help="1 マスの大きさの倍率（例: 1.5）。省略時は環境変数 HOUGAN_SCALE か画面の DPI から自動",
+    )
     return ap
 
 
@@ -39,7 +57,7 @@ def main(argv=None):
         from hougan import runner
 
         try:
-            runner.run(args.layout, args.handlers)
+            runner.run(args.layout, args.handlers, scale=args.scale)
         except FileNotFoundError as e:
             sys.exit(f"hougan run: ファイルが見つかりません: {e.filename}")
         except json.JSONDecodeError as e:

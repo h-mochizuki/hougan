@@ -34,6 +34,7 @@ class UI:
         self.timers = {}  # 番号 -> [関数, tkのafter id]
         self._next_tid = 1
         self.shutdown = None  # handlers の shutdown(ui)。screen.open_window で設定する
+        self.scale = None  # 1 マスの倍率の指定（None は自動）。この画面から開く画面にも引き継ぐ
         self._on_close = None  # 閉じたあとに呼ぶ関数（ui.open の done 用）
         self._closed = False
         self._closing = False

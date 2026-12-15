@@ -57,16 +57,62 @@ def check_handlers(handlers, doc):
     return problems
 
 
+def set_dpi_aware():
+    """Windows: 大きさは自分で DPI に合わせるので、OS による引き伸ばし（文字がぼやける）を止める。
+    tk.Tk() を作る前に呼ぶ。Windows 以外では何もしない"""
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)  # Windows 8.1 以降
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except (AttributeError, OSError):
+            pass
+
+
+def cell_size(win, doc, scale=None):
+    """この画面で使う 1 マスの大きさ(px)。
+    scale（倍率）を決め打ちしなければ、環境変数 HOUGAN_SCALE、それも無ければ画面の DPI から決める。
+    DPI から決めたときは、画面からはみ出さないように抑える"""
+    if scale is None:
+        try:
+            scale = core.parse_scale(os.environ.get(core.SCALE_ENV))
+        except ValueError:
+            print(
+                f"警告: {core.SCALE_ENV}={os.environ[core.SCALE_ENV]!r} は倍率として読めないので、"
+                "画面の DPI から決めます",
+                file=sys.stderr,
+            )
+    if scale is not None:
+        return core.scaled_cell(doc["cell"], scale)
+    fit = core.fit_cell(doc["panel"], win.winfo_screenwidth(), win.winfo_screenheight())
+    return core.scaled_cell(doc["cell"], core.auto_scale(win.winfo_fpixels("1i")), fit)
+
+
 def open_window(
-    layout_path, *, handlers_path=None, parent=None, data=None, master=None, frame=False
+    layout_path,
+    *,
+    handlers_path=None,
+    parent=None,
+    data=None,
+    master=None,
+    frame=False,
+    scale=None,
 ):
     """画面を開いて、その UI を返す。
       parent あり: parent の画面から開く画面（tk.Toplevel）
       master あり: 既存の tkinter アプリの master に、frame=True なら埋め込む（tk.Frame）、
                    frame=False なら別ウィンドウ（tk.Toplevel）で開く
       どちらも無し: メイン画面（tk.Tk）
+    scale: 1 マスの大きさにかける倍率。None なら自動（cell_size を参照）。
+           parent から開く画面は、省略すると parent と同じ指定になる。
     レイアウトが読めなければ例外（画面は作らない）。"""
     doc = core.load(layout_path)
+    if scale is None and parent is not None:
+        scale = parent.scale
 
     if parent is not None:
         win = tk.Toplevel(parent.root)
@@ -74,6 +120,7 @@ def open_window(
         # 既存のアプリのエラーの知らせ方（report_callback_exception）には手を付けない
         win = tk.Frame(master) if frame else tk.Toplevel(master)
     else:
+        set_dpi_aware()
         win = tk.Tk()
         # 拾いきれなかった画面処理のエラーも、ダイアログで知らせる（すべての画面に効く）
         win.report_callback_exception = lambda typ, exc, tb: errors.report_error(
@@ -85,7 +132,7 @@ def open_window(
         errors.report_error(win, "handlers ファイルの読み込み", e)
         handlers = None  # 動作なしで画面だけ出す
 
-    cell, p = doc["cell"], doc["panel"]
+    cell, p = cell_size(win, doc, scale), doc["panel"]
     W, H = p["cols"] * cell, p["rows"] * cell
     if isinstance(win, tk.Frame):
         win.configure(width=W, height=H)  # 置く場所（pack / grid / place）は呼んだ側が決める
@@ -98,6 +145,7 @@ def open_window(
         if grow_x or grow_y:
             win.minsize(W, H)
     ui = UI(win, layout_path=layout_path, data=data, parent=parent)
+    ui.scale = scale  # この画面から開く画面にも同じ倍率の指定を引き継ぐ
     if parent is not None:
         parent.children.append(ui)
     frame = tk.Frame(win, width=W, height=H)
