@@ -66,6 +66,9 @@ def build_props(parent, ed):
     tk.Button(box, text="動作を書く (Ctrl+E)", command=ed.write_handlers).grid(
         row=len(PROP_FIELDS) + 2, column=0, columnspan=2, pady=2
     )
+    tk.Button(box, text="入力チェック...", command=ed.edit_check).grid(
+        row=len(PROP_FIELDS) + 3, column=0, columnspan=2, pady=2
+    )
 
     ibox = tk.LabelFrame(frame, text="中身（パネル／タブ）")
     ibox.pack(fill="x", pady=2)

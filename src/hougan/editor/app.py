@@ -19,9 +19,9 @@ import os
 import subprocess
 import sys
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from hougan import core, menu, screen
+from hougan import checks, core, menu, screen
 from hougan import ui as ui_module
 from hougan.editor import model, sidebar
 from hougan.editor.grid import GridView
@@ -770,6 +770,42 @@ class Editor:
             self.msg.set("閉じるときに確認しません")
         self.refresh()
 
+    def edit_check(self):
+        """選択中の部品の入力チェックを決めるダイアログを開く"""
+        wd = self.sel_widget()
+        if not wd:
+            self.err("入力チェックを付ける部品を 1 つ選んでください")
+            return
+        if wd["type"] not in checks.RULES_FOR:
+            self.err("入力チェックを付けられるのは、入力欄・複数行入力・選択肢・数値入力だけです")
+            return
+        CheckDialog(self.root, wd, self.apply_check)
+
+    def apply_check(self, form):
+        """選択中の部品の入力チェックを、ダイアログの欄の値 form にする（form が None なら外す）。
+        書き方に誤りがあれば、変えずにその説明を返す"""
+        wd = self.sel_widget()
+        if not wd:
+            return "部品が選ばれていません"
+        rules = None
+        if form is not None:
+            rules, problem = checks.rules_from_form(wd["type"], form)
+            if problem:
+                return problem
+        if rules == wd.get("check"):
+            return None
+        self.push_undo()
+        if rules:
+            wd["check"] = rules
+            self.msg.set(
+                f"'{wd['id']}' に入力チェックを付けました（handlers で ui.check() を呼ぶ）"
+            )
+        else:
+            wd.pop("check", None)
+            self.msg.set(f"'{wd['id']}' の入力チェックを外しました")
+        self.refresh()
+        return None
+
     def edit_menu(self):
         """メニューバーを、字下げした文章の形で編集するダイアログを開く"""
         MenuDialog(self.root, menu.menu_to_text(self.doc.get("menu")), self.apply_menu_text)
@@ -966,6 +1002,76 @@ class MenuDialog:
             messagebox.showwarning("メニューバー", problem, parent=self.win)
             return
         self.win.destroy()
+
+
+class CheckDialog:
+    """部品の入力チェックを決めるダイアログ。OK で apply(欄の値) を呼び、
+    「チェックを外す」で apply(None) を呼ぶ。誤りの説明が返れば知らせて開いたままにする"""
+
+    def __init__(self, root, wd, apply):
+        self.apply = apply
+        usable = checks.RULES_FOR[wd["type"]]
+        form = checks.rules_to_form(wd.get("check"))
+        self.win = win = tk.Toplevel(root)
+        win.title(f"入力チェック（{wd['id']}）")
+        win.transient(root)
+        body = tk.Frame(win, padx=10, pady=8)
+        body.pack(fill="both", expand=True)
+        self.vars = {}
+        row = 0
+        if "required" in usable:
+            self.vars["required"] = tk.BooleanVar(win, value=form["required"])
+            tk.Checkbutton(
+                body, text="必須（空のままにできない）", variable=self.vars["required"]
+            ).grid(row=row, column=0, columnspan=2, sticky="w")
+            row += 1
+        fields = (
+            ("kind", "種類"),
+            ("min", "最小値"),
+            ("max", "最大値"),
+            ("min_len", "最小の文字数"),
+            ("max_len", "最大の文字数"),
+            ("pattern", "形式（正規表現）"),
+            ("name", "名前（エラーの文に使う）"),
+            ("message", "エラーの文（省略可）"),
+        )
+        for key, label in fields:
+            if key not in usable:
+                continue
+            tk.Label(body, text=label).grid(row=row, column=0, sticky="w", pady=1)
+            self.vars[key] = tk.StringVar(win, value=form[key])
+            if key == "kind":
+                values = ["", *checks.KINDS.values()]
+                field = ttk.Combobox(
+                    body, textvariable=self.vars[key], values=values, state="readonly", width=24
+                )
+            else:
+                field = tk.Entry(body, textvariable=self.vars[key], width=28)
+            field.grid(row=row, column=1, sticky="we", pady=1)
+            row += 1
+        hint = "最小値・最大値は、種類が整数か数のときに使えます。\n" if "min" in usable else ""
+        hint += "名前を空にすると、左隣（または上）のラベルの文字を使います。"
+        tk.Label(body, text=hint, justify="left", fg="#555").grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=(6, 0)
+        )
+        buttons = tk.Frame(win, padx=10, pady=8)
+        buttons.pack(fill="x")
+        tk.Button(buttons, text="キャンセル", width=10, command=win.destroy).pack(side="right")
+        tk.Button(buttons, text="OK", width=10, command=self.ok).pack(side="right", padx=6)
+        tk.Button(buttons, text="チェックを外す", command=self.remove).pack(side="left")
+        win.grab_set()
+
+    def _done(self, problem):
+        if problem:
+            messagebox.showwarning("入力チェック", problem, parent=self.win)
+            return
+        self.win.destroy()
+
+    def ok(self):
+        self._done(self.apply({k: v.get() for k, v in self.vars.items()}))
+
+    def remove(self):
+        self._done(self.apply(None))
 
 
 def add_menu_items(menu, items):

@@ -13,7 +13,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from hougan import errors, widgets
+from hougan import checks, errors, widgets
 
 # WSL で、Windows 側の既定のブラウザでページを開くコマンド（上から順に、あるものを使う）
 WSL_OPENERS = ("wslview", "explorer.exe")
@@ -67,6 +67,10 @@ class UI:
         # 閉じるときの確認: (文, 保存する関数 or None)。None なら確認しない
         self._close_confirm = None
         self._close_fns = []  # ui.on_close で登録した、閉じたときに呼ぶ関数
+        self._checks = {}  # 入力チェック: id -> 決まり（hougan.checks）
+        self._check_names = {}  # 入力チェックのエラーの文に使う、部品の名前
+        self._check_touched = set()  # 一度確かめた部品（直すとその場で赤い枠を外す）
+        self._check_bound = set()  # 入力チェックのためにイベントを結び付けた部品
         self._threads = set()  # ui.run_in_thread で動かしていて、まだ終わっていないスレッド
         self._stop = threading.Event()  # 閉じる合図（別スレッドから ui.is_closing() で見る）
         self._finish = None  # 別スレッドの終わりを待ったあとにする、閉じる処理の残り
@@ -169,6 +173,8 @@ class UI:
                 self._set(t, w, var, value)
         finally:
             self.quiet = False
+        if wid in self._checks:
+            checks.refresh(self, wid)
 
     @contextlib.contextmanager
     def _unlocked(self, t, w):
@@ -375,6 +381,8 @@ class UI:
             self._disabled.discard(wid)
         else:
             self._disabled.add(wid)
+        if wid in self._checks:
+            checks.refresh(self, wid)  # 使えなくした部品は確かめない（赤い枠を外す）
 
     def _open_tabs_of(self, wid):
         """wid を中に持つタブ部品で、wid のあるタブを選ぶ（外側のタブから順に）"""
@@ -385,6 +393,52 @@ class UI:
             for tab in w.tabs():
                 if path.startswith(f"{tab}."):
                     w.select(tab)
+
+    # --- 入力チェック ---------------------------------------------------------
+    def check(self, *ids, alert=True):
+        """入力チェックの決まり（エディタの「入力チェック...」・ui.set_check）に合うかを確かめる。
+        ids を省略すると、決まりのある部品すべて（使えなくした部品・隠した部品は除く）。
+        合わない欄は枠を赤くし、alert=True なら理由の一覧を出して、最初の欄にカーソルを移す。
+        すべて合えば True"""
+        problems = self.check_errors(*ids)
+        for wid in ids or self._checks:
+            if wid in self._checks:
+                self._check_touched.add(wid)
+                checks.refresh(self, wid)
+        if problems and alert:
+            self.alert(
+                "入力を確かめてください。\n\n" + "\n".join(f"・{m}" for m in problems.values()),
+                "入力チェック",
+            )
+            first = next(iter(problems))
+            try:
+                self.focus(first)
+            except (TypeError, tk.TclError):
+                pass
+        return not problems
+
+    def check_errors(self, *ids):
+        """入力チェックに合わない部品を {id: 理由の文} で返す（画面は変えない）。
+        ids を省略すると、決まりのある部品すべて"""
+        for wid in ids:
+            self._item(wid)
+        out = {}
+        for wid in ids or list(self._checks):
+            message = checks.error_of(self, wid)
+            if message:
+                out[wid] = message
+        return out
+
+    def set_check(self, wid, rules=None, **more):
+        """部品 wid の入力チェックの決まりを変える。rules（辞書）か、required=True のように書く。
+        どちらも無ければ（ui.set_check("id")）決まりを外す。
+        例: ui.set_check("phone", required=True, pattern=r"[0-9-]+")"""
+        t, _, _ = self._item(wid)
+        new = {**(rules or {}), **more}
+        problems = checks.rule_problems({"id": wid, "type": t, "check": new}) if new else []
+        if problems:
+            raise ValueError("\n".join(problems))
+        checks.attach(self, wid, new or None)
 
     # --- フォームの値をまとめて読み書きする ---------------------------------
     def values(self, *ids):

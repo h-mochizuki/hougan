@@ -7,6 +7,8 @@ def startup(ui):
 
 
 def on_ok(ui):
+    if not ui.check():  # 入力チェック（名前は必須・20 文字まで）に合わなければ、知らせて閉じない
+        return
     ui.close(ui.values())  # 入力内容 {"name": ...} を結果として返して閉じる
 
 
