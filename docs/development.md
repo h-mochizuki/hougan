@@ -34,12 +34,28 @@ uv run ruff format .   # コードの整形（README などの Markdown は対�
 UV_PROJECT_ENVIRONMENT=/tmp/venv311 uv run --managed-python --python 3.11 pytest
 ```
 
+## 変更履歴
+
+変更を main に入れるときは、`CHANGELOG.md` の「未リリース」の節に「追加」「修正」「その他」に分けて書き足します。
+利用する人から見て変わること（できるようになったこと・直った不具合）を書き、テストだけの変更などは書かなくてかまいません。
+
 ## CI
 
 main への push と pull request では、GitHub Actions（`.github/workflows/ci.yml`）で次が自動で実行されます。
 
 - 静的チェックと整形の確認（Linux の Python 3.15 で 1 回）
 - テスト: Linux は Python 3.11〜3.15 のすべて（仮想の画面 Xvfb を使う）、Windows と macOS は 3.11 と 3.15
+
+## 使っているものの更新（Dependabot）
+
+`.github/dependabot.yml` により、Dependabot が毎週月曜に次の新しい版を確かめ、あれば更新の pull request を出します。
+
+- GitHub Actions（`actions/checkout`・`astral-sh/setup-uv` など）
+- 開発用のパッケージ（pytest・ruff。`uv.lock` を書き換える）
+
+pull request には CI が走るので、通っていれば中身（変更点のリンク）を見てマージします。
+ruff の新しい版で静的チェックや整形の決まりが変わり、CI が失敗したときは、手元で `uv run ruff check --fix .` と
+`uv run ruff format .` をしてから、その pull request のブランチに直しを足します。
 
 ## リリース
 
@@ -48,10 +64,10 @@ main への push と pull request では、GitHub Actions（`.github/workflows/c
 
 1. **版番号を書き換える**: `pyproject.toml` の `version` を書き換えて、`uv lock` を実行する
    （`uv.lock` にも版番号が入っている。忘れると CI の `uv sync --locked` が失敗する）
-2. **変更履歴を書く**: `CHANGELOG.md` の先頭に `## 0.3.0（日付）` の節を足し、「追加」「修正」「その他」に分けて書く。
-   前の版からの変更は `git log --oneline v0.2.0..HEAD` で見られる
+2. **変更履歴を書く**: `CHANGELOG.md` の「未リリース」の見出しを `## 0.3.0（日付）` に変え、その上に空の「未リリース」の節を足す。
+   書き漏れが無いかは、前の版からの変更（`git log --oneline v0.2.0..HEAD`）と見比べて確かめる
 3. **確かめる**: `uv run pytest`。`tests/test_release.py` が、`pyproject.toml`・`uv.lock`・`CHANGELOG.md` の版がそろっているか、
-   `hougan --version` が同じ版を出すかを確かめる
+   `hougan --version` が同じ版を出すか、`CHANGELOG.md` の先頭が「未リリース」の節かを確かめる
 4. **main に入れる**: コミットして main に push し、CI が通るのを待つ
 5. **タグを付ける**: 注釈付きタグを付けて push する
 

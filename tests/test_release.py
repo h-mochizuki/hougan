@@ -36,3 +36,11 @@ def test_changelog_has_current_version():
     assert re.search(rf"^## {re.escape(project_version())}\b", changelog, re.M), (
         "CHANGELOG.md に今の版の節を書く"
     )
+
+
+def test_changelog_starts_with_unreleased():
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    first = re.search(r"^## (.+)$", changelog, re.M)
+    assert first and first.group(1) == "未リリース", (
+        "CHANGELOG.md の先頭に「## 未リリース」の節を置く（リリースのときも足し直す）"
+    )

@@ -1,0 +1,24 @@
+# 使っているものの新しい版を毎週確かめ、あれば更新の pull request を出す（docs/development.md）
+version: 2
+updates:
+  # .github/workflows/ci.yml の actions/checkout・astral-sh/setup-uv など
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Tokyo
+    groups:
+      actions:  # まとめて 1 つの pull request にする
+        patterns: ["*"]
+
+  # pyproject.toml / uv.lock の開発用パッケージ（pytest・ruff）
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Tokyo
+    groups:
+      dev:
+        patterns: ["*"]
