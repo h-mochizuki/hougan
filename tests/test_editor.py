@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, editor, screen
+from hougan import core, screen
+from hougan.editor import app as editor
+from hougan.editor import model
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -95,7 +97,7 @@ def test_duplicate_without_selection(ed):
     ed.sel_id = None
     ed.duplicate_selected()
     assert ed.msg.get() == "複製する部品を選んでください"
-    assert ed.undo_stack == []
+    assert ed.history.undo_stack == []
 
 
 # --- id を変えたときの handlers の書き換え --------------------------------
@@ -206,10 +208,10 @@ def test_grow_mark_shows_which_widgets_stretch(ed):
     button = next(w for w in p["widgets"] if w["type"] == "button")
     core.set_grow(p, "cols", [tabs["x"]])
     core.set_grow(p, "rows", [tabs["y"]])
-    assert ed.grow_mark(tabs) == "⤡"
+    assert model.grow_mark(p, tabs) == "⤡"
     core.set_grow(p, "cols", [])
     core.set_grow(p, "rows", [button["y"]])
-    assert ed.grow_mark(button) == ""  # ボタンは縦に伸びない
+    assert model.grow_mark(p, button) == ""  # ボタンは縦に伸びない
 
 
 def test_table_can_be_placed_and_gets_stub(ed, tmp_path):
@@ -227,54 +229,54 @@ def test_table_can_be_placed_and_gets_stub(ed, tmp_path):
 
 def test_zoom_changes_only_the_view(ed):
     cell = ed.doc["cell"]
-    assert ed.zoom_factor() == 1.0 and ed.vcell() == cell  # テストでは HOUGAN_SCALE=1
+    assert ed.grid.zoom_factor() == 1.0 and ed.grid.cell() == cell  # テストでは HOUGAN_SCALE=1
     before = json.dumps(ed.doc)
     ed.step_zoom(1)
-    assert ed.zoom == 1.25 and ed.vcell() == round(cell * 1.25)
+    assert ed.grid.zoom == 1.25 and ed.grid.cell() == round(cell * 1.25)
     assert "表示の倍率: 125%" in ed.msg.get()
-    assert json.dumps(ed.doc) == before and not ed.undo_stack  # レイアウトは変わらない
+    assert json.dumps(ed.doc) == before and not ed.history.undo_stack  # レイアウトは変わらない
     ed.set_zoom(2.0)
     ed.step_zoom(1)
-    assert ed.zoom == 2.5
+    assert ed.grid.zoom == 2.5
     ed.set_zoom(3.0)
     ed.step_zoom(1)  # いちばん大きい段階より上には行かない
-    assert ed.zoom == 3.0
+    assert ed.grid.zoom == 3.0
     ed.set_zoom(None)
-    assert ed.vcell() == cell
+    assert ed.grid.cell() == cell
 
 
 def test_zoomed_click_hits_same_cell(ed):
     ed.set_zoom(2.0)
     wd = ed.doc["panel"]["widgets"][0]
-    s = ed.vcell()
+    s = ed.grid.cell()
     ev = types.SimpleNamespace(x=wd["x"] * s + s // 2, y=wd["y"] * s + s // 2)
-    assert ed.pos(ev)[2:] == (wd["x"], wd["y"])
-    assert ed.hit(*ed.pos(ev)[2:]) is wd
+    assert ed.grid.pos(ev)[2:] == (wd["x"], wd["y"])
+    assert model.hit(ed.cur_panel(), *ed.grid.pos(ev)[2:]) is wd
 
 
 def test_zoom_scales_canvas_font(ed):
-    base = ed.base_font_size
+    base = ed.grid.base_font_size
     ed.set_zoom(2.0)
-    assert ed.canvas_font.cget("size") == base * 2
+    assert ed.grid.font.cget("size") == base * 2
     ed.set_zoom(None)
-    assert ed.canvas_font.cget("size") == base
+    assert ed.grid.font.cget("size") == base
 
 
 def test_auto_zoom_follows_env(ed, monkeypatch):
     monkeypatch.setenv(core.SCALE_ENV, "1.5")
-    assert ed.find_auto_zoom() == 1.5
+    assert ed.grid.find_auto_zoom() == 1.5
     monkeypatch.setenv(core.SCALE_ENV, "auto")
-    monkeypatch.setattr(ed.root, "winfo_fpixels", lambda _: 144.0)
-    assert ed.find_auto_zoom() == 1.5
+    monkeypatch.setattr(ed.canvas, "winfo_fpixels", lambda _: 144.0)
+    assert ed.grid.find_auto_zoom() == 1.5
 
 
 def test_ctrl_wheel_zooms(ed):
     ed.root.deiconify()  # 表示していない画面には、マウスのイベントが届かない
     ed.root.update()
     ed.canvas.event_generate("<Control-MouseWheel>", delta=120)
-    assert ed.zoom == 1.25
+    assert ed.grid.zoom == 1.25
     ed.canvas.event_generate("<Control-MouseWheel>", delta=-120)
-    assert ed.zoom == 1.0
+    assert ed.grid.zoom == 1.0
 
 
 def test_zoom_keys_are_bound(ed):

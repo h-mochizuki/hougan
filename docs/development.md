@@ -6,7 +6,11 @@
 src/hougan/    本体
   cli.py         コマンド hougan（edit / run）の入り口
   core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり・伸びる列と行・倍率の計算）
-  editor.py      エディタ
+  editor/        エディタ
+    app.py         本体（メニュー・マウスとキーの操作・ファイル）
+    grid.py        真ん中の方眼の描画と、表示の拡大・縮小
+    sidebar.py     左の部品の一覧と、右の欄
+    model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
   embed.py       既存の tkinter アプリに画面を出す入り口
 examples/      サンプル（sample.json とその動作 sample_handlers.py。settings / about はそこから開く画面。

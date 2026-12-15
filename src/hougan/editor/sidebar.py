@@ -1,0 +1,110 @@
+"""エディタの左右の欄: 左の部品の一覧と、右の「選択中の部品」「中身」「いま編集中のパネル」"""
+
+import tkinter as tk
+
+from hougan import core
+
+SELECT_TOOL = "▶ 選択・移動"  # 部品の一覧の先頭（置く部品ではなく、選択・移動に戻す）
+HINT = "#555"  # 説明の文字の色
+PROP_FIELDS = (
+    ("id", "id"),
+    ("文字", "text"),
+    ("x (左)", "x"),
+    ("y (上)", "y"),
+    ("横マス", "w"),
+    ("縦マス", "h"),
+)
+VAR_NAMES = (
+    "id", "text", "x", "y", "w", "h",  # 選択中の部品
+    "icols", "irows", "itab",  # 中身（パネル／タブ）
+    "pcols", "prows", "pgcols", "pgrows",  # いま編集中のパネル
+)  # fmt: skip
+
+
+def build_palette(parent, on_select):
+    """左の部品の一覧。選ぶと on_select(type) を呼ぶ（選択・移動なら None）"""
+    frame = tk.Frame(parent, padx=4)
+    tk.Label(frame, text="部品").pack()
+    lb = tk.Listbox(frame, exportselection=False, width=14, height=len(core.ORDER) + 1)
+    lb.insert("end", SELECT_TOOL)
+    for t in core.ORDER:
+        lb.insert("end", core.WIDGET_TYPES[t][0])
+    lb.selection_set(0)
+
+    def selected(_):
+        sel = lb.curselection()
+        if sel:
+            on_select(None if sel[0] == 0 else core.ORDER[sel[0] - 1])
+
+    lb.bind("<<ListboxSelect>>", selected)
+    lb.pack(fill="y")
+    return frame, lb
+
+
+def build_props(parent, ed):
+    """右の欄。入力欄は ed.vars に結び付け、ボタンは ed のメソッドを呼ぶ"""
+    v = ed.vars
+    frame = tk.Frame(parent, padx=6)
+
+    box = tk.LabelFrame(frame, text="選択中の部品")
+    box.pack(fill="x", pady=2)
+    for r, (label, key) in enumerate(PROP_FIELDS):
+        tk.Label(box, text=label).grid(row=r, column=0, sticky="e")
+        tk.Entry(box, textvariable=v[key], width=16).grid(row=r, column=1)
+    btns = tk.Frame(box)
+    btns.grid(row=len(PROP_FIELDS), column=0, columnspan=2, pady=2)
+    for text, command in (
+        ("適用", ed.apply_props),
+        ("削除", ed.delete_selected),
+        ("複製", ed.duplicate_selected),
+    ):
+        tk.Button(btns, text=text, command=command).pack(side="left", padx=2)
+    _hint(
+        box,
+        "選択肢・リスト・ラジオ・タブの文字、\n表の列見出しは「A,B,C」のように\nカンマ区切り。\n"
+        "数値入力・スライダーは「最小,最大」",
+        len(PROP_FIELDS) + 1,
+    )
+    tk.Button(box, text="動作を書く (Ctrl+E)", command=ed.write_handlers).grid(
+        row=len(PROP_FIELDS) + 2, column=0, columnspan=2, pady=2
+    )
+
+    ibox = tk.LabelFrame(frame, text="中身（パネル／タブ）")
+    ibox.pack(fill="x", pady=2)
+    tk.Label(ibox, text="タブ番号").grid(row=0, column=0, sticky="e")
+    tk.Spinbox(ibox, from_=1, to=99, width=5, textvariable=v["itab"], command=ed.update_props).grid(
+        row=0, column=1, sticky="w"
+    )
+    _fields(ibox, v, (("中の横マス", "icols"), ("中の縦マス", "irows")), start=1)
+    tk.Button(ibox, text="中身のサイズ適用", command=ed.apply_inner).grid(
+        row=3, column=0, columnspan=2
+    )
+    tk.Button(ibox, text="中を編集 (ダブルクリック)", command=ed.enter_selected).grid(
+        row=4, column=0, columnspan=2, pady=2
+    )
+
+    pbox = tk.LabelFrame(frame, text="いま編集中のパネル")
+    pbox.pack(fill="x", pady=2)
+    _fields(
+        pbox,
+        v,
+        (("横マス", "pcols"), ("縦マス", "prows"), ("伸びる列", "pgcols"), ("伸びる行", "pgrows")),
+    )
+    tk.Button(pbox, text="適用", command=ed.apply_panel_size).grid(row=4, column=0, columnspan=2)
+    _hint(
+        pbox,
+        "伸びる列・行は「3,10」のように\n0 始まりの番号をカンマ区切り。\n"
+        "方眼の右クリックでも切り替え",
+        5,
+    )
+    return frame
+
+
+def _fields(box, v, fields, start=0):
+    for r, (label, key) in enumerate(fields, start):
+        tk.Label(box, text=label).grid(row=r, column=0, sticky="e")
+        tk.Entry(box, textvariable=v[key], width=8).grid(row=r, column=1)
+
+
+def _hint(box, text, row):
+    tk.Label(box, text=text, justify="left", fg=HINT).grid(row=row, column=0, columnspan=2)
