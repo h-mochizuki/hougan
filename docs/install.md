@@ -15,6 +15,7 @@ uv python install
 ```
 
 システムの Python（Ubuntu の `/usr/bin/python3` など）を使う場合は、tkinter（Ubuntu なら `python3-tk`）も必要です。
+Windows で uv を使わない場合は、下の [Windows で uv を使わずに入れる](#windows-で-uv-を使わずに入れる) を見てください。
 
 `ModuleNotFoundError: No module named 'tkinter'` と出たら、uv の Python を使うよう
 `uv run --managed-python hougan run ...` のように実行するか、`.venv` を消してから `uv run` し直してください。
@@ -42,6 +43,38 @@ uvx --from git+https://github.com/h-mochizuki/hougan.git hougan edit
 
 入っている版は `hougan --version`（uv なら `uv run hougan --version`）で確かめられます。
 Python のプログラムから画面を出す方法は [Python から使う](python.md) を見てください。
+
+## Windows で uv を使わずに入れる
+
+python.org の Python と、Python に付いている pip だけで入れられます。
+hougan は tkinter のほかに使うパッケージが無いので、入れるのは hougan だけです。
+
+1. **Python 3.11 以上を入れる**: [python.org](https://www.python.org/downloads/windows/) のインストーラーを使います。
+   「Customize installation」の「tcl/tk and IDLE」（tkinter）にはチェックを入れたままにします（既定で入っています）
+2. **PowerShell で、作業用のフォルダに仮想環境を作って入れる**:
+
+   ```powershell
+   py -m venv .venv
+   .venv\Scripts\Activate.ps1
+   pip install https://github.com/h-mochizuki/hougan/archive/refs/tags/v0.2.1.zip
+   ```
+
+3. **使う**:
+
+   ```powershell
+   hougan edit                    # エディタ
+   hougan run screens\main.json   # 実行
+   ```
+
+- 仮想環境（`.venv`）は無くても動きますが、ほかのパッケージと混ざらないよう作るのがおすすめです。
+  次に PowerShell を開いたときは、`.venv\Scripts\Activate.ps1` をしてから `hougan` を使います
+- `Activate.ps1` が「このシステムではスクリプトの実行が無効になっている」と止められたら、
+  先に `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を実行します
+- `hougan` が見つからないときは、`py -m hougan edit` のようにしても同じです
+- 上の zip の形なら Git は要りません。Git が入っていれば `pip install git+https://github.com/h-mochizuki/hougan.git@v0.2.1` でも同じです
+- 入れるときはインターネットが要ります。pip が組み立て用のパッケージ（`uv_build`。uv そのものではない）を
+  PyPI から取ってきて使います。組み立てが終われば残りません
+- 最新にする・版を変えるときは、URL の版（`v0.2.1`）を変えて、`pip install --force-reinstall --no-deps` で入れ直します
 
 ## 最新にする・版を固定する
 
