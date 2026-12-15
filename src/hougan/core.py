@@ -7,6 +7,7 @@
   {"id": "name", "type": "entry", "text": "", "x": 2, "y": 0, "w": 5, "h": 1}
   type が "panel" の部品は "panel": {...} を持つ（中身は別パネル）
   type が "tabs" の部品は "tabs": [{"title": "...", "panel": {...}}, ...] を持つ
+  type が "custom"（自由枠）の部品は、中身を handlers の build_<id>(ui, frame) で作る
 x, y, w, h はすべて「マス」単位。
 """
 
@@ -32,6 +33,7 @@ WIDGET_TYPES = {
     "scale": ("スライダー", 3, 1, "0,100"),
     "panel": ("パネル", 3, 3, ""),
     "tabs": ("タブ", 4, 4, "タブ1,タブ2"),
+    "custom": ("自由枠", 2, 2, ""),
 }
 ORDER = list(WIDGET_TYPES)
 
@@ -366,9 +368,34 @@ def handlers_path(layout_path):
     return own
 
 
+def handler_name(wd):
+    """部品 wd のために handlers に書く関数の名前。自由枠は build_<id>、操作で呼ばれる部品は
+    on_<id>。どちらでもない（書く関数が無い）部品は None"""
+    if wd["type"] == "custom":
+        return "build_" + wd["id"]
+    if wd["type"] in EVENTS:
+        return "on_" + wd["id"]
+    return None
+
+
+def custom_stub(wid):
+    """自由枠 wid 用の build_<id>(ui, frame) のひな形"""
+    return (
+        f"def build_{wid}(ui, frame):\n"
+        "    # 自由枠: 画面を作るときに 1 回呼ばれる。\n"
+        "    # frame（tk.Frame）の中に、tkinter の部品を自由に置く\n"
+        "    # 例: ファイルの先頭に import tkinter as tk と書き、\n"
+        '    #     tk.Label(frame, text="こんにちは").pack(fill="both", expand=True)\n'
+        "    # 戻り値に get() と set(値) があれば、ui.get / ui.set で読み書きできる\n"
+        "    pass\n"
+    )
+
+
 def handler_stub(wd):
-    """部品 wd 用の on_<id>(ui) のひな形（関数1つ分の文字列）"""
+    """部品 wd 用の on_<id>(ui)（自由枠なら build_<id>(ui, frame)）のひな形（関数1つ分の文字列）"""
     wid, t = wd["id"], wd["type"]
+    if t == "custom":
+        return custom_stub(wid)
     name = WIDGET_TYPES[t][0]
     text = wd.get("text", "")
     shown = f"「{text}」" if text and t in ("button", "checkbox") else ""
@@ -386,8 +413,9 @@ def handler_stub(wd):
 
 
 def add_handler_stubs(path, widgets):
-    """handlers ファイル path に、まだ無い on_<id>(ui) のひな形を書き足す（無ければ作る）。
-    操作で呼ばれない部品は対象外。(追加した関数名のリスト, 既にあった関数名のリスト) を返す。"""
+    """handlers ファイル path に、まだ無い on_<id>(ui)（自由枠は build_<id>(ui, frame)）の
+    ひな形を書き足す（無ければ作る）。書く関数が無い部品は対象外。
+    (追加した関数名のリスト, 既にあった関数名のリスト) を返す。"""
     exists = os.path.exists(path)
     if exists:
         with open(path, encoding="utf-8") as f:
@@ -399,12 +427,12 @@ def add_handler_stubs(path, widgets):
             "ui.get(id) で値を読み、ui.set(id, 値) で書く。\n"
             '詳しくは docs/handlers.md を参照。"""\n'
         )
-    defined = set(re.findall(r"^def (on_\w+)\s*\(", src, re.MULTILINE))
+    defined = set(re.findall(r"^def ((?:on|build)_\w+)\s*\(", src, re.MULTILINE))
     added, already = [], []
     for wd in widgets:
-        if wd["type"] not in EVENTS:
+        fname = handler_name(wd)
+        if fname is None:
             continue
-        fname = "on_" + wd["id"]
         if fname in defined:
             already.append(fname)
             continue
@@ -460,23 +488,27 @@ def duplicate_widget(doc, panel, wd):
 
 # ---------------------------------------------------------------- id の変更を handlers に反映
 # 部品の id を書く ui のメソッド（ui.get("id") など）
-ID_METHODS = ("get", "set", "set_items", "items_of", "values")
+ID_METHODS = (
+    "get", "set", "set_items", "items_of", "selected_index", "values", "enable", "disable",
+    "is_enabled", "show", "hide", "is_shown", "focus", "custom",
+)  # fmt: skip
 
 
 def rename_id_in_source(src, old, new):
     """handlers のソース src の中で、部品の id old を new に書き換える。
-    書き換えるのは関数名 on_<old> と on_<old>_change など（呼び出し・参照も含む）と、
+    書き換えるのは関数名 on_<old> と on_<old>_change など、自由枠の build_<old>
+    （呼び出し・参照も含む）と、
     ui.get("old") のような ui のメソッドの最初の引数の id だけ
     （ほかの文字列や辞書のキーには触れない）。
     (新しいソース, 関数名を書き換えた数, ui の呼び出しを書き換えた数) を返す。"""
     extra = "|".join("_" + ev for ev in EXTRA_EVENTS)
-    func = re.compile(rf"\bon_{re.escape(old)}((?:{extra})?)\b")  # on_<id>_change なども
-    src, n_func = func.subn(lambda m: f"on_{new}{m.group(1)}", src)
+    func = re.compile(rf"\b(on|build)_{re.escape(old)}((?:{extra})?)\b")  # on_<id>_change なども
+    src, n_func = func.subn(lambda m: f"{m.group(1)}_{new}{m.group(2)}", src)
     call = re.compile(rf"(\bui\.(?:{'|'.join(ID_METHODS)})\(\s*)([\"']){re.escape(old)}\2")
     src, n_call = call.subn(lambda m: f"{m.group(1)}{m.group(2)}{new}{m.group(2)}", src)
     return src, n_func, n_call
 
 
 def defines_handler(src, wid):
-    """src に def on_<wid>( があるか"""
-    return re.search(rf"^def on_{re.escape(wid)}\s*\(", src, re.MULTILINE) is not None
+    """src に def on_<wid>( か def build_<wid>( があるか"""
+    return re.search(rf"^def (?:on|build)_{re.escape(wid)}\s*\(", src, re.MULTILINE) is not None

@@ -24,6 +24,7 @@ COLORS = {
     "scale": "#cdeeea",
     "panel": "#dddddd",
     "tabs": "#d9d4c7",
+    "custom": "#e4f2d0",
 }
 HANDLE = 10  # 右下のリサイズ用つまみ(px、倍率 1 のとき)
 GROW_COL_BG = "#dcecff"  # 伸びる列の背景

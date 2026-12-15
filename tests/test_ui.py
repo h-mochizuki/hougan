@@ -20,6 +20,9 @@ EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 def root(make_root):
     r = make_root()
     r.withdraw()
+    # 最初の update は、ほかのテストで Tk を何度も作ったあとだと 200ms ほどかかることがある。
+    # タイマーの回数を数えるテストがその分遅れないよう、ここで済ませておく
+    r.update()
     yield r
     try:
         r.destroy()

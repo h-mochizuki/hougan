@@ -31,17 +31,19 @@ def load_handlers(layout_path, explicit=None):
 def check_handlers(handlers, doc):
     """handlers の on_<id> のうち、呼ばれないもの（レイアウトに無い id を指している、
     その部品では起きない操作を指している）を文章のリストで返す"""
-    if handlers is None:
-        return []
-    names = [n for n in vars(handlers) if n.startswith("on_") and callable(getattr(handlers, n))]
+    names = [
+        n
+        for n in (vars(handlers) if handlers is not None else ())
+        if n.startswith(("on_", "build_")) and callable(getattr(handlers, n))
+    ]
     return check_handler_names(names, doc)
 
 
 def check_handlers_file(path, doc):
     """handlers ファイル path を（実行せずに）読み、check_handlers と同じことを調べる。
-    エディタで保存するときに使う。ファイルが無ければ []、文法エラーならそのことを返す"""
+    エディタで保存するときに使う。文法エラーならそのことを返す"""
     if not os.path.exists(path):
-        return []
+        return check_handler_names([], doc)  # 自由枠があれば、build_<id> が無いことを知らせる
     name = os.path.basename(path)
     try:
         with open(path, encoding="utf-8") as f:
@@ -53,17 +55,32 @@ def check_handlers_file(path, doc):
     names = [
         node.name
         for node in tree.body
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("on_")
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.name.startswith(("on_", "build_"))
     ]
     return check_handler_names(names, doc)
 
 
 def check_handler_names(names, doc):
-    """on_ で始まる関数名 names のうち、呼ばれないものを文章のリストで返す"""
+    """on_ / build_ で始まる関数名 names のうち、呼ばれないものと、
+    自由枠なのに build_<id> が無いものを文章のリストで返す"""
     types = {wd["id"]: wd["type"] for wd in core.all_widgets(doc["panel"])}
     ids = list(types)
     problems = []
     for name in sorted(set(names)):
+        if name.startswith("build_"):
+            wid = name[len("build_") :]
+            if wid not in types:
+                problems.append(
+                    f"{name}: id '{wid}' の部品がレイアウトにありません"
+                    + errors.did_you_mean(wid, ids)
+                )
+            elif types[wid] != "custom":
+                kind = core.WIDGET_TYPES[types[wid]][0]
+                problems.append(
+                    f"{name}: '{wid}' は{kind}なので呼ばれません（build_ は自由枠だけ）"
+                )
+            continue
         wid, event = core.split_handler_name(name, ids)
         if wid is None:
             wid = name[len("on_") :]
@@ -83,6 +100,9 @@ def check_handler_names(names, doc):
                 f"{name}: '{wid}' は{core.WIDGET_TYPES[types[wid]][0]}なので呼ばれません"
                 f"（_{event} は {usable} だけ）"
             )
+    for wid, t in types.items():
+        if t == "custom" and f"build_{wid}" not in names:
+            problems.append(f"自由枠 '{wid}' の中身を作る build_{wid}(ui, frame) がありません")
     return problems
 
 
@@ -180,6 +200,7 @@ def open_window(
     frame = tk.Frame(win, width=W, height=H)
     frame.place(x=0, y=0, relwidth=1, relheight=1)
     build_panel(frame, p, cell, ui, handlers)
+    ui._run_builders()  # 自由枠の中身を作る
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
     problems = core.validate(doc) + check_handlers(handlers, doc)

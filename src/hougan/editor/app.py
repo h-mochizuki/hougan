@@ -659,20 +659,22 @@ class Editor:
         if n_func + n_call == 0:
             return
         name = os.path.basename(path)
+        wd = model.find(self.cur_panel(), new_id)
+        pre = "build_" if wd and wd["type"] == "custom" else "on_"  # 自由枠は build_<id>
         if core.defines_handler(src, new_id) and core.defines_handler(src, old_id):
             self.err(
-                f"{name} に on_{new_id} が既にあるため、書き換えませんでした。\n"
-                f"on_{old_id} は手で直してください。"
+                f"{name} に {pre}{new_id} が既にあるため、書き換えませんでした。\n"
+                f"{pre}{old_id} は手で直してください。"
             )
             return
         if not messagebox.askyesno(
             "handlers も直しますか？",
             f"{name} の中の id '{old_id}' を '{new_id}' に書き換えますか？\n\n"
-            f"・関数名 on_{old_id}（呼び出しを含む）: {n_func} か所\n"
+            f"・関数名 {pre}{old_id}（呼び出しを含む）: {n_func} か所\n"
             f'・ui.get("{old_id}") などの id: {n_call} か所',
             parent=self.root,
         ):
-            self.msg.set(f"{name} は書き換えませんでした（実行すると on_{old_id} が警告されます）")
+            self.msg.set(f"{name} は書き換えませんでした（実行すると {pre}{old_id} を警告します）")
             return
         with open(path, "w", encoding="utf-8") as f:
             f.write(new_src)

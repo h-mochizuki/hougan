@@ -5,7 +5,7 @@ import os
 import queue
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from hougan import errors, widgets
 
@@ -35,6 +35,7 @@ class UI:
         self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
         self.outer = {}  # id -> 部品のいちばん外側の tkウィジェット（画面に置いているもの）
         self._disabled = set()  # ui.disable で使えなくしている部品の id
+        self._builders = []  # 自由枠の (id, build_<id>)。画面の部品がそろってから呼ぶ
         self.quiet = False  # ui.set で値を入れている間は True（その間は on_<id> を呼ばない）
         self.timers = {}  # 番号 -> [関数, tkのafter id]
         self._next_tid = 1
@@ -62,8 +63,33 @@ class UI:
             raise errors.NoValueError(wid, t, method)
         return t, w, var
 
+    def _run_builders(self):
+        """自由枠の build_<id>(ui, frame) を、置いた順に呼ぶ
+        （画面の部品がそろったあと、startup の前）。
+        戻り値は ui.custom(id) で取り出せ、get() / set(値) があれば ui.get / ui.set が使う"""
+        builders, self._builders = self._builders, []
+        for wid, fn in builders:
+            frame = self.items[wid][1]
+            try:
+                obj = fn(self, frame)
+            except Exception as e:
+                errors.report_error(self.root, fn.__name__, e)
+                continue
+            self.items[wid] = ("custom", frame, obj)
+
+    def custom(self, wid):
+        """自由枠の build_<id> が返したもの（何も返さなかったときは、枠の tk.Frame）"""
+        t, w, obj = self._item(wid)
+        if t != "custom":
+            raise TypeError(f"ui.custom は自由枠だけで使えます（'{wid}' は {t}）")
+        return w if obj is None else obj
+
     def get(self, wid):
         t, w, var = self._valued_item(wid, "get")
+        if t == "custom":
+            if not callable(getattr(var, "get", None)):
+                raise errors.CustomValueError(wid, "get")
+            return var.get()
         if t in ("entry", "display", "combobox", "radio"):
             return var.get()
         if t == "spinbox":
@@ -90,6 +116,11 @@ class UI:
 
     def set(self, wid, value):
         t, w, var = self._valued_item(wid, "set")
+        if t == "custom":
+            if not callable(getattr(var, "set", None)):
+                raise errors.CustomValueError(wid, "set")
+            var.set(value)
+            return
         self.quiet = True
         try:
             with self._unlocked(t, w):
@@ -232,7 +263,9 @@ class UI:
             )
         self._open_tabs_of(wid)
         target = w
-        if t == "listbox":
+        if t == "custom":  # build_<id> が返したものがカーソルを受けられれば、そこへ
+            target = var if callable(getattr(var, "focus_set", None)) else w
+        elif t == "listbox":
             target = w.listbox
         elif t == "table":
             target = w.tree
@@ -274,6 +307,8 @@ class UI:
                 b.configure(state=state)
         elif t == "progress":
             w.state(["!disabled"] if on else ["disabled"])
+        elif t == "custom":  # 中に置かれた tkinter の部品を、変えられるものだけ変える
+            _set_state_deep(w, on)
         elif t not in ("panel", "tabs"):  # パネル／タブ自体は変えるものが無い（中の部品を変える）
             w.configure(state=state)
         if on:
@@ -294,9 +329,14 @@ class UI:
     # --- フォームの値をまとめて読み書きする ---------------------------------
     def values(self, *ids):
         """部品の値を {id: 値} でまとめて返す。
-        id を省略すると、入力する部品（入力欄・複数行入力・チェック・選択肢・リスト）すべて"""
+        id を省略すると、入力する部品（入力欄・複数行入力・チェック・選択肢・リストなど）と、
+        build_<id> の戻り値に get() がある自由枠すべて"""
         if not ids:
-            ids = [wid for wid, (t, _, _) in self.items.items() if t in INPUT_TYPES]
+            ids = [
+                wid
+                for wid, (t, _, obj) in self.items.items()
+                if t in INPUT_TYPES or (t == "custom" and callable(getattr(obj, "get", None)))
+            ]
         return {wid: self.get(wid) for wid in ids}
 
     def set_values(self, values):
@@ -522,3 +562,17 @@ def wait_modal(owner, child):
 
 def _report_from_thread(ui, where, exc):
     errors.report_error(ui.root, where, exc)
+
+
+def _set_state_deep(widget, on):
+    """widget の中の tkinter の部品すべてを、使える／使えない状態にする
+    （state を持たない部品は飛ばす）"""
+    for child in widget.winfo_children():
+        try:
+            if isinstance(child, ttk.Widget):
+                child.state(["!disabled"] if on else ["disabled"])
+            else:
+                child.configure(state="normal" if on else "disabled")
+        except tk.TclError:
+            pass  # Frame など、state を持たない部品
+        _set_state_deep(child, on)

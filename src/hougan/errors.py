@@ -33,6 +33,16 @@ class NoValueError(TypeError):
         )
 
 
+class CustomValueError(TypeError):
+    """自由枠に ui.get / ui.set を使ったが、build_<id> の戻り値に get() / set(値) が無いとき"""
+
+    def __init__(self, wid, method):
+        super().__init__(
+            f"'{wid}' は自由枠で、build_{wid} の戻り値に {method}() がありません"
+            f"（ui.{method} を使うには、{method} を持つものを build_{wid} から返してください）"
+        )
+
+
 def did_you_mean(name, candidates):
     close = difflib.get_close_matches(name, candidates, n=1)
     return f"（もしかして '{close[0]}'？）" if close else ""

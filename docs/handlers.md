@@ -39,6 +39,7 @@ handlers の中でエラーが起きたときや、id の書き間違い（`on_g
 | 関数 | 呼ばれるとき | 戻り値 |
 |---|---|---|
 | `on_<部品id>(ui)` | その部品を操作したとき（下の表） | なし |
+| `build_<部品id>(ui, frame)` | 自由枠の中身を作るとき（画面の部品がそろったあと、`startup` の前に 1 回） | 任意（下の「自由枠」） |
 | `startup(ui)` | 画面ができた直後に 1 回 | なし |
 | `shutdown(ui)` | × ボタンや `ui.close()` で閉じるとき | `False` を返すと閉じるのを取りやめる |
 
@@ -169,6 +170,33 @@ def on_send(ui):
 時間のかかる処理の間ボタンを押せなくする例は examples/sample_handlers.py の `on_sb1`
 （`ui.disable` して、`done` で `ui.enable` する）。`work` でエラーが起きると `done` は呼ばれないので、
 そのときも戻したいなら、`work` の中でエラーを受け止めて `done` に知らせる。
+
+### 自由枠に好きな部品を置く
+
+自由枠（custom）は、方眼の上では場所だけを決めておき、中身を Python（tkinter）で自由に作る部品です。
+動画・グラフ・お絵描き・自作の部品など、hougan に無いものを画面に置くのに使います。
+
+```python
+import tkinter as tk
+
+
+def build_memo(ui, frame):                        # 自由枠 memo の中身を作る
+    canvas = tk.Canvas(frame, bg="white")         # frame（tk.Frame）の中に、好きな部品を置く
+    canvas.pack(fill="both", expand=True)         # 枠いっぱいに広げる
+    return canvas                                 # 返したものは ui.custom("memo") で取り出せる
+```
+
+- `build_<id>(ui, frame)` は、画面のほかの部品がすべてできてから呼ばれる（中で `ui.get` などを使ってよい）。
+  エディタで自由枠を選んで「動作を書く」（Ctrl+E）と、ひな形ができる
+- `ui.custom(id)` で、`build_<id>` が返したものを取り出せる（何も返さなければ、枠の `tk.Frame`）
+- 返したものに `get()` / `set(値)` があれば、`ui.get(id)` / `ui.set(id, 値)` がそれを呼ぶ（`ui.values()` にも入る）。
+  無いのに `ui.get` / `ui.set` を使うとエラーになる
+- 位置・大きさ・伸びる列と行・`ui.hide` / `ui.show` は、ほかの部品と同じように効く。
+  `ui.disable` は、中に置いた tkinter の部品のうち、使えない状態にできるもの（`state` を持つもの）を変える。
+  `ui.focus` は、返したものに `focus_set()` があればそこへ、無ければ枠へカーソルを移す
+- `build_<id>` が無い自由枠や、自由枠でない部品を指す `build_<id>` は、画面を開くときとエディタで保存するときに警告する
+- 例は examples/custom_handlers.py（`uv run hougan run examples/custom.json`）。tk.Canvas の時計と、
+  `get()` / `set(値)` を持つ星の評価の部品
 
 ## 4. 画面を閉じる
 

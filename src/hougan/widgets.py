@@ -323,6 +323,13 @@ def make_widget(parent, wd, cell, ui, handlers):
             sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))
             w.add(sa, text=tab["title"])
             build_panel(sa.inner, sub, cell, ui, handlers)
+    elif t == "custom":
+        # 中身は handlers の build_<id>(ui, frame) が作る。ほかの部品がそろってから呼ぶよう、
+        # ここでは覚えておくだけ（screen.open_window が ui._run_builders で呼ぶ）
+        w = tk.Frame(parent)
+        fn = getattr(handlers, f"build_{wid}", None) if handlers else None
+        if fn:
+            ui._builders.append((wid, fn))
     else:
         raise ValueError(f"未対応の部品: {t}")
 

@@ -167,9 +167,9 @@ def grow_problem(gx, gy, cols, rows):
 
 def stub_problem(wd):
     """部品 wd に動作のひな形を書けるか。書けるなら None"""
-    if wd["type"] in core.EVENTS:
+    if wd["type"] in core.EVENTS or wd["type"] == "custom":
         return None
-    names = "・".join(core.WIDGET_TYPES[t][0] for t in core.EVENTS)
+    names = "・".join(core.WIDGET_TYPES[t][0] for t in [*core.EVENTS, "custom"])
     return (
         f"{core.WIDGET_TYPES[wd['type']][0]}は操作で呼ばれる動作がありません。\n"
         f"動作を書けるのは {names} です。"
@@ -315,9 +315,10 @@ def align(panel, ids, how):
 # ---------------------------------------------------------------- Tab キーで移る順番
 # 実行したとき Tab キーで止まる部品（Tk は部品を作った順、つまりレイアウトの widgets の順に回る）。
 # ラベル・表示欄・進捗バーには止まらない。パネルは枠には止まらず、その順番の所で中の部品を回る
+# （自由枠も同じ。中に置いた tkinter の部品を回る）
 TAB_TYPES = (
     "button", "entry", "checkbox", "combobox", "listbox", "table", "text", "radio", "spinbox",
-    "scale", "tabs", "panel",
+    "scale", "tabs", "panel", "custom",
 )  # fmt: skip
 TAB_MOVES = {
     "first": "最初にする",

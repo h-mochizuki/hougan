@@ -1,0 +1,73 @@
+{
+  "title": "自由枠の例",
+  "cell": 32,
+  "panel": {
+    "cols": 16,
+    "rows": 8,
+    "widgets": [
+      {
+        "id": "title",
+        "type": "label",
+        "text": "自由枠の中身は handlers の build_<id>(ui, frame) で作ります",
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 1
+      },
+      {
+        "id": "clock",
+        "type": "custom",
+        "text": "",
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "stars",
+        "type": "custom",
+        "text": "",
+        "x": 7,
+        "y": 1,
+        "w": 8,
+        "h": 2
+      },
+      {
+        "id": "show",
+        "type": "button",
+        "text": "評価を表示",
+        "x": 7,
+        "y": 3,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "reset",
+        "type": "button",
+        "text": "リセット",
+        "x": 11,
+        "y": 3,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "out",
+        "type": "display",
+        "text": "",
+        "x": 7,
+        "y": 4,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lock",
+        "type": "checkbox",
+        "text": "評価を固定する",
+        "x": 7,
+        "y": 5,
+        "w": 6,
+        "h": 1
+      }
+    ]
+  }
+}

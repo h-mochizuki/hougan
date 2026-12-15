@@ -422,3 +422,22 @@ def test_tab_numbers_hidden_by_default(ed):
     tab_editor(ed)
     ed.redraw()
     assert "1" not in canvas_texts(ed)
+
+
+def test_write_handlers_for_custom_and_save_warns_missing_build(ed, tmp_path):
+    ed.new()
+    ed.path = str(tmp_path / "screen.json")
+    wd = core.make_widget(ed.doc, "custom", 0, 0, 3, 3)
+    ed.cur_panel()["widgets"].append(wd)
+    ed.save()
+    assert ed.warnings and "build_custom1(ui, frame) がありません" in ed.warnings[0]
+
+    ed.warnings.clear()
+    ed.sel_id = "custom1"
+    ed.write_handlers()
+    src = (tmp_path / "screen_handlers.py").read_text(encoding="utf-8")
+    assert "def build_custom1(ui, frame):" in src
+    assert "build_custom1 を追加しました" in ed.msg.get()
+    ed.save()
+    assert ed.warnings == []
+    assert ed.msg.get().startswith("保存しました: ")

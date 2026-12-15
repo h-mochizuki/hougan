@@ -39,6 +39,7 @@ uv run hougan edit examples/sample.json    # サンプルをエディタで開�
 | `examples/sample.json` | あいさつ・リストへの追加・タイマー・重い処理・別の画面を開く・入力内容の保存と読み込み |
 | `examples/widgets.json` | ラジオ・数値入力・スライダーと、入力中・ダブルクリックのイベント |
 | `examples/grow.json` | ウィンドウを広げると伸びる画面と、表（テーブル） |
+| `examples/custom.json` | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
 
 ### 3. 自分の画面を作る
 

@@ -19,6 +19,11 @@
 - 表示欄やラベルなど、操作しても呼ばれない部品の `on_<id>` も、画面を開くときに警告するようにした
 - エディタに「Tab の順番」メニューを追加した。部品に Tab キーで移る順番の番号を出し、
   選んだ部品の順番を変える・位置の順に並べ直す（[エディタの使い方](docs/editor.md#tab-キーで移る順番)）
+- 「自由枠（custom）」部品を追加した。中身は handlers の `build_<id>(ui, frame)` で、tkinter の部品を自由に置いて作る。
+  戻り値は `ui.custom(id)` で取り出せ、`get()` / `set(値)` があれば `ui.get` / `ui.set` で読み書きできる
+  （[handlers の書き方](docs/handlers.md#自由枠に好きな部品を置く)、例は examples/custom.json）
+- エディタで部品の id を変えたとき、handlers の `ui.disable("id")`・`ui.focus("id")`・`ui.selected_index("id")` なども
+  書き換えるようにした
 - handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`
   （と `ui.is_enabled` / `ui.is_shown`）、ウィンドウのタイトルを変える `ui.set_title` を追加した
   （[handlers の書き方](docs/handlers.md#使えなくする隠すカーソルを移す)）。
