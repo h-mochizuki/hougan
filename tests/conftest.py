@@ -1,5 +1,6 @@
 """テスト全体の設定"""
 
+import gc
 import os
 import sys
 import time
@@ -12,6 +13,15 @@ from hougan import core
 
 # CI のように画面があるはずの環境では 1 にして、Tk を作れないときにスキップせず失敗にする
 NEED_DISPLAY_ENV = "HOUGAN_TEST_NEED_DISPLAY"
+
+
+@pytest.fixture(autouse=True)
+def collect_on_main_thread():
+    """テストのあと、壊した Tk の部品や変数をメインスレッドで片付ける。
+    残しておくと、次のテストの別スレッド（ui.run_in_thread）でガベージコレクションが走ったときに
+    そこで片付けられ、Tcl が別スレッドから呼ばれて Python ごと落ちることがある"""
+    yield
+    gc.collect()
 
 
 @pytest.fixture(autouse=True)
