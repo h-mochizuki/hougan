@@ -17,7 +17,8 @@ INPUT_TYPES = ("entry", "text", "checkbox", "combobox", "listbox", "radio", "spi
 class UI:
     """1つの画面（ウィンドウ）に対応する、handlers 向けの窓口。
 
-    root: その画面のウィンドウ（メイン画面は tk.Tk、ui.open で開いた画面は tk.Toplevel）
+    root: その画面のウィンドウ（メイン画面は tk.Tk、ui.open で開いた画面は tk.Toplevel。
+          hougan.embed で既存のアプリに出した画面は tk.Frame か tk.Toplevel）
     data: ui.open / ui.open_modal で渡された値（メイン画面は runner.run の data。省略すると None）
     """
 
@@ -39,6 +40,7 @@ class UI:
         self._posted = queue.Queue()  # 別スレッドからの依頼: (関数, 引数)
         self._poll_id = None
         self._poll()
+        root.bind("<Destroy>", self._destroyed, add="+")
 
     # --- 部品 ---------------------------------------------------------------
     def _item(self, wid):
@@ -191,14 +193,7 @@ class UI:
         """別の画面を開き、閉じるまで待つ（モーダル: その間この画面は操作できない）。
         開いた画面が ui.close(結果) で渡した結果を返す（× で閉じたときは None）。"""
         child = self._open_child(layout, data)
-        if not child._closed:  # startup の中で閉じられることもある
-            child.root.transient(self.root)
-            try:
-                child.root.wait_visibility()
-                child.root.grab_set()  # ほかの画面の操作を止める
-            except tk.TclError:
-                pass
-            self.root.wait_window(child.root)
+        wait_modal(self.root, child)
         return child.result
 
     def _open_child(self, layout, data):
@@ -243,6 +238,19 @@ class UI:
         if self._on_close and not (self.parent and self.parent._closing):
             self._on_close(result)
         return True
+
+    def _destroyed(self, event):
+        """ui.close を通らずにウィンドウが消えたとき（埋め込んだ先のアプリが destroy した など）の
+        後片付け。shutdown はもう呼べない（部品が消えている）ので、タイマーと
+        別スレッドからの依頼の確認を止めるだけ"""
+        if str(event.widget) != str(self.root) or self._closed:
+            return  # 中の部品が消えた / ui.close で閉じた
+        self._closed = True
+        self.cancel_all()
+        if self._poll_id is not None:
+            self.root.after_cancel(self._poll_id)
+        if self.parent and self in self.parent.children:
+            self.parent.children.remove(self)
 
     def _call(self, fn, *args):
         """画面側で fn(ui, *args) を呼ぶ。エラーはダイアログで知らせる"""
@@ -319,6 +327,20 @@ class UI:
                 break
             self._call(fn, *args)
         self._poll_id = self.root.after(POLL_MS, self._poll)
+
+
+def wait_modal(owner, child):
+    """child の画面を owner（ウィジェット）のウィンドウの手前に出し、閉じるまで待つ。
+    その間、ほかの画面は操作できない。"""
+    if child._closed:  # startup の中で閉じられることもある
+        return
+    child.root.transient(owner.winfo_toplevel())
+    try:
+        child.root.wait_visibility()
+        child.root.grab_set()  # ほかの画面の操作を止める
+    except tk.TclError:
+        pass
+    owner.wait_window(child.root)
 
 
 def _report_from_thread(ui, where, exc):

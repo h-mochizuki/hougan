@@ -8,6 +8,7 @@ docs/handlers.md を参照。
 
 モジュールの分担:
   runner   実行側の入り口（このファイル。コマンド hougan run は cli から呼ぶ）
+  embed    既存の tkinter アプリに画面を出す入り口
   screen   画面を1つ開く（レイアウト読み込み・handlers の読み込みと検査・startup）
   ui       handlers 向けの窓口 UI（値の読み書き・画面の開閉・タイマー・別スレッド）
   widgets  部品を tkinter のウィジェットとして組み立てる

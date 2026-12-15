@@ -182,7 +182,7 @@ def show(ui, result):                       # 終わったら画面側で呼ば�
 
 | 属性 | 説明 |
 |---|---|
-| `ui.root` | その画面の tkinter のウィンドウ（メイン画面は `tk.Tk`、9 で開いた画面は `tk.Toplevel`）。上の機能で足りないときに tkinter を直接使う |
+| `ui.root` | その画面の tkinter のウィンドウ（メイン画面は `tk.Tk`、9 で開いた画面は `tk.Toplevel`、`hougan.embed.frame` で既存のアプリに埋め込んだ画面は `tk.Frame`）。上の機能で足りないときに tkinter を直接使う |
 | `ui.data` | 9 で画面を開くときに渡された値（メイン画面は `hougan.runner.run(..., data=...)` で渡された値。`hougan run` で動かしたときは `None`） |
 | `ui.parent` | この画面を開いた側の画面の `ui`（メイン画面は `None`） |
 

@@ -136,6 +136,31 @@ def on_ok(ui):
     ui.close(ui.values())                                   # これが run の戻り値になる
 ```
 
+## 既存の tkinter アプリに画面を出す
+
+`hougan.embed` を使うと、すでにある tkinter アプリの中に、方眼GUI で作った画面を出せます。
+画面はいつもどおりレイアウトと handlers で動きます。
+
+```python
+import tkinter as tk
+from hougan import embed
+
+root = tk.Tk()                                              # 既存のアプリ
+
+ui = embed.frame(root, "screens/search.json")               # ウィンドウの中に埋め込む（tk.Frame）
+ui.root.pack(side="left")                                   # 置き方はアプリ側で決める
+
+embed.window(root, "screens/log.json", done=print)          # 別ウィンドウで開く。閉じたら done(結果)
+result = embed.modal(root, "screens/edit.json", data={"id": 3})   # 閉じるまで待ち、結果を受け取る
+
+root.mainloop()
+```
+
+- `data` は handlers の `ui.data` で読め、handlers の `ui.close(結果)` の結果が `done(結果)` / `modal` の戻り値になる
+- 埋め込んだ画面を片付けるときは `ui.close()`（`shutdown` を通る）。`master` ごと destroy してもよいが、
+  そのときは `shutdown` と `done` は呼ばれない（タイマーは止まる）
+- アプリ側のエラーの知らせ方（`report_callback_exception`）は変えない
+
 ## レイアウトファイル（JSON）
 
 ふつうはエディタで作るので、直接書く必要はありません。中身は次の形です。
@@ -175,6 +200,7 @@ src/hougan/    本体
   core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり）
   editor.py      エディタ
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
+  embed.py       既存の tkinter アプリに画面を出す入り口
 examples/      サンプル（sample.json とその動作 sample_handlers.py。settings / about はそこから開く画面。
                widgets.json はラジオ・数値入力・スライダーと追加のイベントの見本）
 docs/          ドキュメント（handlers.md: 動作の書き方 / wsl2-setup.md: WSL2 の環境設定）

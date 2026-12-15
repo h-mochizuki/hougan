@@ -57,31 +57,42 @@ def check_handlers(handlers, doc):
     return problems
 
 
-def open_window(layout_path, *, handlers_path=None, parent=None, data=None):
+def open_window(
+    layout_path, *, handlers_path=None, parent=None, data=None, master=None, frame=False
+):
     """画面を開いて、その UI を返す。
-    parent が None ならメイン画面（tk.Tk）、あれば parent から開く画面（tk.Toplevel）。
+      parent あり: parent の画面から開く画面（tk.Toplevel）
+      master あり: 既存の tkinter アプリの master に、frame=True なら埋め込む（tk.Frame）、
+                   frame=False なら別ウィンドウ（tk.Toplevel）で開く
+      どちらも無し: メイン画面（tk.Tk）
     レイアウトが読めなければ例外（画面は作らない）。"""
     doc = core.load(layout_path)
 
-    if parent is None:
+    if parent is not None:
+        win = tk.Toplevel(parent.root)
+    elif master is not None:
+        # 既存のアプリのエラーの知らせ方（report_callback_exception）には手を付けない
+        win = tk.Frame(master) if frame else tk.Toplevel(master)
+    else:
         win = tk.Tk()
         # 拾いきれなかった画面処理のエラーも、ダイアログで知らせる（すべての画面に効く）
         win.report_callback_exception = lambda typ, exc, tb: errors.report_error(
             win, "画面の処理", exc
         )
-    else:
-        win = tk.Toplevel(parent.root)
     try:
         handlers = load_handlers(layout_path, handlers_path)
     except Exception as e:
         errors.report_error(win, "handlers ファイルの読み込み", e)
         handlers = None  # 動作なしで画面だけ出す
 
-    win.title(doc["title"])
     cell, p = doc["cell"], doc["panel"]
     W, H = p["cols"] * cell, p["rows"] * cell
-    win.geometry(f"{W}x{H}")
-    win.resizable(False, False)
+    if isinstance(win, tk.Frame):
+        win.configure(width=W, height=H)  # 置く場所（pack / grid / place）は呼んだ側が決める
+    else:
+        win.title(doc["title"])
+        win.geometry(f"{W}x{H}")
+        win.resizable(False, False)
     ui = UI(win, layout_path=layout_path, data=data, parent=parent)
     if parent is not None:
         parent.children.append(ui)
@@ -102,7 +113,8 @@ def open_window(layout_path, *, handlers_path=None, parent=None, data=None):
 
     startup = getattr(handlers, "startup", None) if handlers else None
     ui.shutdown = getattr(handlers, "shutdown", None) if handlers else None
-    win.protocol("WM_DELETE_WINDOW", ui.close)
+    if not isinstance(win, tk.Frame):
+        win.protocol("WM_DELETE_WINDOW", ui.close)
     if startup:
         try:
             startup(ui)
