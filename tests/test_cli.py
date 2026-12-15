@@ -56,11 +56,17 @@ def test_bad_arguments_exit_with_usage(argv, called, capsys):
     assert called == []
 
 
-def test_python_m_hougan_shows_help():
-    out = subprocess.run(
-        [sys.executable, "-m", "hougan", "--help"], capture_output=True, text=True, check=True
-    ).stdout
-    assert "edit" in out and "run" in out
+@pytest.mark.parametrize("encoding", [None, "cp1252"])
+def test_python_m_hougan_shows_help(encoding, monkeypatch):
+    # cp1252: Windows の Python 3.14 以前で、出力をパイプに向けたときの文字コード
+    if encoding:
+        monkeypatch.setenv("PYTHONIOENCODING", encoding)
+    else:
+        monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    done = subprocess.run([sys.executable, "-m", "hougan", "--help"], capture_output=True)
+    assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
+    out = done.stdout.decode("utf-8")
+    assert "edit" in out and "run" in out and "方眼GUI" in out
 
 
 def test_run_missing_or_broken_layout_gives_short_message(tmp_path, capsys):

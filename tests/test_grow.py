@@ -29,11 +29,8 @@ def layout(tmp_path, **grow):
 
 
 @pytest.fixture
-def app():
-    try:
-        root = tk.Tk()
-    except tk.TclError:
-        pytest.skip("画面が無いのでスキップ")
+def app(make_root):
+    root = make_root()
     yield root
     try:
         root.destroy()

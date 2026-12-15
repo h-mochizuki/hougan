@@ -44,7 +44,18 @@ def build_parser():
     return ap
 
 
+def use_utf8_output():
+    """標準出力・標準エラーが UTF-8 でなければ UTF-8 にする。
+    Windows の Python 3.14 以前は、出力をパイプやファイルに向けると cp1252 などになり、
+    日本語のヘルプや警告を書けずに落ちるため（Python 3.15 からは UTF-8 が既定）"""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if encoding != "utf8" and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv=None):
+    use_utf8_output()
     args = build_parser().parse_args(argv)
     # 使う側だけ読み込む（tkinter の準備などを、要らないコマンドでしないため）
     if args.command == "edit":

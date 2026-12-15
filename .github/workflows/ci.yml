@@ -25,6 +25,8 @@ jobs:
       UV_PYTHON: ${{ matrix.python }}  # uv sync / uv run が使う Python の版
       # tkinter の入っていないシステムの Python を選ばないよう、uv が管理する Python だけを使う
       UV_PYTHON_PREFERENCE: only-managed
+      # 画面はあるはずなので、Tk を作れないテストはスキップせず失敗にする（tests/conftest.py）
+      HOUGAN_TEST_NEED_DISPLAY: "1"
     steps:
       - uses: actions/checkout@v7
 

@@ -1,7 +1,6 @@
 """hougan.editor のテスト（動作のひな形づくり）。画面が無い環境ではスキップする。"""
 
 import shutil
-import tkinter as tk
 from pathlib import Path
 
 import pytest
@@ -12,11 +11,8 @@ EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
 @pytest.fixture
-def ed(tmp_path, monkeypatch):
-    try:
-        root = tk.Tk()
-    except tk.TclError:
-        pytest.skip("画面が無いのでスキップ")
+def ed(tmp_path, monkeypatch, make_root):
+    root = make_root()
     root.withdraw()
     warnings = []
     monkeypatch.setattr(editor.messagebox, "showwarning", lambda t, msg, **k: warnings.append(msg))

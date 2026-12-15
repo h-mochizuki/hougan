@@ -17,11 +17,8 @@ EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
 @pytest.fixture
-def root():
-    try:
-        r = tk.Tk()
-    except tk.TclError:
-        pytest.skip("画面が無いのでスキップ")
+def root(make_root):
+    r = make_root()
     r.withdraw()
     yield r
     try:

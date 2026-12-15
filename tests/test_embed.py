@@ -22,12 +22,9 @@ def write_screen(folder, name, handlers_src=None):
 
 
 @pytest.fixture
-def app():
+def app(make_root):
     """既存の tkinter アプリの代わり"""
-    try:
-        root = tk.Tk()
-    except tk.TclError:
-        pytest.skip("画面が無いのでスキップ")
+    root = make_root()
     yield root
     try:
         root.destroy()

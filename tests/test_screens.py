@@ -24,11 +24,8 @@ def entry(wid):
 
 
 @pytest.fixture
-def main_ui(tmp_path):
-    try:
-        tk.Tk().destroy()
-    except tk.TclError:
-        pytest.skip("画面が無いのでスキップ")
+def main_ui(tmp_path, make_root):
+    make_root().destroy()
     path = write_screen(tmp_path, "main", widgets=[entry("name")])
     ui = screen.open_window(str(path))
     yield ui
@@ -39,11 +36,8 @@ def main_ui(tmp_path):
 
 
 @pytest.fixture
-def need_display():
-    try:
-        tk.Tk().destroy()
-    except tk.TclError:
-        pytest.skip("画面が無いのでスキップ")
+def need_display(make_root):
+    make_root().destroy()
 
 
 def test_run_passes_data_and_returns_result(need_display, tmp_path):
