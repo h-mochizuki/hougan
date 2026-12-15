@@ -443,6 +443,25 @@ def test_widget_rect_stretches_spanning_and_shifts_following():
     assert core.widget_rect(widget("b", 0, 0, 2, 3), xs, ys, 10) == (0, 0, 20, 30)
 
 
+@pytest.mark.parametrize(
+    ("t", "tall"),
+    [
+        # 中身を広げられる部品は、縦にも伸びる
+        *[
+            (t, True)
+            for t in ("listbox", "table", "text", "panel", "tabs", "image", "canvas", "custom")
+        ],
+        # 1 行で使う部品は、伸びる行をまたいでも元の高さのまま
+        *[(t, False) for t in ("button", "entry", "label", "display", "combobox", "spinbox")],
+    ],
+)
+def test_which_widgets_grow_tall(t, tall):
+    ys = core.track_edges(4, 10, [1], 20)  # 行1が 30px になる
+    xs = core.track_edges(6, 10, [], 0)
+    height = core.widget_rect(widget("w", 0, 0, 3, 3, t=t), xs, ys, 10)[3]
+    assert height == (50 if tall else 30)
+
+
 def test_validate_reports_bad_grow():
     doc = doc_with(cols=4, rows=4)
     doc["panel"]["grow_cols"] = [1, 4]

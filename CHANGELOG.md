@@ -27,7 +27,8 @@
   （[handlers の書き方](docs/handlers.md#キャンバスに描く)、例は examples/paint.json）
 - 「画像（image）」部品を追加した。「文字」に画像のファイル名（PNG・GIF）を書くと、枠に収まるように拡大・縮小して出す。
   `ui.set` で差し替え、クリックで `on_<id>` が呼ばれる（例は examples/image.json）
-- ブラウザでページを開く `ui.open_url(url)` を追加した
+- ブラウザでページを開く `ui.open_url(url)` を追加した（WSL では Windows 側のブラウザで開く）
+- ラベルと表示欄は、高さを 2 マス以上にすると、長い文字を幅に合わせて折り返すようにした
 - エディタで部品の id を変えたとき、handlers の `ui.disable("id")`・`ui.focus("id")`・`ui.selected_index("id")` なども
   書き換えるようにした
 - handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`

@@ -112,7 +112,7 @@ def fit_cell(panel, screen_w, screen_h):
 GROW_KEYS = {"cols": "grow_cols", "rows": "grow_rows"}
 
 # 縦に伸びる部品（ほかの部品は、伸びる行をまたいでも縦は元の高さのまま上に寄せる）
-GROW_TALL = {"listbox", "table", "text", "panel", "tabs"}
+GROW_TALL = {"listbox", "table", "text", "panel", "tabs", "image", "canvas", "custom"}
 
 
 def grow_list(panel, axis):

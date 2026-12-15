@@ -2,13 +2,20 @@
 
 import contextlib
 import os
+import platform
 import queue
+import shutil
+import subprocess
+import sys
 import threading
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from hougan import errors, widgets
+
+# WSL で、Windows 側の既定のブラウザでページを開くコマンド（上から順に、あるものを使う）
+WSL_OPENERS = ("wslview", "explorer.exe")
 
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 
@@ -390,8 +397,22 @@ class UI:
         return path or None
 
     def open_url(self, url):
-        """url のページを、既定のブラウザで開く（開けたら True）"""
-        return webbrowser.open(str(url))
+        """url のページを、既定のブラウザで開く（開けたら True）。
+        WSL では Windows 側のブラウザで開く（Linux 側の仕組みでは開けないことが多いため）"""
+        url = str(url)
+        if is_wsl():
+            for command in WSL_OPENERS:
+                path = shutil.which(command)
+                if path is None:
+                    continue
+                try:
+                    subprocess.Popen(
+                        [path, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
+                except OSError:
+                    continue
+                return True
+        return webbrowser.open(url)
 
     # --- 画面を開く・閉じる -------------------------------------------------
     def open(self, layout, data=None, done=None):
@@ -593,3 +614,10 @@ def _set_state_deep(widget, on):
         except tk.TclError:
             pass  # Frame など、state を持たない部品
         _set_state_deep(child, on)
+
+
+def is_wsl():
+    """WSL（Windows の上の Linux）で動いているか"""
+    return sys.platform.startswith("linux") and (
+        "WSL_DISTRO_NAME" in os.environ or "microsoft" in platform.release().lower()
+    )
