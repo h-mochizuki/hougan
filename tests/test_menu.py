@@ -312,7 +312,8 @@ def test_menubar_items(made, root):
     }
     bar = root.nametowidget(root.cget("menu"))
     assert [bar.entrycget(i, "label") for i in range(bar.index("end") + 1)] == ["ファイル", "表示"]
-    assert ui.items["open"][1].cget("accelerator") == "Ctrl+O"
+    aqua = menu.is_aqua(root)  # macOS では Ctrl は Command
+    assert ui.items["open"][1].cget("accelerator") == ("Command-O" if aqua else "Ctrl+O")
     assert ui.get("wrap") is True  # 初めからチェックが付いている
     assert ui.get("open") == "開く..."
 
@@ -331,7 +332,8 @@ def test_select_menu_items_and_keys(made):
 
 def test_key_bound_to_window(made, root):
     ui, _ = made
-    assert root.bind("<Control-Key-o>") and root.bind("<Control-Lock-Key-O>")
+    for seq in K("Ctrl+O").sequences(menu.is_aqua(root)):  # macOS では Command
+        assert root.bind(seq)
     assert root.bind("<Key-F1>")
 
 
