@@ -67,6 +67,7 @@ uv run hougan edit examples/sample.json    # サンプルをエディタで開�
 | 自分の Python プログラムや既存の tkinter アプリから画面を出す | [Python から使う](docs/python.md) |
 | WSL2 での日本語表示・日本語入力 | [WSL2 の環境設定](docs/wsl2-setup.md) |
 | ファイル構成・テスト・CI | [開発](docs/development.md) |
+| 版ごとの変更 | [変更履歴](CHANGELOG.md) |
 
 ## ライセンス
 
