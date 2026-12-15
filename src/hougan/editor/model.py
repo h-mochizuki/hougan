@@ -198,3 +198,77 @@ def font_size(base, factor, auto):
     ポイント指定の文字は Tk が DPI に合わせて拡大済みなので、自動の倍率 auto との比だけかける"""
     size = round(base * factor) if base < 0 else round(base * factor / auto)
     return size or base
+
+
+# ---------------------------------------------------------------- 複数選択・まとめて動かす
+def in_band(panel, x0, y0, x1, y1):
+    """マス (x0, y0) から (x1, y1) までの範囲（向きは問わない）にかかる部品の id（置いた順）"""
+    left, right = sorted((x0, x1))
+    top, bottom = sorted((y0, y1))
+    return [
+        wd["id"]
+        for wd in panel["widgets"]
+        if wd["x"] <= right
+        and left < wd["x"] + wd["w"]
+        and wd["y"] <= bottom
+        and top < wd["y"] + wd["h"]
+    ]
+
+
+def move_group(panel, ids, dx, dy):
+    """ids の部品をまとめて (dx, dy) マス動かす計算。パネルからはみ出す分は動きを縮める。
+    (各部品の新しい (x, y, w, h) のリスト, 実際に動かす (dx, dy), 置けるか) を返す。
+    置けるかは、ほかの部品（ids に無いもの）と重ならないか"""
+    group = [wd for wd in panel["widgets"] if wd["id"] in ids]
+    if not group:
+        return [], (0, 0), False
+    dx = max(
+        -min(w["x"] for w in group), min(dx, panel["cols"] - max(w["x"] + w["w"] for w in group))
+    )
+    dy = max(
+        -min(w["y"] for w in group), min(dy, panel["rows"] - max(w["y"] + w["h"] for w in group))
+    )
+    others = {"cols": panel["cols"], "rows": panel["rows"]}
+    others["widgets"] = [wd for wd in panel["widgets"] if wd["id"] not in ids]
+    rects = [(w["x"] + dx, w["y"] + dy, w["w"], w["h"]) for w in group]
+    ok = all(core.can_place(others, *r) for r in rects)
+    return rects, (dx, dy), ok
+
+
+# ---------------------------------------------------------------- コピーと貼り付け
+def copy_widgets(panel, ids):
+    """ids の部品（中のパネルやタブの部品も含む）を、貼り付け用の文字列にする"""
+    return json.dumps([wd for wd in panel["widgets"] if wd["id"] in ids])
+
+
+def paste_widgets(doc, panel, clip):
+    """copy_widgets の文字列 clip の部品を panel に貼り付け、貼った部品のリストを返す。
+    元と同じ位置が空いていればそこに、空いていなければ並びを保ったまま空いている所に置く。
+    id は、doc の中でほかの部品が使っていなければそのまま（切り取って貼り付けたとき）、
+    使っていれば付け直す（コピーして貼り付けたとき。greet → greet2）。
+    置く場所が無ければ None を返し、何も変えない"""
+    group = json.loads(clip)
+    if not group:
+        return []
+    left = min(w["x"] for w in group)
+    top = min(w["y"] for w in group)
+    width = max(w["x"] + w["w"] for w in group) - left
+    height = max(w["y"] + w["h"] for w in group) - top
+    # 元の位置 → 元の右 → 元の下 → 左上から順に、まとめて置ける所を探す
+    cands = [(left, top), (left + width, top), (left, top + height)]
+    cands += [(x, y) for y in range(panel["rows"]) for x in range(panel["cols"])]
+    for x, y in cands:
+        rects = [(w["x"] - left + x, w["y"] - top + y, w["w"], w["h"]) for w in group]
+        if all(core.can_place(panel, *r) for r in rects):
+            break
+    else:
+        return None
+    used = {w["id"] for w in core.all_widgets(doc["panel"])}
+    for wd, (rx, ry, _, _) in zip(group, rects, strict=True):
+        wd["x"], wd["y"] = rx, ry
+        for w in [wd, *(c for sub in core.child_panels(wd) for c in core.all_widgets(sub))]:
+            if w["id"] in used:
+                w["id"] = core.copy_id(used, w["id"])
+            used.add(w["id"])
+        panel["widgets"].append(wd)
+    return group

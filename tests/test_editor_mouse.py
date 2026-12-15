@@ -2,6 +2,7 @@
 ウィンドウは表示せず、マウスのイベントの代わりに位置だけを持つ物を作って、押す・動かす・離すの処理を
 直接呼ぶ。画面が無い環境ではスキップする。"""
 
+import re
 import tkinter as tk
 import types
 
@@ -127,11 +128,11 @@ def test_ghost_shows_while_dragging(ed):
 
     choose(ed, "label")
     ed.on_press(at(ed, 5, 5))
-    assert ed.ghost[4] is True and ghost_color() == "#1a7"  # 置ける: 緑
+    assert ed.ghosts[0][4] is True and ghost_color() == "#1a7"  # 置ける: 緑
     ed.on_motion(at(ed, 0, 0))
-    assert ed.ghost[4] is False and ghost_color() == "#d22"  # 重なる: 赤
+    assert ed.ghosts[0][4] is False and ghost_color() == "#d22"  # 重なる: 赤
     ed.on_release(at(ed, 0, 0))
-    assert ed.ghost is None and ghost_color() is None
+    assert ed.ghosts == [] and ghost_color() is None
 
 
 # --- 選ぶ・動かす・大きさを変える -------------------------------------------
@@ -261,3 +262,201 @@ def test_right_click_outside_panel_shows_no_menu(ed, popups):
     p = ed.cur_panel()
     ed.on_context(at(ed, p["cols"] + 1, 0))
     assert popups == []
+
+
+# --- 複数選択 ---------------------------------------------------------------
+
+
+@pytest.fixture
+def three(ed):
+    """button1（左上）の右に label1、下に label2 を置いた状態"""
+    put(ed, "label", 6, 0)
+    put(ed, "label", 0, 3)
+    ed.refresh()
+    return ed
+
+
+def shift_click(ed, cx, cy):
+    ed.on_press(at(ed, cx, cy), add=True)
+    ed.on_release(at(ed, cx, cy))
+
+
+def test_shift_click_adds_and_removes(three):
+    ed = three
+    drag(ed, (0, 0), (0, 0))
+    shift_click(ed, 6, 0)
+    assert ed.selection == ["button1", "label1"]
+    assert ed.sel_id is None and ed.vars["id"].get() == ""  # 右の欄は 1 つのときだけ
+    assert "2 個を選択中" in ed.msg.get()
+    shift_click(ed, 0, 0)
+    assert ed.selection == ["label1"] and ed.sel_id == "label1"
+    assert "個を選択中" not in ed.msg.get()  # 1 つに戻ったら、数の案内は消える
+    shift_click(ed, 20, 10)  # 空いた所: 選択はそのまま
+    assert ed.selection == ["label1"]
+
+
+def test_band_selects_widgets_in_range(three):
+    ed = three
+    drag(ed, (5, 4), (0, 0))  # 空いた所から左上へ（button1 と label2 にかかる。label1 は外）
+    assert ed.selection == ["button1", "label2"]
+    assert not ed.canvas.find_withtag("band")  # 離したら範囲の枠は消える
+    ed.on_press(at(ed, 12, 12), add=True)  # Shift を押しながらなら、今の選択に足す
+    ed.on_motion(at(ed, 6, 0))
+    assert ed.canvas.find_withtag("band")  # ドラッグ中は範囲の枠が出る
+    ed.on_release(at(ed, 6, 0))
+    assert ed.selection == ["button1", "label2", "label1"]
+
+
+def test_select_all_and_escape(three):
+    ed = three
+    ed.select_all()
+    assert ed.selection == ["button1", "label1", "label2"]
+    ed.clear_selection()
+    assert ed.selection == []
+
+
+def test_drag_moves_selection_together_and_can_undo(three):
+    ed = three
+    ed.select_all()
+    drag(ed, (6, 0), (7, 2))
+    assert [rect(widget(ed, i))[:2] for i in ("button1", "label1", "label2")] == [
+        (1, 2),
+        (7, 2),
+        (1, 5),
+    ]
+    assert ed.selection == ["button1", "label1", "label2"]  # 選んだまま
+    assert len(ed.history.undo_stack) == 1  # まとめて 1 回で戻せる
+    ed.undo()
+    assert rect(widget(ed, "label1"))[:2] == (6, 0)
+
+
+def test_group_move_onto_other_widget_is_refused(three):
+    ed = three
+    ed.selection = ["button1", "label2"]
+    ed.on_press(at(ed, 0, 0))
+    ed.on_motion(at(ed, 6, 0))  # button1 が label1 と重なる
+    assert ed.ghosts and all(g[4] is False for g in ed.ghosts)
+    ed.on_release(at(ed, 6, 0))
+    assert rect(widget(ed, "button1"))[:2] == (0, 0)
+    assert "そこには置けません" in ed.msg.get()
+
+
+def test_arrow_keys_move_selection_together(three):
+    ed = three
+    ed.selection = ["button1", "label2"]
+    ed.nudge(0, 1)
+    assert [widget(ed, i)["y"] for i in ("button1", "label2")] == [1, 4]
+    ed.nudge(-1, 0)  # どれかがはみ出すなら、どれも動かさない
+    assert [widget(ed, i)["x"] for i in ("button1", "label2")] == [0, 0]
+
+
+def test_write_handlers_needs_one_widget(three):
+    ed = three
+    ed.selection = ["button1", "label1"]
+    ed.write_handlers()
+    assert ed.warnings and "1 つ選んでください" in ed.warnings[0]
+
+
+def test_delete_and_duplicate_selection(three):
+    ed = three
+    ed.selection = ["button1", "label1"]
+    ed.duplicate_selected()
+    assert sorted(ed.selection) == ["button2", "label3"]  # 複製が選ばれる
+    assert "2 個を複製しました" in ed.msg.get()
+    ed.delete_selected()
+    assert [w["id"] for w in ed.cur_panel()["widgets"]] == ["button1", "label1", "label2"]
+    assert ed.selection == [] and "2 個を削除しました" in ed.msg.get()
+
+
+# --- コピーと貼り付け --------------------------------------------------------
+
+
+def test_copy_and_paste_into_other_panel(three):
+    ed = three
+    panel = put(ed, "panel", 0, 6, 10, 6)
+    ed.selection = ["button1", "label1"]
+    ed.copy_selected()
+    ed.selection = [panel["id"]]
+    ed.enter_selected()
+    ed.paste()
+    inner = panel["panel"]["widgets"]
+    assert [(w["id"], w["x"], w["y"]) for w in inner] == [("button2", 0, 0), ("label3", 6, 0)]
+    assert ed.selection == ["button2", "label3"]
+    ed.paste()  # 何度でも貼れる（空いている所に、id を付け直して）
+    assert len(panel["panel"]["widgets"]) == 4
+    ed.undo()  # 元に戻すとレイアウトは読み直しになるので、いまのパネルで数える
+    assert len(ed.cur_panel()["widgets"]) == 2
+
+
+def test_cut_and_paste_keeps_ids(three):
+    ed = three
+    ed.selection = ["label1"]
+    ed.cut_selected()
+    assert "label1" not in [w["id"] for w in ed.cur_panel()["widgets"]]
+    assert "1 個を切り取りました" in ed.msg.get()
+    ed.paste()
+    assert rect(widget(ed, "label1"))[:2] == (6, 0)  # id も位置も元どおり
+
+
+def test_paste_without_copy_or_room(three):
+    ed = three
+    ed.paste()
+    assert "先に部品をコピー" in ed.msg.get()
+    ed.doc = core.new_doc(cols=3, rows=1)  # button1 だけで埋まるパネル
+    put(ed, "button", 0, 0, 3, 1)
+    ed.refresh()
+    ed.selection = ["button1"]
+    ed.copy_selected()
+    ed.paste()
+    assert ed.warnings and "貼り付ける空きがありません" in ed.warnings[0]
+
+
+def test_edit_keys_are_bound_to_grid_only(ed):
+    """部品を扱うキーは方眼にだけ付ける（右の欄の入力欄では、文字のコピーなどに使う）"""
+    for key in ("<Control-c>", "<Control-x>", "<Control-v>", "<Control-a>", "<Escape>"):
+        assert ed.canvas.bind(key), key
+        assert not ed.root.bind(key), key
+
+
+# --- 右の欄の Enter -----------------------------------------------------------
+
+
+def entry_of(ed, key):
+    """右の欄で、ed.vars[key] を入れている入力欄"""
+
+    def walk(w):
+        for c in w.winfo_children():
+            yield c
+            yield from walk(c)
+
+    name = str(ed.vars[key])
+    return next(
+        w
+        for w in walk(ed.root)
+        if isinstance(w, (tk.Entry, tk.Spinbox)) and str(w.cget("textvariable")) == name
+    )
+
+
+def press_enter(entry):
+    """入力欄の Enter に結び付けた処理を呼ぶ。表示していない入力欄にはフォーカスを移せず、
+    キーのイベントが届かない。そこで、結び付けた処理（Tcl のコマンド）を、
+    イベントの値を入れて直接呼ぶ"""
+    script = entry.bind("<Return>")
+    assert script, "Enter に何も結び付いていない"
+    funcid, fields = re.search(r"\[(\S+) ([^\]]*)\]", script).groups()
+    values = {"%K": "Return", "%W": str(entry), "%T": "2", "%A": "\r"}
+    entry.tk.call(funcid, *(values.get(f, "0") for f in fields.split()))
+
+
+def test_enter_applies_props(ed):
+    ed.sel_id = "button1"
+    ed.update_props()
+    ed.vars["x"].set("4")
+    press_enter(entry_of(ed, "x"))
+    assert widget(ed, "button1")["x"] == 4
+
+
+def test_enter_applies_panel_size(ed):
+    ed.vars["pcols"].set("30")
+    press_enter(entry_of(ed, "pcols"))
+    assert ed.cur_panel()["cols"] == 30

@@ -48,13 +48,11 @@ def build_props(parent, ed):
 
     box = tk.LabelFrame(frame, text="選択中の部品")
     box.pack(fill="x", pady=2)
-    for r, (label, key) in enumerate(PROP_FIELDS):
-        tk.Label(box, text=label).grid(row=r, column=0, sticky="e")
-        tk.Entry(box, textvariable=v[key], width=16).grid(row=r, column=1)
+    _fields(box, v, PROP_FIELDS, ed.apply_props, width=16)
     btns = tk.Frame(box)
     btns.grid(row=len(PROP_FIELDS), column=0, columnspan=2, pady=2)
     for text, command in (
-        ("適用", ed.apply_props),
+        ("適用 (Enter)", ed.apply_props),
         ("削除", ed.delete_selected),
         ("複製", ed.duplicate_selected),
     ):
@@ -72,11 +70,11 @@ def build_props(parent, ed):
     ibox = tk.LabelFrame(frame, text="中身（パネル／タブ）")
     ibox.pack(fill="x", pady=2)
     tk.Label(ibox, text="タブ番号").grid(row=0, column=0, sticky="e")
-    tk.Spinbox(ibox, from_=1, to=99, width=5, textvariable=v["itab"], command=ed.update_props).grid(
-        row=0, column=1, sticky="w"
-    )
-    _fields(ibox, v, (("中の横マス", "icols"), ("中の縦マス", "irows")), start=1)
-    tk.Button(ibox, text="中身のサイズ適用", command=ed.apply_inner).grid(
+    tab = tk.Spinbox(ibox, from_=1, to=99, width=5, textvariable=v["itab"], command=ed.update_props)
+    tab.grid(row=0, column=1, sticky="w")
+    _on_enter(tab, ed.update_props)  # 打ち込んだタブ番号の中身の大きさを出す
+    _fields(ibox, v, (("中の横マス", "icols"), ("中の縦マス", "irows")), ed.apply_inner, start=1)
+    tk.Button(ibox, text="中身のサイズ適用 (Enter)", command=ed.apply_inner).grid(
         row=3, column=0, columnspan=2
     )
     tk.Button(ibox, text="中を編集 (ダブルクリック)", command=ed.enter_selected).grid(
@@ -89,8 +87,11 @@ def build_props(parent, ed):
         pbox,
         v,
         (("横マス", "pcols"), ("縦マス", "prows"), ("伸びる列", "pgcols"), ("伸びる行", "pgrows")),
+        ed.apply_panel_size,
     )
-    tk.Button(pbox, text="適用", command=ed.apply_panel_size).grid(row=4, column=0, columnspan=2)
+    tk.Button(pbox, text="適用 (Enter)", command=ed.apply_panel_size).grid(
+        row=4, column=0, columnspan=2
+    )
     _hint(
         pbox,
         "伸びる列・行は「3,10」のように\n0 始まりの番号をカンマ区切り。\n"
@@ -100,10 +101,18 @@ def build_props(parent, ed):
     return frame
 
 
-def _fields(box, v, fields, start=0):
+def _fields(box, v, fields, apply, start=0, width=8):
+    """ラベルと入力欄を並べる。入力欄で Enter を押すと apply を呼ぶ（その欄の「適用」と同じ）"""
     for r, (label, key) in enumerate(fields, start):
         tk.Label(box, text=label).grid(row=r, column=0, sticky="e")
-        tk.Entry(box, textvariable=v[key], width=8).grid(row=r, column=1)
+        entry = tk.Entry(box, textvariable=v[key], width=width)
+        entry.grid(row=r, column=1)
+        _on_enter(entry, apply)
+
+
+def _on_enter(widget, func):
+    for key in ("<Return>", "<KP_Enter>"):  # KP_Enter: テンキーの Enter
+        widget.bind(key, lambda e: func())
 
 
 def _hint(box, text, row):

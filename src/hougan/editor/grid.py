@@ -31,6 +31,7 @@ GROW_ROW_BG = "#dcf5dc"  # 伸びる行の背景
 GROW_BOTH_BG = "#cfe6e6"  # 伸びる列と行が重なるところ
 LINE = "#e2e2e2"  # 方眼の線
 SELECTED = "#d22"  # 選択中の部品の枠とつまみ
+BAND = "#1a5fb4"  # ドラッグで範囲を選ぶときの枠
 
 
 class GridView:
@@ -101,8 +102,9 @@ class GridView:
         return hx - hd <= px <= hx and hy - hd <= py <= hy
 
     # ---------------------------------------------------------------- 描画
-    def draw(self, panel, sel_id, ghost):
-        """パネルの方眼・伸びる列と行・部品・ドラッグ中の枠を描き直す"""
+    def draw(self, panel, selected, ghosts):
+        """パネルの方眼・伸びる列と行・部品・ドラッグ中の枠を描き直す。
+        selected: 選択中の部品の id の集まり（右下のつまみは 1 つだけ選んでいるときに出す）"""
         c, s = self.canvas, self.cell()
         c.delete("all")
         W, H = panel["cols"] * s, panel["rows"] * s
@@ -122,11 +124,12 @@ class GridView:
         for j in range(1, panel["rows"]):
             c.create_line(0, j * s, W, j * s, fill=LINE)
         for wd in panel["widgets"]:
-            self._draw_widget(panel, wd, wd["id"] == sel_id)
+            sel = wd["id"] in selected
+            self._draw_widget(panel, wd, sel, sel and len(selected) == 1)
         c.configure(scrollregion=(0, 0, W + 2, H + 2))
-        self.draw_ghost(ghost)
+        self.draw_ghosts(ghosts)
 
-    def _draw_widget(self, panel, wd, sel):
+    def _draw_widget(self, panel, wd, sel, handle):
         c, s, hd = self.canvas, self.cell(), self.handle()
         x0, y0 = wd["x"] * s, wd["y"] * s
         x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
@@ -156,23 +159,42 @@ class GridView:
             c.create_text(
                 x1 - hd - 3, y1 - 2, anchor="se", text=mark, fill="#1a5fb4", font=self.font
             )
-        if sel:
+        if handle:
             c.create_rectangle(x1 - hd, y1 - hd, x1, y1, fill=SELECTED, outline="")
 
-    def draw_ghost(self, ghost):
-        """ドラッグ中の枠 (x, y, w, h, 置けるか) だけを描き直す（None なら消す）"""
+    def draw_ghosts(self, ghosts):
+        """ドラッグ中の枠 [(x, y, w, h, 置けるか), ...] だけを描き直す（空なら消す）"""
         self.canvas.delete("ghost")
-        if not ghost:
+        s = self.cell()
+        for x, y, w, h, ok in ghosts:
+            self.canvas.create_rectangle(
+                x * s,
+                y * s,
+                (x + w) * s,
+                (y + h) * s,
+                tags="ghost",
+                outline="#1a7" if ok else SELECTED,
+                width=3,
+                dash=(4, 3),
+            )
+
+    def draw_band(self, band):
+        """ドラッグで範囲を選んでいるときの枠。
+        band はマスの範囲 (x0, y0, x1, y1)。None なら消す"""
+        self.canvas.delete("band")
+        if band is None:
             return
         s = self.cell()
-        x, y, w, h, ok = ghost
+        x0, y0, x1, y1 = band
+        left, right = sorted((x0, x1))
+        top, bottom = sorted((y0, y1))
         self.canvas.create_rectangle(
-            x * s,
-            y * s,
-            (x + w) * s,
-            (y + h) * s,
-            tags="ghost",
-            outline="#1a7" if ok else SELECTED,
-            width=3,
-            dash=(4, 3),
+            left * s,
+            top * s,
+            (right + 1) * s,
+            (bottom + 1) * s,
+            tags="band",
+            outline=BAND,
+            width=2,
+            dash=(2, 2),
         )

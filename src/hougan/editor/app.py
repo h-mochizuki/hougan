@@ -3,6 +3,8 @@
 使い方:  uv run hougan edit [layout.json]
   1. 左の一覧から部品を選ぶ → 方眼をクリック（またはドラッグで大きさ指定）
   2. 「▶ 選択・移動」で部品をドラッグ移動、右下の■をドラッグで大きさ変更
+     （Shift+クリックや、部品の無い所からのドラッグで、いくつか選んでまとめて動かせる。
+     Ctrl+C / Ctrl+X / Ctrl+V でコピー・切り取り・貼り付け）
   3. パネル/タブはダブルクリックで中身を編集
   4. 方眼を右クリックで、その列・行を「伸びる」に切り替え（ウィンドウを広げたとき伸びる）
   5. F5 で実行して確認
@@ -23,6 +25,7 @@ from hougan.editor import model, sidebar
 from hougan.editor.grid import GridView
 
 START_MESSAGE = "部品を選んで方眼をクリック／ドラッグ"
+MOVE_MESSAGE = "部品をドラッグで移動、右下の赤い■で大きさ変更（Shift+クリックで複数選択）"
 
 
 class Editor:
@@ -32,10 +35,11 @@ class Editor:
         self.path = None
         self.dirty = False
         self.stack = []  # 編集中の階層 [(部品id, タブ番号0始まり), ...]
-        self.sel_id = None
+        self.selection = []  # 選択中の部品の id（いま編集中のパネルの中。選んだ順）
         self.tool = None  # None=選択・移動 / それ以外は置く部品の type
         self.drag = None
-        self.ghost = None  # (x, y, w, h, 置けるか)
+        self.ghosts = []  # ドラッグ中の枠 [(x, y, w, h, 置けるか), ...]
+        self.clipboard = None  # コピーした部品（model.copy_widgets の文字列）
         self.history = model.History()
         self.crumbs = ["画面"]
         self.vars = {k: tk.StringVar() for k in sidebar.VAR_NAMES}
@@ -71,8 +75,13 @@ class Editor:
                     ("元に戻す (Ctrl+Z)", self.undo),
                     ("やり直す (Ctrl+Y)", self.redo),
                     None,
+                    ("切り取り (Ctrl+X)", self.cut_selected),
+                    ("コピー (Ctrl+C)", self.copy_selected),
+                    ("貼り付け (Ctrl+V)", self.paste),
+                    None,
                     ("選択中の部品を複製 (Ctrl+D)", self.duplicate_selected),
                     ("選択中の部品を削除 (Delete)", self.delete_selected),
+                    ("すべて選択 (Ctrl+A)", self.select_all),
                     None,
                     ("動作を書く（選択中の部品） (Ctrl+E)", self.write_handlers),
                     ("動作をまとめて書く（全部品）", lambda: self.write_handlers(every=True)),
@@ -144,6 +153,9 @@ class Editor:
 
         c = self.canvas = self.grid.canvas
         c.bind("<ButtonPress-1>", self.on_press)
+        # Shift / Ctrl を押しながらのクリックで、選択に足す・外す（空いた所からは範囲を足す）
+        c.bind("<Shift-ButtonPress-1>", lambda e: self.on_press(e, add=True))
+        c.bind("<Control-ButtonPress-1>", lambda e: self.on_press(e, add=True))
         c.bind("<B1-Motion>", self.on_motion)
         c.bind("<ButtonRelease-1>", self.on_release)
         c.bind("<Double-Button-1>", self.on_double)
@@ -152,8 +164,19 @@ class Editor:
         c.bind("<Control-MouseWheel>", lambda e: self.step_zoom(1 if e.delta > 0 else -1))
         c.bind("<Control-Button-4>", lambda e: self.step_zoom(1))
         c.bind("<Control-Button-5>", lambda e: self.step_zoom(-1))
-        c.bind("<Delete>", lambda e: self.delete_selected())
-        c.bind("<Control-d>", lambda e: self.duplicate_selected())
+        # 部品を扱うキーは方眼にだけ付ける（ウィンドウ全体に付けると、右の欄の入力欄での
+        # Ctrl+C（文字のコピー）や Delete（文字の削除）まで部品の操作になる）
+        keys = {
+            "<Delete>": self.delete_selected,
+            "<Control-d>": self.duplicate_selected,
+            "<Control-c>": self.copy_selected,
+            "<Control-x>": self.cut_selected,
+            "<Control-v>": self.paste,
+            "<Control-a>": self.select_all,
+            "<Escape>": self.clear_selection,
+        }
+        for key, func in keys.items():
+            c.bind(key, lambda e, func=func: (func(), "break")[1])
         for key, dx, dy in (("Left", -1, 0), ("Right", 1, 0), ("Up", 0, -1), ("Down", 0, 1)):
             c.bind(f"<Key-{key}>", lambda e, dx=dx, dy=dy: self.nudge(dx, dy))
 
@@ -163,10 +186,44 @@ class Editor:
         p, self.stack, self.crumbs = model.resolve(self.doc, self.stack)
         return p
 
+    @property
+    def sel_id(self):
+        """1 つだけ選んでいるときはその id（何も選んでいない・2 つ以上選んでいるときは None）"""
+        return self.selection[0] if len(self.selection) == 1 else None
+
+    @sel_id.setter
+    def sel_id(self, wid):
+        self.selection = [] if wid is None else [wid]
+
     def sel_widget(self):
+        """1 つだけ選んでいるときの、その部品"""
         if self.sel_id is None:
             return None
         return model.find(self.cur_panel(), self.sel_id)
+
+    def selected_widgets(self):
+        """選択中の部品（いま編集中のパネルに無いものは除く。置いた順）"""
+        return [wd for wd in self.cur_panel()["widgets"] if wd["id"] in self.selection]
+
+    def select_all(self):
+        self.selection = [wd["id"] for wd in self.cur_panel()["widgets"]]
+        self.refresh()
+        self.tell_selection()
+
+    def clear_selection(self):
+        self.selection = []
+        self.refresh()
+
+    def tell_selection(self):
+        """2 つ以上選んでいるとき、できることを下の欄に出す"""
+        n = len(self.selected_widgets())
+        if n > 1:
+            self.msg.set(
+                f"{n} 個を選択中（ドラッグ・矢印キーでまとめて移動、Delete で削除、"
+                "Ctrl+C / Ctrl+X でコピー・切り取り）"
+            )
+        elif "個を選択中" in self.msg.get():  # 選び直したら、前の数の案内を残さない
+            self.msg.set(MOVE_MESSAGE)
 
     def push_undo(self, before=None):
         """変更の直前に呼ぶ（before: 変更前の状態。省略すると今の状態）。
@@ -201,7 +258,10 @@ class Editor:
         self.root.title(f"方眼GUIエディタ - {name}{' *' if self.dirty else ''}")
 
     def redraw(self):
-        self.grid.draw(self.cur_panel(), self.sel_id, self.ghost)
+        p = self.cur_panel()
+        ids = {wd["id"] for wd in p["widgets"]}
+        self.selection = [wid for wid in self.selection if wid in ids]  # 消えた部品は外す
+        self.grid.draw(p, set(self.selection), self.ghosts)
 
     # ---------------------------------------------------------------- 表示の倍率
     def set_zoom(self, zoom):
@@ -258,47 +318,87 @@ class Editor:
                 "クリックで置く／ドラッグで大きさ指定"
             )
         else:
-            self.msg.set("部品をドラッグで移動、右下の赤い■で大きさ変更")
+            self.msg.set(MOVE_MESSAGE)
 
     def set_tool_select(self):
         self.tool = None
         self.palette.selection_clear(0, "end")
         self.palette.selection_set(0)
 
-    def on_press(self, ev):
+    def on_press(self, ev, add=False):
+        """左ボタンを押した。add: Shift / Ctrl を押しながら（選択に足す・外す）"""
         self.canvas.focus_set()
         px, py, cx, cy = self.grid.pos(ev)
         p = self.cur_panel()
+        self.ghosts = []
         if self.tool:
             if 0 <= cx < p["cols"] and 0 <= cy < p["rows"]:
                 self.drag = {"mode": "new", "x0": cx, "y0": cy}
                 self.update_ghost(cx, cy)
             return
         sw = self.sel_widget()
-        if sw and self.grid.on_handle(sw, px, py):
+        if not add and sw and self.grid.on_handle(sw, px, py):
             self.drag = {"mode": "resize", "id": sw["id"]}
             return
         wd = model.hit(p, cx, cy)
-        self.sel_id = wd["id"] if wd else None
-        if wd:
+        if wd is None:  # 空いた所: ドラッグで範囲を選ぶ（add なら今の選択に足す）
+            base = list(self.selection) if add else []
+            self.drag = {"mode": "band", "x0": cx, "y0": cy, "base": base}
+            self.selection = list(base)
+        elif add:
+            if wd["id"] in self.selection:
+                self.selection.remove(wd["id"])
+            else:
+                self.selection.append(wd["id"])
+            self.drag = None
+        elif wd["id"] in self.selection and len(self.selection) > 1:
+            self.drag = {"mode": "group", "x0": cx, "y0": cy, "delta": (0, 0), "ok": True}
+        else:
+            self.selection = [wd["id"]]
             self.drag = {"mode": "move", "id": wd["id"], "ox": cx - wd["x"], "oy": cy - wd["y"]}
-        self.ghost = None
         self.redraw()
         self.update_props()
+        self.tell_selection()
 
     def update_ghost(self, cx, cy):
-        self.ghost = model.ghost(self.cur_panel(), self.drag, cx, cy, self.tool)
-        self.grid.draw_ghost(self.ghost)
+        g = model.ghost(self.cur_panel(), self.drag, cx, cy, self.tool)
+        self.ghosts = [g] if g else []
+        self.grid.draw_ghosts(self.ghosts)
 
     def on_motion(self, ev):
-        if self.drag:
-            self.update_ghost(*self.grid.pos(ev)[2:])
+        d = self.drag
+        if not d:
+            return
+        cx, cy = self.grid.pos(ev)[2:]
+        if d["mode"] == "band":
+            d["band"] = (d["x0"], d["y0"], cx, cy)
+            inside = model.in_band(self.cur_panel(), *d["band"])
+            self.selection = d["base"] + [i for i in inside if i not in d["base"]]
+            self.redraw()
+            self.grid.draw_band(d["band"])
+        elif d["mode"] == "group":
+            rects, d["delta"], d["ok"] = model.move_group(
+                self.cur_panel(), self.selection, cx - d["x0"], cy - d["y0"]
+            )
+            self.ghosts = [(*r, d["ok"]) for r in rects]
+            self.grid.draw_ghosts(self.ghosts)
+        else:
+            self.update_ghost(cx, cy)
 
     def on_release(self, ev):
-        d, g = self.drag, self.ghost
-        self.drag = self.ghost = None
-        if d and g:
-            x, y, w, h, ok = g
+        d, ghosts = self.drag, self.ghosts
+        self.drag, self.ghosts = None, []
+        if d and d["mode"] == "band":
+            self.refresh()
+            self.tell_selection()
+            return
+        if d and d["mode"] == "group":
+            if not d["ok"]:
+                self.msg.set("そこには置けません（他の部品と重なっています）")
+            elif d["delta"] != (0, 0):
+                self.move_selected(*d["delta"])
+        elif d and ghosts:
+            x, y, w, h, ok = ghosts[0]
             p = self.cur_panel()
             if not ok:
                 self.msg.set("そこには置けません（範囲外か他の部品と重なっています）")
@@ -323,40 +423,87 @@ class Editor:
             self.enter_selected()
 
     # ---------------------------------------------------------------- 操作
+    def move_selected(self, dx, dy):
+        """選択中の部品をまとめて (dx, dy) マス動かす。はみ出す・重なるなら動かさない"""
+        rects, delta, ok = model.move_group(self.cur_panel(), self.selection, dx, dy)
+        if not rects or not ok or delta != (dx, dy):
+            return False
+        self.push_undo()
+        for wd, (x, y, _, _) in zip(self.selected_widgets(), rects, strict=True):
+            wd.update(x=x, y=y)
+        self.refresh()
+        return True
+
     def nudge(self, dx, dy):
-        wd = self.sel_widget()
-        if not wd:
-            return "break"
-        nx, ny = wd["x"] + dx, wd["y"] + dy
-        if core.can_place(self.cur_panel(), nx, ny, wd["w"], wd["h"], wd):
-            self.push_undo()
-            wd.update(x=nx, y=ny)
-            self.refresh()
-        return "break"
+        """矢印キー: 選択中の部品を 1 マス動かす"""
+        self.move_selected(dx, dy)
+        return "break"  # 方眼のスクロールは起こさない
 
     def delete_selected(self):
-        wd = self.sel_widget()
-        if not wd:
+        group = self.selected_widgets()
+        if not group:
             return
         self.push_undo()
-        self.cur_panel()["widgets"].remove(wd)
-        self.sel_id = None
+        for wd in group:
+            self.cur_panel()["widgets"].remove(wd)
+        self.selection = []
         self.refresh()
+        if len(group) > 1:
+            self.msg.set(f"{len(group)} 個を削除しました（Ctrl+Z で元に戻せます）")
 
     def duplicate_selected(self):
-        wd = self.sel_widget()
-        if not wd:
+        group = self.selected_widgets()
+        if not group:
             self.msg.set("複製する部品を選んでください")
             return
-        before = json.dumps(self.doc)
-        new = core.duplicate_widget(self.doc, self.cur_panel(), wd)
-        if new is None:
-            self.err("複製を置く空きがありません（パネルを広げるか、部品を動かしてください）")
+        clip = model.copy_widgets(self.cur_panel(), self.selection)
+        new = self.paste_clip(clip, "複製を置く空きがありません")
+        if new and len(new) == 1:
+            self.msg.set(f"{group[0]['id']} を {new[0]['id']} として複製しました")
+        elif new:
+            self.msg.set(f"{len(new)} 個を複製しました")
+
+    # ---------------------------------------------------------------- コピーと貼り付け
+    def copy_selected(self):
+        """選択中の部品を（エディタの中の）クリップボードに入れる"""
+        group = self.selected_widgets()
+        if not group:
+            self.msg.set("コピーする部品を選んでください")
+            return False
+        self.clipboard = model.copy_widgets(self.cur_panel(), self.selection)
+        self.msg.set(
+            f"{len(group)} 個をコピーしました（Ctrl+V で貼り付け。別のパネルやタブにも貼れます）"
+        )
+        return True
+
+    def cut_selected(self):
+        n = len(self.selected_widgets())
+        if self.copy_selected():
+            self.delete_selected()
+            self.msg.set(
+                f"{n} 個を切り取りました（Ctrl+V で貼り付け。別のパネルやタブにも貼れます）"
+            )
+
+    def paste(self):
+        """コピー・切り取りした部品を、いま編集中のパネルに貼り付ける"""
+        if not self.clipboard:
+            self.msg.set("先に部品をコピー（Ctrl+C）か切り取り（Ctrl+X）してください")
             return
+        new = self.paste_clip(self.clipboard, "貼り付ける空きがありません")
+        if new:
+            self.msg.set(f"{len(new)} 個を貼り付けました")
+
+    def paste_clip(self, clip, no_room):
+        """clip の部品をいま編集中のパネルに置き、置いた部品を選ぶ。置けなければ知らせて None"""
+        before = json.dumps(self.doc)
+        new = model.paste_widgets(self.doc, self.cur_panel(), clip)
+        if new is None:
+            self.err(f"{no_room}（パネルを広げるか、部品を動かしてください）")
+            return None
         self.push_undo(before)
-        self.sel_id = new["id"]
+        self.selection = [wd["id"] for wd in new]
         self.refresh()
-        self.msg.set(f"{wd['id']} を {new['id']} として複製しました")
+        return new
 
     def enter_selected(self):
         wd = self.sel_widget()
@@ -598,7 +745,10 @@ class Editor:
         else:
             wd = self.sel_widget()
             if not wd:
-                self.err("動作を書く部品を選んでください")
+                self.err(
+                    "動作を書く部品を 1 つ選んでください"
+                    "（全部品の分は、編集メニューの「動作をまとめて書く」）"
+                )
                 return
             problem = model.stub_problem(wd)
             if problem:

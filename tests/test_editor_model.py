@@ -1,5 +1,7 @@
 """hougan.editor.model のテスト（編集の決まりごと。画面は使わない）"""
 
+import json
+
 import pytest
 
 from hougan import core
@@ -119,3 +121,64 @@ def test_font_size():
 def test_grow_message():
     assert "右へ動きます" in model.grow_message("cols", 3, True)
     assert model.grow_message("rows", 2, False) == "行 2 は伸びない設定に戻しました"
+
+
+# --- 複数選択・まとめて動かす ------------------------------------------------
+
+
+def test_in_band_selects_widgets_touching_range():
+    p = doc_with(("button", 0, 0, 3, 1), ("label", 5, 2, 3, 1), ("label", 0, 6, 3, 1))["panel"]
+    assert model.in_band(p, 2, 0, 5, 2) == ["button1", "label1"]  # 端にかかるだけでもよい
+    assert model.in_band(p, 5, 2, 2, 0) == ["button1", "label1"]  # 向きは問わない
+    assert model.in_band(p, 3, 4, 9, 5) == []
+
+
+def test_move_group_keeps_inside_and_checks_others():
+    p = doc_with(("button", 0, 0, 3, 1), ("label", 0, 1, 3, 1), ("label", 6, 0, 3, 1))["panel"]
+    ids = ["button1", "label1"]
+    rects, delta, ok = model.move_group(p, ids, 2, 3)
+    assert rects == [(2, 3, 3, 1), (2, 4, 3, 1)] and delta == (2, 3) and ok
+    assert model.move_group(p, ids, -5, 99)[1] == (0, 8 - 2)  # パネルからはみ出さない
+    assert model.move_group(p, ids, 4, 0)[2] is False  # label2 と重なる
+    assert model.move_group(p, ["button1"], 0, 1)[2] is False  # 選んでいない label1 と重なる
+    assert model.move_group(p, [], 1, 1) == ([], (0, 0), False)
+
+
+# --- コピーと貼り付け --------------------------------------------------------
+
+
+def test_paste_to_same_place_when_free_and_keeps_free_ids():
+    doc = doc_with(("button", 2, 3, 3, 1))
+    p = doc["panel"]
+    clip = model.copy_widgets(p, ["button1"])
+    p["widgets"].clear()  # 切り取った
+    (new,) = model.paste_widgets(doc, p, clip)
+    assert (new["id"], new["x"], new["y"]) == ("button1", 2, 3)  # id も位置もそのまま
+
+
+def test_paste_copy_finds_room_keeping_layout_and_renames():
+    doc = doc_with(("button", 0, 0, 3, 1), ("label", 0, 1, 3, 1))
+    p = doc["panel"]
+    new = model.paste_widgets(doc, p, model.copy_widgets(p, ["button1", "label1"]))
+    assert [(w["id"], w["x"], w["y"]) for w in new] == [("button2", 3, 0), ("label2", 3, 1)]
+    assert len(p["widgets"]) == 4
+
+
+def test_paste_renames_children_of_panel():
+    doc = doc_with(("panel", 0, 0, 4, 3))
+    p = doc["panel"]
+    inner = p["widgets"][0]["panel"]
+    inner["widgets"].append(core.make_widget(doc, "button", 0, 0, 3, 1))
+    (new,) = model.paste_widgets(doc, p, model.copy_widgets(p, ["panel1"]))
+    assert new["id"] == "panel2"
+    assert [w["id"] for w in new["panel"]["widgets"]] == ["button2"]
+    assert inner["widgets"][0]["id"] == "button1"  # 元はそのまま
+    assert core.validate(doc) == []
+
+
+def test_paste_without_room_changes_nothing():
+    doc = doc_with(("button", 0, 0, 3, 1), cols=3, rows=1)
+    p = doc["panel"]
+    before = json.dumps(doc)
+    assert model.paste_widgets(doc, p, model.copy_widgets(p, ["button1"])) is None
+    assert json.dumps(doc) == before
