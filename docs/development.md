@@ -97,7 +97,7 @@ ruff の新しい版で静的チェックや整形の決まりが変わり、CI 
    次を自動で行う。終わったら、GitHub のリリースページを開いて本文と添付のファイルを確かめる
    - タグと `pyproject.toml` の版が同じか確かめる（違えば止まる）
    - `uv build` で wheel（`hougan-0.3.0-py3-none-any.whl`）と sdist（`hougan-0.3.0.tar.gz`）を作り、
-     wheel を新しい環境に入れて `hougan --version` が同じ版を出すか確かめる
+     wheel を新しい環境に入れて `hougan --version` が同じ版を出すか、`hougan examples` でサンプルが入っているかを確かめる
    - `CHANGELOG.md` のその版の節にインストールの案内を足した本文で、リリースページを作り、2 つのファイルを付ける。
      本文のドキュメントへのリンク（`docs/...`）は、そのタグの GitHub の URL に書き換わる
 

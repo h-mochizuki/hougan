@@ -42,6 +42,17 @@ uvx --from git+https://github.com/h-mochizuki/hougan.git hougan edit
 ```
 
 入っている版は `hougan --version`（uv なら `uv run hougan --version`）で確かめられます。
+
+入れた hougan には、[サンプル](../examples/README.md) も入っています（uv なら、それぞれ先頭に `uv run` を付けます）。
+
+```bash
+hougan examples                     # サンプルの一覧
+hougan examples run calc            # サンプルを動かす（一時フォルダにコピーして動かす）
+hougan examples copy samples        # samples/ にサンプルを全部コピーする（hougan edit で中を見られる）
+hougan new myapp                    # 新しい画面を作る（myapp/myapp.json と myapp/myapp_handlers.py）
+hougan new mytodo --from todo       # サンプルを元に作る（ファイル名は mytodo.json などに変わる）
+```
+
 Python のプログラムから画面を出す方法は [Python から使う](python.md) を見てください。
 
 ## Windows で uv を使わずに入れる
@@ -64,6 +75,7 @@ hougan は tkinter のほかに使うパッケージが無いので、入れる�
    ```powershell
    hougan edit                    # エディタ
    hougan run screens\main.json   # 実行
+   hougan examples                # サンプルの一覧（hougan examples run calc で動かす）
    ```
 
 - 仮想環境（`.venv`）は無くても動きますが、ほかのパッケージと混ざらないよう作るのがおすすめです。
@@ -72,7 +84,7 @@ hougan は tkinter のほかに使うパッケージが無いので、入れる�
   先に `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を実行します
 - `hougan` が見つからないときは、`py -m hougan edit` のようにしても同じです
 - 上の zip の形なら Git は要りません。Git が入っていれば `pip install git+https://github.com/h-mochizuki/hougan.git@v0.4.0` でも同じです
-- 入れるときはインターネットが要ります。pip が組み立て用のパッケージ（`uv_build`。uv そのものではない）を
+- 入れるときはインターネットが要ります。pip が組み立て用のパッケージ（`hatchling`）を
   PyPI から取ってきて使います。組み立てが終われば残りません
 - [リリースページ](https://github.com/h-mochizuki/hougan/releases) の Assets にある
   `hougan-<版>-py3-none-any.whl`（組み立て済みのファイル）を落として `pip install hougan-0.2.1-py3-none-any.whl`

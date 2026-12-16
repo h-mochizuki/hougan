@@ -12,8 +12,16 @@ dependencies = []
 hougan = "hougan.cli:main"  # hougan edit / hougan run
 
 [build-system]
-requires = ["uv_build>=0.13.15,<0.14"]
-build-backend = "uv_build"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# 本体（src/hougan）と、サンプル（examples）を hougan/examples として入れる
+# （pip で入れた人も hougan examples でサンプルを使えるように。探し方は src/hougan/samples.py）
+only-include = ["src/hougan", "examples"]
+sources = { "src" = "", "examples" = "hougan/examples" }
+# 開発用の編集できるインストール（uv sync）では src をそのまま使い、サンプルはリポジトリの examples を使う
+dev-mode-dirs = ["src"]
 
 [dependency-groups]
 dev = [

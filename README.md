@@ -49,10 +49,11 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 
 ### 3. 自分の画面を作る
 
-1. **画面を作る**: `uv run hougan edit` でエディタを開き、左の一覧から部品を選んで方眼に置く
-2. **id を付ける**: 部品を選び、右の欄で `id`（例: `greet`）と文字を入れて「適用」。id は動作から部品を呼ぶ名前になる
-3. **保存する**: Ctrl+S で `screen.json` のように保存する
-4. **動作を書く**: ボタンを選んで「動作を書く」（Ctrl+E）を押すと、同じフォルダの `screen_handlers.py` にひな形ができるので、中身を書く
+1. **フォルダを作る**: `uv run hougan new screen` で、`screen/screen.json`（空の画面）と `screen/screen_handlers.py`（動作）ができる。
+   サンプルを元にするなら `uv run hougan new screen --from apps/calc`（サンプルの名前は `uv run hougan examples` で出せる）
+2. **画面を作る**: `uv run hougan edit screen/screen.json` でエディタを開き、左の一覧から部品を選んで方眼に置く
+3. **id を付ける**: 部品を選び、右の欄で `id`（例: `greet`）と文字を入れて「適用」。id は動作から部品を呼ぶ名前になる。Ctrl+S で保存する
+4. **動作を書く**: ボタンを選んで「動作を書く」（Ctrl+E）を押すと、`screen_handlers.py` にひな形が書き足されるので、中身を書く
 
    ```python
    def on_greet(ui):                              # greet ボタンが押されたときに呼ばれる
@@ -60,7 +61,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
        ui.set("result", f"こんにちは、{name}さん")   # id が result の表示欄に書く
    ```
 
-5. **動かす**: エディタで F5（または `uv run hougan run screen.json`）
+5. **動かす**: エディタで F5（または `uv run hougan run screen/screen.json`）
 
 ToDo 帳を作りながら、この流れを順に試せる [チュートリアル](docs/tutorial.md) もあります。
 

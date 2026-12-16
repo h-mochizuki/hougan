@@ -8,6 +8,10 @@
 
 - 入門向けのサンプル examples/tutorial/todo（ToDo 帳）・examples/apps/calc（電卓）・examples/apps/stopwatch（ストップウォッチ）
 - [チュートリアル](docs/tutorial.md)。ToDo 帳を、画面を作るところから保存と読み込みまで、順に作る
+- `hougan examples`: サンプルの一覧を出す。`hougan examples run <名前>` で動かし、
+  `hougan examples copy <フォルダ> [名前 ...]` で手元にコピーする。サンプルを wheel にも入れたので、
+  pip で入れた人も使える（[インストール](docs/install.md#自分のプロジェクトに入れる)）
+- `hougan new <フォルダ>`: 空の画面と handlers のファイルを作る。`--from <サンプル>` でサンプルを元にもできる
 
 ### 変更
 
@@ -15,6 +19,8 @@
   分類は tutorial（チュートリアルの完成形）・apps（小さなアプリ）・widgets（部品の使い方）・canvas・screens（画面の作り）。
   名前も中身がわかるものに変えた: `sample` → `screens/windows`、`widgets` → `widgets/inputs`、`grow` → `screens/resize`。
   [examples/README.md](examples/README.md) に「やりたいこと別」の表を足した
+- パッケージの組み立てを uv_build から hatchling に変えた（サンプルを wheel に入れるため）。
+  GitHub の URL から入れるときに pip が取ってくる組み立て用のパッケージが変わるだけで、使い方は変わらない
 
 ## 0.4.0（2026-12-16）
 

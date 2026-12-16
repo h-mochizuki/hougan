@@ -464,6 +464,15 @@ def handler_stub(wd):
     return f"def on_{wid}(ui):\n    # {name}{shown}: {EVENTS[t]}に呼ばれる\n{extra}{body}\n"
 
 
+def handlers_header(stem):
+    """新しい handlers ファイル（<stem>_handlers.py）の先頭に書く説明"""
+    return (
+        f'"""{stem}.json 用の動作。on_<部品id>(ui) が、その部品の操作で呼ばれる。\n'
+        "ui.get(id) で値を読み、ui.set(id, 値) で書く。\n"
+        '詳しくは docs/handlers.md を参照。"""\n'
+    )
+
+
 def add_handler_stubs(path, widgets):
     """handlers ファイル path に、まだ無い on_<id>(ui)（自由枠は build_<id>(ui, frame)）の
     ひな形を書き足す（無ければ作る）。書く関数が無い部品は対象外。
@@ -473,12 +482,7 @@ def add_handler_stubs(path, widgets):
         with open(path, encoding="utf-8") as f:
             src = f.read()
     else:
-        stem = os.path.basename(path).removesuffix(".py").removesuffix("_handlers")
-        src = (
-            f'"""{stem}.json 用の動作。on_<部品id>(ui) が、その部品の操作で呼ばれる。\n'
-            "ui.get(id) で値を読み、ui.set(id, 値) で書く。\n"
-            '詳しくは docs/handlers.md を参照。"""\n'
-        )
+        src = handlers_header(os.path.basename(path).removesuffix(".py").removesuffix("_handlers"))
     defined = set(re.findall(r"^def ((?:on|build)_\w+)\s*\(", src, re.MULTILINE))
     added, already = [], []
     for wd in widgets:

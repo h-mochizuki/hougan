@@ -3,6 +3,7 @@
 ```bash
 uv run hougan edit                  # 新しい画面を作る
 uv run hougan edit screen.json      # 作った画面を開く
+uv run hougan new myapp             # フォルダと空の画面・handlers を作る（このあと hougan edit myapp/myapp.json）
 ```
 
 画面の左に部品の一覧、真ん中に方眼、右に選んだ部品とパネルの設定欄が並びます。

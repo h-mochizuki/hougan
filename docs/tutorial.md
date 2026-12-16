@@ -16,17 +16,18 @@
 └────────────────────────────────────────┘
 ```
 
-完成したものは [examples/tutorial/todo](../examples/tutorial/todo/) にあります（`uv run hougan run examples/tutorial/todo/todo.json`）。
-途中でうまく動かないときは、見比べてください。
+完成したものは [examples/tutorial/todo](../examples/tutorial/todo/) にあります（`uv run hougan examples run todo` で動かせます）。
+途中でうまく動かないときは、見比べてください。`uv run hougan examples copy samples todo` で手元にコピーもできます。
 
 準備（uv と Python を入れる）は、[README](../README.md#1-準備) のとおりです。
 
 ## 1. 画面を作る
 
-エディタを開きます。
+まず、ToDo 帳のフォルダを作り、エディタで開きます。
 
 ```bash
-uv run hougan edit
+uv run hougan new todo              # todo/todo.json（空の画面）と todo/todo_handlers.py（動作）ができる
+uv run hougan edit todo/todo.json
 ```
 
 まず、画面の大きさとタイトルを決めます。
@@ -50,14 +51,14 @@ uv run hougan edit
 
 **id** は、あとで動作から部品を呼ぶときの名前です。英字・数字・`_` で付けます。
 
-置けたら、Ctrl+S で保存します。新しいフォルダ（たとえば `mytodo`）を作って、`todo.json` という名前で保存してください。
+置けたら、Ctrl+S で保存します。
 
 F5 を押すと、作った画面が開きます。まだ動作を書いていないので、ボタンを押しても何も起きません。
 
 ## 2. 「追加」ボタンに動作をつける
 
 エディタで「追加」ボタンを選び、「動作を書く」（Ctrl+E）を押します。
-`todo.json` と同じフォルダに `todo_handlers.py` ができ、次のひな形が書かれます。
+`todo/todo_handlers.py` に、次のひな形が書き足されます。
 
 ```python
 def on_add(ui):

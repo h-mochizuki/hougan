@@ -53,12 +53,13 @@ jobs:
         run: uv build --out-dir dist tagged
 
       - name: Check wheel
-        # 作った wheel を新しい環境に入れて、版を表示できるか確かめる
+        # 作った wheel を新しい環境に入れて、版を表示できるか、サンプルが入っているかを確かめる
         run: |
           uv venv /tmp/check
           uv pip install --python /tmp/check dist/*.whl
           /tmp/check/bin/hougan --version | tee /tmp/version.txt
           grep -qx "hougan $VERSION" /tmp/version.txt
+          /tmp/check/bin/hougan examples | grep "calc" > /dev/null
 
       - name: Release notes
         run: python3 tools/release_notes.py "$VERSION" --changelog tagged/CHANGELOG.md > notes.md
