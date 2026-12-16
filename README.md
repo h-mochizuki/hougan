@@ -44,6 +44,7 @@ uv run hougan edit examples/sample/sample.json    # サンプルをエディタ�
 | `examples/paint/` | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
 | `examples/shapes/` | キャンバスの図形をマウスで選ぶ・動かす・大きさを変える。右クリックメニュー |
 | `examples/custom/` | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
+| `examples/layout/` | hougan だけで作った小さなレイアウトエディタ（部品を置いて動かし、レイアウトの JSON に保存する） |
 
 サンプルは 1 つずつフォルダに分かれていて、`examples/<名前>/<名前>.json` を開きます
 （例: `uv run hougan run examples/paint/paint.json`）。どの順に見るとよいかは [examples/README.md](examples/README.md) にあります。
