@@ -1,0 +1,148 @@
+"""ドキュメントとサンプルがずれていないかのテスト。
+
+- Markdown のリンク・見出しへのリンク・画像（<img>）の先があるか
+- チュートリアルのコードと部品の表が、完成形（examples/tutorial/todo）と同じか
+- サンプルの一覧（examples/README.md・README.md）・画面の画像・撮影スクリプトに、
+  サンプルの漏れや余りが無いか
+"""
+
+import ast
+import re
+import unicodedata
+from pathlib import Path
+
+import pytest
+
+from hougan import core, samples
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = sorted([*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md"), ROOT / "examples" / "README.md"])
+TUTORIAL = ROOT / "docs" / "tutorial.md"
+TODO = ROOT / "examples" / "tutorial" / "todo"
+
+
+def without_code(text):
+    return re.sub(r"```.*?```", "", text, flags=re.S)
+
+
+# ---------------------------------------------------------------- リンク
+def slug(heading):
+    """GitHub の見出しのアンカー（小文字にし、空白は -、記号は消す）"""
+    out = []
+    for ch in heading.strip().lower():
+        if ch == " ":
+            out.append("-")
+        elif ch in "-_" or unicodedata.category(ch)[0] in "LMN":
+            out.append(ch)
+    return "".join(out)
+
+
+def anchors(path):
+    found, seen = set(), {}
+    for line in without_code(path.read_text(encoding="utf-8")).splitlines():
+        m = re.match(r"^#{1,6}\s+(.*)$", line)
+        if m:
+            s = slug(m.group(1).replace("`", ""))
+            n = seen.get(s, 0)
+            seen[s] = n + 1
+            found.add(s if n == 0 else f"{s}-{n}")
+    return found
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.relative_to(ROOT).as_posix())
+def test_links_and_images_exist(doc):
+    text = without_code(doc.read_text(encoding="utf-8"))
+    targets = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'<img src="([^"]+)"', text)
+    bad = []
+    for target in targets:
+        if target.startswith(("http://", "https://", "mailto:")):
+            continue
+        path, _, anchor = target.partition("#")
+        full = (doc.parent / path).resolve() if path else doc
+        if not full.exists():
+            bad.append(f"ファイルが無い: {target}")
+        elif anchor and full.suffix == ".md" and anchor not in anchors(full):
+            bad.append(f"見出しが無い: {target}")
+    assert bad == []
+
+
+# ---------------------------------------------------------------- チュートリアル
+def python_blocks(text):
+    return "\n".join(re.findall(r"```python\n(.*?)```", text, re.S))
+
+
+def test_tutorial_code_matches_the_finished_example():
+    """完成形の関数が、どれもチュートリアルのどこかに同じ形で出てくる
+    （save() の行だけは、手順 6 で足すので無くてもよい）"""
+    blocks = python_blocks(TUTORIAL.read_text(encoding="utf-8"))
+    src = (TODO / "todo_handlers.py").read_text(encoding="utf-8")
+    missing = []
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.FunctionDef):
+            code = ast.get_source_segment(src, node)
+            plain = "\n".join(line for line in code.splitlines() if line.strip() != "save()")
+            if code not in blocks and plain not in blocks:
+                missing.append(node.name)
+    assert missing == []
+
+
+def test_tutorial_widget_table_matches_the_finished_layout():
+    text = TUTORIAL.read_text(encoding="utf-8")
+    rows = re.findall(
+        r"^\| (.+?) \| `(\w+)` \| (.+?) \| (\d+), (\d+) \| (\d+) × (\d+) \|$", text, re.M
+    )
+    doc = core.load(TODO / "todo.json")
+    expected = [
+        (core.WIDGET_TYPES[w["type"]][0], w["id"], w.get("text") or "（空）",
+         *(str(w[k]) for k in ("x", "y", "w", "h")))
+        for w in doc["panel"]["widgets"]
+    ]  # fmt: skip
+    assert rows == expected
+    panel = doc["panel"]
+    assert f"「横マス」に `{panel['cols']}`、「縦マス」に `{panel['rows']}`" in text
+    assert f"`{doc['title']}`" in text
+
+
+# ---------------------------------------------------------------- サンプルの一覧と画像
+NAMES = {name for _, name, _ in samples.list_examples()}
+FOLDERS = {f"{cat}/{name}/" for cat, name, _ in samples.list_examples()}
+
+
+def test_examples_readme_lists_every_sample_with_its_image():
+    text = (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| \[(\w+)\]\(([\w/]+)\)(.*?) \|", text, re.M)
+    assert {link for _, link, _ in rows} == FOLDERS
+    for name, link, rest in rows:
+        assert link.rstrip("/").endswith("/" + name)
+        assert f'src="../docs/images/examples/{name}.png"' in rest, name
+
+
+def test_every_sample_has_a_screenshot_and_no_extra():
+    images = {p.stem for p in (ROOT / "docs" / "images" / "examples").glob("*.png")}
+    assert images == NAMES
+
+
+def test_screenshot_tool_knows_every_sample():
+    tree = ast.parse((ROOT / "tools" / "screenshots.py").read_text(encoding="utf-8"))
+    [table] = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.Assign) and [t.id for t in node.targets] == ["EXAMPLES"]
+    ]
+    assert {k.value for k in table.keys} == NAMES
+
+
+@pytest.mark.parametrize(
+    ("doc", "pattern"),
+    [
+        ("README.md", r"^\| `examples/(\w+)/` \|"),
+        ("examples/README.md", r"^\| \[(\w+)\]\(#"),
+    ],
+)
+def test_category_tables_match_folders(doc, pattern):
+    text = (ROOT / doc).read_text(encoding="utf-8")
+    folders = {
+        p.name for p in (ROOT / "examples").iterdir() if p.is_dir() and p.name != "__pycache__"
+    }
+    assert re.findall(pattern, text, re.M) == list(samples.CATEGORIES)
+    assert folders == set(samples.CATEGORIES)
