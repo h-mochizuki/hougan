@@ -10,6 +10,7 @@ hougan のレイアウト（JSON）として保存する。
 - 文字: ダブルクリックか、右クリックメニューの「文字を変える...」。
   左の欄の id・文字を直して「適用」でもよい
 - 右クリックメニュー（popups の widget_menu）: 文字を変える・複製・削除
+- キー: 方眼を押したあと（方眼にカーソルがあるとき）、Delete で削除、矢印キーで 1 マス動かす
 - メニューバー: 新規・開く・保存・試しに開く（F5。今の画面を ui.open で別の画面として開く）
 
 使っている主なもの: キャンバスのマウスのイベント
@@ -51,7 +52,10 @@ FILLS = {
 }
 FILETYPES = [("hougan のレイアウト", "*.json")]
 HELP = "左で部品を選んで、方眼の空いている所をクリックすると置く"
-HOVER = "ドラッグで動かす・ホイールで幅（Shift で高さ）・ダブルクリックで文字・右クリックでメニュー"
+HOVER = (
+    "ドラッグか矢印キーで動かす・ホイールで幅（Shift で高さ）・"
+    "ダブルクリックで文字・右クリックでメニュー・Delete で削除"
+)
 
 # 置いた部品（hougan のレイアウトの widgets と同じ形）・選んでいる部品の id・
 # ドラッグの様子・開いているファイル
@@ -307,6 +311,39 @@ def on_delete_widget(ui):
     state["widgets"].remove(wd)
     select(ui, None)
     changed(ui, f"'{wd['id']}' を削除しました")
+
+
+# --- キー（方眼を押すと、方眼にカーソルが移って呼ばれるようになる） ---------------------
+
+
+def on_key_delete(ui):
+    on_delete_widget(ui)
+
+
+def nudge(ui, dx, dy):
+    """選んでいる部品を (dx, dy) マス動かす（重なる・はみ出すなら動かさない）"""
+    wd = find(state["selected"])
+    if wd and fits(wd["x"] + dx, wd["y"] + dy, wd["w"], wd["h"], ignore=wd["id"]):
+        wd["x"] += dx
+        wd["y"] += dy
+        select(ui, wd["id"])
+        changed(ui, f"'{wd['id']}' を ({wd['x']}, {wd['y']}) に動かしました")
+
+
+def on_key_left(ui):
+    nudge(ui, -1, 0)
+
+
+def on_key_right(ui):
+    nudge(ui, 1, 0)
+
+
+def on_key_up(ui):
+    nudge(ui, 0, -1)
+
+
+def on_key_down(ui):
+    nudge(ui, 0, 1)
 
 
 # --- ファイル --------------------------------------------------------------------

@@ -22,6 +22,8 @@
   （[handlers の書き方](docs/handlers.md#右クリックメニュー)。例は examples/shapes の右クリック）
 - サンプル examples/layout（hougan の部品と API だけで作った、小さなレイアウトエディタ。
   方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウトとして保存する）
+- キャンバスをマウスで押すと、キャンバスにカーソルが移るようにした。押したあとは、Delete・矢印など
+  修飾キーの無いキーの `on_key_<キー>` も呼ばれる（examples/layout の Delete と矢印キー、examples/shapes の Delete）
 
 ### 変更
 

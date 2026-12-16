@@ -118,6 +118,10 @@ def on_key_ctrl_a(ui):  # Ctrl+A: 全部選ぶ
     select(ui, board(ui).items("shape"))
 
 
+def on_key_delete(ui):  # Delete: 選んだものを消す（キャンバスを押したあと、カーソルがあるとき）
+    on_remove(ui)
+
+
 # --- マウス ----------------------------------------------------------------------
 
 

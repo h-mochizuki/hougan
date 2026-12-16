@@ -177,3 +177,25 @@ def test_new_file_asks_to_save_when_changed(app, monkeypatch):
     monkeypatch.setattr(ui, "ask_yes_no_cancel", lambda message, title="": False)  # 保存しない
     h.on_new_file(ui)
     assert h.state["widgets"] == [] and not ui.is_confirm_close_on()
+
+
+def test_keys_delete_and_move(app):
+    ui, h, _, _ = app
+    place(ui, h, "ボタン", 0, 0)
+    place(ui, h, "ラベル", 5, 0)
+    press(ui, h, 0, 0)
+    h.on_key_right(ui)
+    h.on_key_down(ui)
+    assert (h.find("button1")["x"], h.find("button1")["y"]) == (1, 1)
+    h.on_key_up(ui)
+    h.on_key_right(ui)  # x 1 → 2（3 マス幅なので 2〜4。ラベルは 5〜7）
+    h.on_key_right(ui)  # x 3 だと 3〜5 でラベルに重なるので、動かない
+    assert h.find("button1")["x"] == 2
+    h.on_key_left(ui)
+    h.on_key_left(ui)
+    h.on_key_left(ui)  # 方眼からはみ出すので動かない
+    assert h.find("button1")["x"] == 0
+    h.on_key_delete(ui)
+    assert h.find("button1") is None and h.state["selected"] is None
+    h.on_key_delete(ui)  # 何も選んでいなければ何もしない
+    assert [wd["id"] for wd in h.state["widgets"]] == ["label1"]

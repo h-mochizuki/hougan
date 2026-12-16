@@ -184,6 +184,27 @@ def test_disabled_canvas_ignores_new_events(root):
     assert calls == []
 
 
+def test_pressing_canvas_takes_key_focus(root, monkeypatch):
+    """ボタンを押すと、キャンバスにカーソルを移す（Delete などの on_key_<キー> が呼ばれるように）。
+    表示していない画面ではカーソルは移らないので、focus_set が呼ばれたことを確かめる"""
+    ui = build(root, panel_of())
+    cv = ui.canvas("cv")
+    focused = []
+    monkeypatch.setattr(cv.tk, "focus_set", lambda: focused.append(True))
+    for event in ("move", "drag", "release"):  # 押していないとき・押したあとの動きでは移さない
+        cv._on_mouse(event, 1, 1)
+    assert cv._on_wheel(1, 1, 1) is None
+    assert focused == []
+    for event in ("", "double", "right"):
+        cv._on_mouse(event, 1, 1)
+    assert len(focused) == 3
+    ui.disable("cv")
+    cv._on_mouse("", 1, 1)  # 使えなくしていれば移さない
+    assert len(focused) == 3
+    # キャンバスにカーソルがあれば、修飾キーの無いキー（Delete など）も呼ばれる
+    assert menu.fires_on(menu.parse_key("Delete"), cv.tk.winfo_class())
+
+
 def test_mouse_events_are_bound(root):
     """新しいマウスのイベントが、キャンバスに結び付いている（本物のイベントは画面に出さないと届かない）"""
     c = build(root, panel_of()).canvas("cv").tk
@@ -434,4 +455,9 @@ def test_shapes_example(root, monkeypatch):
     # 右クリックメニューの「消す」で、選んでいる丸を消す
     ui.items["menu_remove"][1].invoke()
     assert cv.items("shape") == [rect, text] and sel() == []
+
+    # Delete キーで、選んでいる図形を消す
+    handlers.select(ui, [rect])
+    handlers.on_key_delete(ui)
+    assert cv.items("shape") == [text] and sel() == []
     assert cv.items("mark") == []

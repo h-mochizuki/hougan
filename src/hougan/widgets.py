@@ -301,9 +301,13 @@ class CanvasArea:
     def _on_mouse(self, event, x, y, state=0):
         """マウスのボタンを押した（event=""）・押したまま動かした（"drag"）・離した（"release"）・
         ダブルクリックした（"double"）・右ボタンを押した（"right"）・ボタンを押さずに動かした（"move"）。
-        位置と修飾キーを覚えてから on_<id>(ui) / on_<id>_<event>(ui) を呼ぶ"""
+        位置と修飾キーを覚えてから on_<id>(ui) / on_<id>_<event>(ui) を呼ぶ。
+        ボタンを押したときは、キャンバスにカーソルを移す
+        （Delete・矢印などの on_key_<キー> が、キャンバスを押したあとに呼ばれるように）"""
         if not self._active():
             return
+        if event in ("", "double", "right"):
+            self.tk.focus_set()
         self.prev_mouse = self.mouse if event in ("drag", "release", "move") else (x, y)
         if self.prev_mouse is None:
             self.prev_mouse = (x, y)
