@@ -65,14 +65,14 @@ def test_draw_and_clear(root):
     assert kinds(cv) == []
 
 
-def test_image_relative_to_layout(root, tmp_path):
-    img = tk.PhotoImage(master=root, width=4, height=3)
-    img.write(str(tmp_path / "dot.png"), format="png")
-    ui = build(root, panel_of(), layout_path=str(tmp_path / "screen.json"))
+def test_image_relative_to_layout(root):
+    # 画像はサンプルのもの（96×96）を使う。Windows の Tk は、PNG を書き出す（PhotoImage.write）と
+    # 落ちたり止まったりすることがあるので、テストで画像を作らない
+    ui = build(root, panel_of(), layout_path=str(EXAMPLES / "image" / "image.json"))
     cv = ui.canvas("cv")
-    item = cv.image(0, 0, "dot.png")
+    item = cv.image(0, 0, "images/sun.png")
     assert kinds(cv) == ["image"]
-    assert cv._images[item].width() == 4  # 画像を持ち続ける（持たないと消える）
+    assert cv._images[item].width() == 96  # 画像を持ち続ける（持たないと消える）
     cv.clear()
     assert cv._images == {}
 
@@ -255,7 +255,7 @@ def test_change_and_style(root):
 
 
 def test_tags(root):
-    # 画像はサンプルのものを使う（Windows の Python 3.11 では、小さな PNG を書き出すと Tk が落ちる）
+    # 画像はサンプルのものを使う（test_image_relative_to_layout と同じ理由）
     ui = build(root, panel_of(), layout_path=str(EXAMPLES / "image" / "image.json"))
     cv = ui.canvas("cv")
     a = cv.rect(0, 0, 10, 10, tag="box")
