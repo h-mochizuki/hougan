@@ -30,27 +30,22 @@ tkinter が見つからないときや WSL2 で使うときは、[インスト�
 このリポジトリのフォルダで実行します（初回は仮想環境 `.venv` が作られます）。
 
 ```bash
-uv run hougan run examples/sample/sample.json     # サンプル画面を動かす
-uv run hougan edit examples/sample/sample.json    # サンプルをエディタで開く
+uv run hougan run examples/tutorial/todo/todo.json     # ToDo 帳を動かす
+uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く（どう作ってあるかを見る）
 ```
 
-| サンプル | 試せること |
-|---|---|
-| `examples/todo/` | ToDo 帳（[チュートリアル](docs/tutorial.md) の完成形）。追加・完了・削除と、ファイルへの保存 |
-| `examples/calc/` | 電卓。ボタンをたくさん並べて、押した順に計算する |
-| `examples/stopwatch/` | ストップウォッチ。タイマーで表示を進める |
-| `examples/sample/` | あいさつ・リストへの追加・タイマー・重い処理・別の画面を開く・入力内容の保存と読み込み |
-| `examples/widgets/` | ラジオ・数値入力・スライダーと、入力中・ダブルクリックのイベント |
-| `examples/grow/` | ウィンドウを広げると伸びる画面と、表（テーブル） |
-| `examples/image/` | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url` |
-| `examples/memo/` | メニューバーとショートカットキー、閉じるときの確認（メモ帳。開く・保存・日付の書き足しなど） |
-| `examples/paint/` | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
-| `examples/shapes/` | キャンバスの図形をマウスで選ぶ・動かす・大きさを変える。右クリックメニュー |
-| `examples/custom/` | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
-| `examples/layout/` | hougan だけで作った小さなレイアウトエディタ（部品を置いて動かし、レイアウトの JSON に保存する） |
+サンプルは、目的ごとのフォルダに分かれています。`examples/<分類>/<名前>/<名前>.json` を開きます
+（例: `uv run hougan run examples/apps/calc/calc.json`）。
 
-サンプルは 1 つずつフォルダに分かれていて、`examples/<名前>/<名前>.json` を開きます
-（例: `uv run hougan run examples/paint/paint.json`）。どの順に見るとよいかは [examples/README.md](examples/README.md) にあります。
+| フォルダ | 中身 |
+|---|---|
+| `examples/tutorial/` | [チュートリアル](docs/tutorial.md) で作る ToDo 帳の完成形 |
+| `examples/apps/` | 小さなアプリ。電卓・ストップウォッチ・メモ帳・hougan だけで作ったレイアウトエディタ |
+| `examples/widgets/` | 部品の使い方。入力する部品（ラジオ・数値・スライダーなど）・画像・自由枠（tkinter で作る部品） |
+| `examples/canvas/` | キャンバス。マウスで絵を描く・図形を選んで動かす |
+| `examples/screens/` | 画面の作り。別の画面を開く・重い処理・入力内容の保存と、ウィンドウを広げると伸びる画面 |
+
+サンプルごとの説明と、どの順に見るとよいかは [examples/README.md](examples/README.md) にあります。
 
 ### 3. 自分の画面を作る
 

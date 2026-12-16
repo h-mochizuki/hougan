@@ -1,4 +1,4 @@
-"""入門向けのサンプル（examples/todo・calc・stopwatch）のテスト。
+"""入門向けのサンプル（examples/tutorial/todo・apps/calc・apps/stopwatch）のテスト。
 画面は withdraw した root の上に組み立て（ウィンドウを出さない）、handlers の関数を直接呼ぶ。"""
 
 import json
@@ -24,9 +24,11 @@ def root(make_root):
         pass
 
 
-def open_example(root, name):
-    """examples/<name>/<name>.json を組み立てて (ui, handlers) を返す（startup はまだ呼ばない）"""
-    path = str(EXAMPLES / name / f"{name}.json")
+def open_example(root, folder):
+    """examples/<分類>/<名前>/<名前>.json を組み立てて (ui, handlers) を返す。
+    startup はまだ呼ばない。folder は "apps/calc" のように、examples からのフォルダ"""
+    name = folder.rsplit("/", 1)[-1]
+    path = str(EXAMPLES / folder / f"{name}.json")
     doc, handlers = core.load(path), screen.load_handlers(path)
     ui = UI(root, layout_path=path)
     widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
@@ -36,7 +38,7 @@ def open_example(root, name):
 # ---------------------------------------------------------------- ToDo 帳
 @pytest.fixture
 def todo(root, tmp_path, monkeypatch):
-    ui, h = open_example(root, "todo")
+    ui, h = open_example(root, "tutorial/todo")
     monkeypatch.setattr(h, "DATA_FILE", str(tmp_path / "todo_data.json"))
     alerts = []
     monkeypatch.setattr(ui, "alert", lambda message, title="": alerts.append(message))
@@ -105,7 +107,7 @@ CALC_KEYS = {
 
 @pytest.fixture
 def calc(root):
-    ui, h = open_example(root, "calc")
+    ui, h = open_example(root, "apps/calc")
     h.startup(ui)
 
     def press(keys):
@@ -141,7 +143,7 @@ def test_calc(calc, keys, shown):
 
 # ---------------------------------------------------------------- ストップウォッチ
 def test_stopwatch(root, monkeypatch):
-    ui, h = open_example(root, "stopwatch")
+    ui, h = open_example(root, "apps/stopwatch")
     now = [100.0]
     monkeypatch.setattr(h, "clock", lambda: now[0])
     h.startup(ui)

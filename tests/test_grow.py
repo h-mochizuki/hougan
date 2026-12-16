@@ -139,7 +139,7 @@ def test_scale_sizes_window_and_is_passed_to_child(app, tmp_path):
 
 
 def test_grow_example_stretches_list(app):
-    ui = embed.frame(app, EXAMPLES / "grow" / "grow.json")
+    ui = embed.frame(app, EXAMPLES / "screens" / "resize" / "resize.json")
     ui.root.place(x=0, y=0, relwidth=1, relheight=1)
     app.geometry(f"{16 * 32 + 100}x{9 * 32 + 60}")
     app.update()

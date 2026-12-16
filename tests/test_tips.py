@@ -176,7 +176,7 @@ def ed(tmp_path, monkeypatch, make_root):
     warnings = []
     monkeypatch.setattr(editor.messagebox, "showwarning", lambda t, m, **k: warnings.append(m))
     layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "sample" / "sample.json", layout)
+    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
     e = editor.Editor(r, str(layout))
     e.warnings = warnings
     yield e

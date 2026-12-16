@@ -213,7 +213,7 @@ def ed(tmp_path, monkeypatch, make_root):
     r.withdraw()
     monkeypatch.setattr(editor.messagebox, "showwarning", lambda *a, **k: None)
     layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "sample" / "sample.json", layout)
+    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
     e = editor.Editor(r, str(layout))
     yield e
     r.destroy()
@@ -228,9 +228,9 @@ def test_editor_sets_confirm_close(ed):
     assert ed.doc["confirm_close"] == "終了しますか？"
 
 
-# ------------------------------------- サンプル（examples/memo/memo.json）
+# ------------------------------------- サンプル（examples/apps/memo/memo.json）
 def test_memo_asks_only_when_changed(root, asked, tmp_path, monkeypatch):
-    path = str(EXAMPLES / "memo" / "memo.json")
+    path = str(EXAMPLES / "apps" / "memo" / "memo.json")
     doc, handlers = core.load(path), screen.load_handlers(path)
     ui = UI(root, layout_path=path)
     widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)

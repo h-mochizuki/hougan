@@ -88,7 +88,7 @@ def on_rename(ui):                                                        # 表�
 | `ui.set_values({id: 値, ...})` | 値をまとめて書く。`ui.values()` の結果をそのまま戻せる |
 
 `ui.values()` の結果は JSON に保存でき、読み込んだものを `ui.set_values` で戻せます
-（例は examples/sample/sample_handlers.py の `on_sb4` / `on_sb5`）。
+（例は examples/screens/windows/windows_handlers.py の `on_sb4` / `on_sb5`）。
 `ui.open_modal` で開いた画面から、`ui.close(ui.values())` のように入力内容を返すのにも使えます
 （[別の画面を開く](handlers-screens.md#別の画面を開く)）。
 
@@ -127,7 +127,7 @@ def on_send(ui):
 - 使えなくしたり隠したりした部品も、`ui.get` / `ui.set` / `ui.set_items` はそのまま使える
 - 表を使えなくすると、クリックで行を選べなくなる（見た目はあまり変わらない）
 
-時間のかかる処理の間、ボタンを押せなくする例は examples/sample/sample_handlers.py の `on_sb1` です
+時間のかかる処理の間、ボタンを押せなくする例は examples/screens/windows/windows_handlers.py の `on_sb1` です
 （`ui.disable` して、終わったら `done` で `ui.enable` する）。処理でエラーが起きると `done` は呼ばれないので、
 そのときも戻したいなら、処理の中でエラーを受け止めて `done` に知らせます（[重い処理](handlers-threads.md#重い処理別スレッド)）。
 
@@ -166,7 +166,7 @@ def on_ok(ui):
 - 使えなくした部品（`ui.disable`）と隠した部品（`ui.hide`）は確かめない
 - 決まりがあっても、`ui.get` / `ui.values` はそのまま値を返す（確かめるのは `ui.check` を呼んだときと、欄から離れたとき）
 
-例は examples/sample/settings.json（名前は必須・20 文字まで）です。
+例は examples/screens/windows/settings.json（名前は必須・20 文字まで）です。
 
 ## ツールチップ
 
@@ -187,8 +187,8 @@ def on_ok(ui):
 
 | サンプル | 見どころ |
 |---|---|
-| examples/sample | 値の読み書き、`ui.values` / `ui.set_values` での保存と読み込み、処理の間ボタンを使えなくする |
-| examples/sample/settings.json | 入力チェック |
-| examples/widgets | ラジオ・数値入力・スライダー、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
-| examples/grow | 表（テーブル） |
-| examples/image | 画像の差し替えとクリック |
+| examples/screens/windows | 値の読み書き、`ui.values` / `ui.set_values` での保存と読み込み、処理の間ボタンを使えなくする |
+| examples/screens/windows/settings.json | 入力チェック |
+| examples/widgets/inputs | ラジオ・数値入力・スライダー、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
+| examples/screens/resize | 表（テーブル） |
+| examples/widgets/image | 画像の差し替えとクリック |

@@ -1,6 +1,7 @@
 """方眼GUI 実行側: レイアウトJSONを読んで、ウィンドウを作る
 
-使い方:  uv run hougan run examples/sample/sample.json [--handlers my_handlers.py] [--scale 1.5]
+使い方:  uv run hougan run examples/screens/windows/windows.json
+            [--handlers my_handlers.py] [--scale 1.5]
 
 ボタンなどの動作は handlers ファイルに  def on_<部品のid>(ui):  と書く。
 使える機能（ui.get / ui.set、startup / shutdown、タイマー、別スレッド、別の画面を開く など）は

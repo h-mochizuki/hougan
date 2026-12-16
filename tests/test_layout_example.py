@@ -1,4 +1,4 @@
-"""examples/layout（hougan で作った小さなレイアウトエディタ）のテスト。
+"""examples/apps/layout（hougan で作った小さなレイアウトエディタ）のテスト。
 画面は withdraw した root の上に組み立て（ウィンドウを出さない）、マウスの処理を直接呼ぶ。"""
 
 import json
@@ -11,7 +11,7 @@ from hougan import core, menu, screen, widgets
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
-LAYOUT = EXAMPLES / "layout" / "layout.json"
+LAYOUT = EXAMPLES / "apps" / "layout" / "layout.json"
 
 
 @pytest.fixture

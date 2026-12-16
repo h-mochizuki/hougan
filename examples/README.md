@@ -1,52 +1,91 @@
 # サンプル
 
-サンプルは 1 つずつフォルダに分かれています。どれも `<名前>/<名前>.json`（画面）と
-`<名前>/<名前>_handlers.py`（動作）の組です。リポジトリのフォルダで、次のように動かします。
+サンプルは、目的ごとのフォルダ（分類）に分かれています。
+
+| 分類 | 中身 |
+|---|---|
+| [tutorial](#tutorial-チュートリアル) | [チュートリアル](../docs/tutorial.md) で作る ToDo 帳の完成形 |
+| [apps](#apps-小さなアプリ) | 小さなアプリ。1 本のアプリが、どう組み立ててあるかをまるごと読める |
+| [widgets](#widgets-部品の使い方) | 部品の使い方 |
+| [canvas](#canvas-キャンバス) | キャンバスに描く・マウスで図形を扱う |
+| [screens](#screens-画面の作り) | 別の画面を開く・重い処理・広げられる画面など、画面全体の作り |
+
+どれも `<分類>/<名前>/<名前>.json`（画面）と `<名前>_handlers.py`（動作）の組です。
+リポジトリのフォルダで、次のように動かします。
 
 ```bash
-uv run hougan run examples/sample/sample.json     # 動かす
-uv run hougan edit examples/sample/sample.json    # エディタで開く（どう作ってあるかを見る）
+uv run hougan run examples/tutorial/todo/todo.json     # 動かす
+uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く（どう作ってあるかを見る）
 ```
 
-上から順に見ていくと、基本から応用へ進めます。
+初めての人は、[チュートリアル](../docs/tutorial.md) で ToDo 帳を 1 から作り、次に apps の電卓・ストップウォッチを読むのがおすすめです。
 
-## はじめに
-
-初めての人は、[チュートリアル](../docs/tutorial.md) で todo（ToDo 帳）を 1 から作ってみてください。
+## tutorial: チュートリアル
 
 | サンプル | 試せること |
 |---|---|
-| [todo](todo/) | ToDo 帳。やることを追加し、完了にする・消す。リストの読み書き、ボタンを使える・使えないにする、JSON のファイルに保存して次に開いたときに読み込む。[チュートリアル](../docs/tutorial.md) の完成形 |
-| [calc](calc/) | 電卓。ボタンをたくさん並べて、押した順に計算する（小数は Decimal で計算する） |
-| [stopwatch](stopwatch/) | ストップウォッチ。タイマー（`ui.every`）で表示を進め、動いているかどうかでボタンを切り替える。ラップ |
-| [sample](sample/) | あいさつ・リストへの追加・タイマー・重い処理・入力内容の保存と読み込み。別の画面を開く（`settings.json` はモーダル、`about.json` は非モーダルで開かれる側。`settings.json` は入力チェックの例でもある） |
-| [widgets](widgets/) | ラジオ・数値入力・スライダーと、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
+| [todo](tutorial/todo/) | ToDo 帳。やることを追加し、完了にする・消す。リストの読み書き、ボタンを使える・使えないにする、JSON のファイルに保存して次に開いたときに読み込む。[チュートリアル](../docs/tutorial.md) の完成形 |
 
-## 画面を作る
+## apps: 小さなアプリ
+
+上ほどやさしく、下ほど多くの機能を使います。
 
 | サンプル | 試せること |
 |---|---|
-| [grow](grow/) | ウィンドウを広げると伸びる画面と、表（テーブル） |
-| [image](image/) | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url`。画像は `images/` に置いてある |
-| [memo](memo/) | メニューバーとショートカットキー、閉じるときの確認（メモ帳。開く・保存・日付の書き足しなど） |
+| [calc](apps/calc/) | 電卓。ボタンをたくさん並べて、押した順に計算する（小数は Decimal で計算する） |
+| [stopwatch](apps/stopwatch/) | ストップウォッチ。タイマー（`ui.every`）で表示を進め、動いているかどうかでボタンを切り替える。ラップ |
+| [memo](apps/memo/) | メモ帳。メニューバーとショートカットキー、ファイルを開く・保存するダイアログ、閉じるときの確認（保存していなければ聞く） |
+| [layout](apps/layout/) | hougan の部品と API だけで作った、小さなレイアウトエディタ。方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウト（JSON）として保存する。保存したファイルは `hougan run` で動かせる。キャンバスのマウス操作・右クリックメニュー・メニューバー・閉じるときの確認・別の画面を開く、をまとめて使う |
 
-## キャンバスと自由枠
-
-| サンプル | 試せること |
-|---|---|
-| [paint](paint/) | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
-| [shapes](shapes/) | キャンバスの図形をマウスで扱う。押して選ぶ（Shift・Ctrl で足す）・範囲で選ぶ・ドラッグで動かす・右クリックメニュー（塗る・手前へ・消すなど）・ホイールで大きさを変える・ダブルクリックで文字を書き換える・Delete キーで消す |
-| [custom](custom/) | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
-
-## まとめ
+## widgets: 部品の使い方
 
 | サンプル | 試せること |
 |---|---|
-| [layout](layout/) | hougan の部品と API だけで作った、小さなレイアウトエディタ。方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウト（JSON）として保存する。Delete・矢印キーで消す・動かす。保存したファイルは `hougan run` で動かせる。キャンバスのマウス操作・右クリックメニュー・メニューバー・閉じるときの確認・別の画面を開く、をまとめて使う |
+| [inputs](widgets/inputs/) | 入力する部品。ラジオ・数値入力・スライダー・複数行の文字と、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
+| [image](widgets/image/) | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url`。画像は `images/` に置いてある |
+| [custom](widgets/custom/) | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
+
+表（テーブル）は [screens/resize](screens/resize/)、タブとパネルは [screens/windows](screens/windows/) にあります。
+
+## canvas: キャンバス
+
+| サンプル | 試せること |
+|---|---|
+| [paint](canvas/paint/) | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
+| [shapes](canvas/shapes/) | キャンバスの図形をマウスで扱う。押して選ぶ（Shift・Ctrl で足す）・範囲で選ぶ・ドラッグで動かす・右クリックメニュー（塗る・手前へ・消すなど）・ホイールで大きさを変える・ダブルクリックで文字を書き換える・Delete キーで消す |
+
+## screens: 画面の作り
+
+| サンプル | 試せること |
+|---|---|
+| [windows](screens/windows/) | 別の画面を開く（`settings.json` はモーダル、`about.json` は非モーダルで開かれる側。`settings.json` は入力チェックの例でもある）。重い処理を別スレッドで動かす・進捗バー・入力内容をまとめて保存して読み込む・閉じるときに確かめる（`shutdown`）。タブとパネルもある |
+| [resize](screens/resize/) | ウィンドウを広げると伸びる画面と、表（テーブル）の絞り込み |
+
+## やりたいこと別
+
+| やりたいこと | サンプル |
+|---|---|
+| ボタンを押したら、入力欄の値を読んで表示する | [tutorial/todo](tutorial/todo/)・[apps/calc](apps/calc/) |
+| リストに足す・消す・選んだ項目を読む | [tutorial/todo](tutorial/todo/) |
+| ボタンを使える・使えないにする | [tutorial/todo](tutorial/todo/)・[apps/stopwatch](apps/stopwatch/) |
+| データをファイルに保存して、次に開いたときに読み込む | [tutorial/todo](tutorial/todo/)・[screens/windows](screens/windows/)（`ui.values` / `ui.set_values`） |
+| 一定の間隔で何かする（タイマー） | [apps/stopwatch](apps/stopwatch/)・[screens/windows](screens/windows/)（起動時の進捗バー） |
+| 時間のかかる処理の間も、画面を固まらせない | [screens/windows](screens/windows/)（`ui.run_in_thread`） |
+| 別の画面を開いて、結果を受け取る | [screens/windows](screens/windows/)（`ui.open_modal`・`ui.open`） |
+| メニューバー・ショートカットキーを付ける | [apps/memo](apps/memo/)・[apps/layout](apps/layout/) |
+| 右クリックメニューを出す | [canvas/shapes](canvas/shapes/)・[apps/layout](apps/layout/) |
+| 閉じるときに「保存しますか？」と聞く | [apps/memo](apps/memo/)・[apps/layout](apps/layout/) |
+| 入力が正しいか確かめる（必須・文字数） | [screens/windows](screens/windows/) の `settings.json` |
+| ウィンドウを広げたら、部品も大きくする | [screens/resize](screens/resize/)・[tutorial/todo](tutorial/todo/) |
+| 表に出して絞り込む | [screens/resize](screens/resize/) |
+| 画像を出す・差し替える | [widgets/image](widgets/image/) |
+| マウスで描く・図形を動かす | [canvas/paint](canvas/paint/)・[canvas/shapes](canvas/shapes/)・[apps/layout](apps/layout/) |
+| hougan に無い部品を tkinter で作る | [widgets/custom](widgets/custom/) |
 
 ## サンプルを足すときは
 
-- `examples/<名前>/` を作り、`<名前>.json` と `<名前>_handlers.py` を置く。画像などもそのフォルダに置く
-- この表と、リポジトリの README.md の表に足す
-- `tests/test_ui.py` の `test_examples_have_no_problem` が、`examples/*/*.json` のどれもレイアウトの問題も
+- 目的に合う分類の下に `<名前>/` を作り、`<名前>.json` と `<名前>_handlers.py` を置く。画像などもそのフォルダに置く。
+  どの分類にも合わないときは、分類を足す（この README と、リポジトリの README.md の表にも足す）
+- この README の表（「やりたいこと別」も）と、リポジトリの README.md の表に足す
+- `tests/test_ui.py` の `test_examples_have_no_problem` が、`examples/*/*/*.json` のどれもレイアウトの問題も
   handlers の書き間違いも無いことを確かめる。動きのテストは、使っている機能のテストのファイル（`tests/test_canvas.py` など）に足す

@@ -56,7 +56,7 @@ uv run hougan edit screen.json      # 作った画面を開く
 | エラーの文 | 空なら「年齢は 0〜120 で入力してください」のように自動で作る |
 
 「チェックを外す」で決まりを外します。決まりを付けた画面では、handlers の OK ボタンなどで `ui.check()` を呼んで確かめます
-（[handlers の書き方](handlers-widgets.md#入力チェック)）。サンプルは `examples/sample/settings.json`（名前は必須・20 文字まで）です。
+（[handlers の書き方](handlers-widgets.md#入力チェック)）。サンプルは `examples/screens/windows/settings.json`（名前は必須・20 文字まで）です。
 
 ## 整列
 

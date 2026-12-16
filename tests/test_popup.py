@@ -242,7 +242,7 @@ def ed(tmp_path, monkeypatch, make_root):
     r.withdraw()
     monkeypatch.setattr(editor.messagebox, "showwarning", lambda *a, **k: None)
     layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "sample" / "sample.json", layout)
+    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
     e = editor.Editor(r, str(layout))
     yield e
     r.destroy()

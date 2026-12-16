@@ -17,8 +17,8 @@
 一覧が広がり、ボタンは右下に付いていきます。
 
 ```bash
-uv run hougan run examples/grow/grow.json     # 試す（伸びる列は 6、伸びる行は 4）
-uv run hougan edit examples/grow/grow.json    # どこが伸びる設定かを色で確かめる
+uv run hougan run examples/screens/resize/resize.json     # 試す（伸びる列は 6、伸びる行は 4）
+uv run hougan edit examples/screens/resize/resize.json    # どこが伸びる設定かを色で確かめる
 ```
 
 - パネル／タブの中のパネルにも伸びる列・行を決められる。決めておくと、外側の部品が広がったとき中身も広がる

@@ -2,4 +2,5 @@ __pycache__/
 *.pyc
 .venv/
 dist/
-examples/todo/todo_data.json
+# ToDo 帳（examples/tutorial/todo とチュートリアル）が保存するデータ。どのフォルダにできても除外する
+todo_data.json

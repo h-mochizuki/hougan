@@ -6,8 +6,15 @@
 
 ### 追加
 
-- 入門向けのサンプル examples/todo（ToDo 帳）・examples/calc（電卓）・examples/stopwatch（ストップウォッチ）
+- 入門向けのサンプル examples/tutorial/todo（ToDo 帳）・examples/apps/calc（電卓）・examples/apps/stopwatch（ストップウォッチ）
 - [チュートリアル](docs/tutorial.md)。ToDo 帳を、画面を作るところから保存と読み込みまで、順に作る
+
+### 変更
+
+- サンプルを、目的ごとのフォルダに分け直した（`examples/<分類>/<名前>/<名前>.json`）。
+  分類は tutorial（チュートリアルの完成形）・apps（小さなアプリ）・widgets（部品の使い方）・canvas・screens（画面の作り）。
+  名前も中身がわかるものに変えた: `sample` → `screens/windows`、`widgets` → `widgets/inputs`、`grow` → `screens/resize`。
+  [examples/README.md](examples/README.md) に「やりたいこと別」の表を足した
 
 ## 0.4.0（2026-12-16）
 

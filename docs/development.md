@@ -13,7 +13,7 @@ src/hougan/    本体
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
   embed.py       既存の tkinter アプリに画面を出す入り口
-examples/      サンプル。1 つずつフォルダに分け、<名前>/<名前>.json とその動作 <名前>_handlers.py を置く
+examples/      サンプル。目的ごとの分類に分け、<分類>/<名前>/<名前>.json とその動作 <名前>_handlers.py を置く
                （一覧と見る順は examples/README.md）
 docs/          ドキュメント
 tests/         テスト

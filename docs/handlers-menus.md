@@ -107,6 +107,6 @@ def on_key_ctrl_shift_z(ui):  # Ctrl+Shift+Z: やり直す
 
 | サンプル | 見どころ |
 |---|---|
-| examples/memo | メニューバー（チェック付きの項目・キー）と、メニューに無いショートカットキー |
-| examples/shapes | 右クリックメニュー、キャンバスを押したあとの Delete |
-| examples/layout | メニューバー・右クリックメニュー・Delete と矢印キー |
+| examples/apps/memo | メニューバー（チェック付きの項目・キー）と、メニューに無いショートカットキー |
+| examples/canvas/shapes | 右クリックメニュー、キャンバスを押したあとの Delete |
+| examples/apps/layout | メニューバー・右クリックメニュー・Delete と矢印キー |

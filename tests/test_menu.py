@@ -400,7 +400,7 @@ def ed(tmp_path, monkeypatch, make_root):
     root.withdraw()
     monkeypatch.setattr(editor.messagebox, "showwarning", lambda *a, **k: None)
     layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "sample" / "sample.json", layout)
+    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
     e = editor.Editor(root, str(layout))
     yield e
     root.destroy()
@@ -430,9 +430,9 @@ def test_editor_write_all_handlers_includes_menu(ed):
     assert "def on_open(ui):" in src and "def on_wrap(ui):" in src
 
 
-# ------------------------------------- サンプル（examples/memo/memo.json）
+# ------------------------------------- サンプル（examples/apps/memo/memo.json）
 def test_memo_example(root, tmp_path, monkeypatch):
-    path = str(EXAMPLES / "memo" / "memo.json")
+    path = str(EXAMPLES / "apps" / "memo" / "memo.json")
     doc, handlers = core.load(path), screen.load_handlers(path)
     ui = UI(root, layout_path=path)
     widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)

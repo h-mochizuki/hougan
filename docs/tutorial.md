@@ -16,7 +16,7 @@
 └────────────────────────────────────────┘
 ```
 
-完成したものは [examples/todo](../examples/todo/) にあります（`uv run hougan run examples/todo/todo.json`）。
+完成したものは [examples/tutorial/todo](../examples/tutorial/todo/) にあります（`uv run hougan run examples/tutorial/todo/todo.json`）。
 途中でうまく動かないときは、見比べてください。
 
 準備（uv と Python を入れる）は、[README](../README.md#1-準備) のとおりです。
@@ -262,7 +262,7 @@ def startup(ui):
 ```
 
 F5 で動かし、やることを足してから閉じて、もう一度開いてみてください。残っていれば完成です。
-完成したコードは [examples/todo/todo_handlers.py](../examples/todo/todo_handlers.py) と同じです。
+完成したコードは [examples/tutorial/todo/todo_handlers.py](../examples/tutorial/todo/todo_handlers.py) と同じです。
 
 ## 7. 次に
 
@@ -270,7 +270,7 @@ ToDo 帳を広げるなら、こんなことができます。
 
 | やってみること | 使うもの |
 |---|---|
-| ウィンドウを広げたら、リストも大きくする | エディタで方眼を右クリックして「列 5 を伸ばす」「行 6 を伸ばす」（[画面の大きさ](screen-size.md#ウィンドウを広げられるようにする)。examples/todo はそうしてある） |
+| ウィンドウを広げたら、リストも大きくする | エディタで方眼を右クリックして「列 5 を伸ばす」「行 6 を伸ばす」（[画面の大きさ](screen-size.md#ウィンドウを広げられるようにする)。examples/tutorial/todo はそうしてある） |
 | ボタンや入力欄にマウスを当てたら、説明を出す | エディタの「説明」の欄（[ツールチップ](handlers-widgets.md#ツールチップ)） |
 | 期限や重要度も持たせて、表で出す | 表（table）と `ui.set_items`（[項目のある部品](handlers-widgets.md#項目のある部品選択肢リストラジオ表)） |
 | 「ファイル > 開く・保存」を付ける | メニューバー（[メニューとキー](handlers-menus.md)）とファイルのダイアログ（[ダイアログ](handlers-screens.md#ダイアログ)） |
@@ -278,7 +278,7 @@ ToDo 帳を広げるなら、こんなことができます。
 
 ほかのサンプルも、作り方の参考になります（[サンプルの一覧](../examples/README.md)）。
 
-- examples/calc（電卓）: ボタンをたくさん並べて、押した順に計算する
-- examples/stopwatch（ストップウォッチ）: タイマーで表示を進め、動いているかどうかでボタンを切り替える
+- examples/apps/calc（電卓）: ボタンをたくさん並べて、押した順に計算する
+- examples/apps/stopwatch（ストップウォッチ）: タイマーで表示を進め、動いているかどうかでボタンを切り替える
 
 handlers で使える機能は、[handlers の書き方](handlers.md) にまとめてあります。

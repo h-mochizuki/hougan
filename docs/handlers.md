@@ -33,7 +33,7 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 - `uv run hougan run screen.json`（またはエディタで F5）で動かします
 
 ひな形はエディタで作れます。部品を選んで「動作を書く」（Ctrl+E）を押すと、その部品の `on_<id>` が handlers に書き足されます。
-例は [examples/sample/sample_handlers.py](../examples/sample/sample_handlers.py) です。
+例は [examples/screens/windows/windows_handlers.py](../examples/screens/windows/windows_handlers.py) です。
 
 ## handlers ファイル
 

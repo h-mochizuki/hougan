@@ -157,7 +157,7 @@ def build_memo(ui, frame):                        # 自由枠 memo の中身を�
 
 | サンプル | 見どころ |
 |---|---|
-| examples/paint | マウスで線を引くお絵描き（色・太さ・スタンプ） |
-| examples/shapes | 図形を選ぶ・範囲で選ぶ・ドラッグで動かす・ホイールで大きさを変える・右クリックメニュー・Delete で消す。名札の使い方 |
-| examples/layout | キャンバスで作った、小さなレイアウトエディタ。マウスのイベントをひととおり使う |
-| examples/custom | 自由枠。tk.Canvas の時計と、`get()` / `set(値)` を持つ星の評価の部品 |
+| examples/canvas/paint | マウスで線を引くお絵描き（色・太さ・スタンプ） |
+| examples/canvas/shapes | 図形を選ぶ・範囲で選ぶ・ドラッグで動かす・ホイールで大きさを変える・右クリックメニュー・Delete で消す。名札の使い方 |
+| examples/apps/layout | キャンバスで作った、小さなレイアウトエディタ。マウスのイベントをひととおり使う |
+| examples/widgets/custom | 自由枠。tk.Canvas の時計と、`get()` / `set(値)` を持つ星の評価の部品 |

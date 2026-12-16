@@ -68,7 +68,7 @@ def test_draw_and_clear(root):
 def test_image_relative_to_layout(root):
     # 画像はサンプルのもの（96×96）を使う。Windows の Tk は、PNG を書き出す（PhotoImage.write）と
     # 落ちたり止まったりすることがあるので、テストで画像を作らない
-    ui = build(root, panel_of(), layout_path=str(EXAMPLES / "image" / "image.json"))
+    ui = build(root, panel_of(), layout_path=str(EXAMPLES / "widgets" / "image" / "image.json"))
     cv = ui.canvas("cv")
     item = cv.image(0, 0, "images/sun.png")
     assert kinds(cv) == ["image"]
@@ -277,7 +277,7 @@ def test_change_and_style(root):
 
 def test_tags(root):
     # 画像はサンプルのものを使う（test_image_relative_to_layout と同じ理由）
-    ui = build(root, panel_of(), layout_path=str(EXAMPLES / "image" / "image.json"))
+    ui = build(root, panel_of(), layout_path=str(EXAMPLES / "widgets" / "image" / "image.json"))
     cv = ui.canvas("cv")
     a = cv.rect(0, 0, 10, 10, tag="box")
     b = cv.oval(0, 0, 10, 10, tag=["box", "round"])
@@ -346,7 +346,7 @@ def test_handler_stub_and_check():
 
 
 def test_paint_example(root, monkeypatch):
-    path = str(EXAMPLES / "paint" / "paint.json")
+    path = str(EXAMPLES / "canvas" / "paint" / "paint.json")
     doc = core.load(path)
     handlers = screen.load_handlers(path)
     ui = build(root, doc["panel"], handlers, layout_path=path)
@@ -378,7 +378,7 @@ def test_closing_window_with_canvas_has_no_error(make_root):
 
 
 def test_shapes_example(root, monkeypatch):
-    path = str(EXAMPLES / "shapes" / "shapes.json")
+    path = str(EXAMPLES / "canvas" / "shapes" / "shapes.json")
     doc = core.load(path)
     handlers = screen.load_handlers(path)
     ui = build(root, doc["panel"], handlers, layout_path=path)

@@ -98,5 +98,5 @@ def on_import(ui):
 
 | サンプル | 見どころ |
 |---|---|
-| examples/sample | タイマーで進捗バーを進める、重い処理を別スレッドで動かし、その間ボタンを使えなくする（`on_sb1`） |
-| examples/custom | タイマーで時計を動かす |
+| examples/screens/windows | タイマーで進捗バーを進める、重い処理を別スレッドで動かし、その間ボタンを使えなくする（`on_sb1`） |
+| examples/widgets/custom | タイマーで時計を動かす |

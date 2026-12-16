@@ -94,7 +94,7 @@ def release_lock(ui):
 （`settings.json` なら `settings_handlers.py`）で動きます。
 
 ```python
-# 開く側（sample_handlers.py）
+# 開く側（windows_handlers.py）
 def on_settings(ui):
     result = ui.open_modal("settings.json", data={"name": ui.get("name")})
     if result is not None:                  # キャンセル・× のときは None
@@ -183,7 +183,7 @@ def on_save(ui):
 
 | サンプル | 見どころ |
 |---|---|
-| examples/sample | 別の画面を開く（`on_sb2` がモーダル、`on_sb3` が非モーダル）。開かれる側は settings.json と about.json |
-| examples/memo | 保存していない変更があるときだけ閉じるときに確認する、ファイルを開く・保存するダイアログ |
-| examples/image | `ui.open_url` でブラウザを開く |
-| examples/layout | 試しに開く（`ui.open`）、閉じるときの確認、ファイルのダイアログ、タイトルにファイル名を出す |
+| examples/screens/windows | 別の画面を開く（`on_sb2` がモーダル、`on_sb3` が非モーダル）。開かれる側は settings.json と about.json |
+| examples/apps/memo | 保存していない変更があるときだけ閉じるときに確認する、ファイルを開く・保存するダイアログ |
+| examples/widgets/image | `ui.open_url` でブラウザを開く |
+| examples/apps/layout | 試しに開く（`ui.open`）、閉じるときの確認、ファイルのダイアログ、タイトルにファイル名を出す |

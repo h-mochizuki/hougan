@@ -15,7 +15,7 @@ from hougan import ui as ui_mod
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
-SUN = EXAMPLES / "image" / "images" / "sun.png"  # 96×96
+SUN = EXAMPLES / "widgets" / "image" / "images" / "sun.png"  # 96×96
 
 
 @pytest.fixture
@@ -225,7 +225,7 @@ def test_is_wsl(monkeypatch):
 
 
 def test_image_example(root, monkeypatch, opened):
-    path = str(EXAMPLES / "image" / "image.json")
+    path = str(EXAMPLES / "widgets" / "image" / "image.json")
     doc = core.load(path)
     handlers = screen.load_handlers(path)
     assert screen.check_handlers(handlers, doc) == []
