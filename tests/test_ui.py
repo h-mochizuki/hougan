@@ -669,3 +669,23 @@ def test_selected_index_only_for_list_and_table(root, ui):
     assert ui.selected_index("fruit") == 1
     with pytest.raises(TypeError):
         ui.selected_index("name")
+
+
+# --- クリップボード ---------------------------------------------------------------
+def test_copy_and_paste_text(root):
+    """本物のクリップボードを使う（手元で流すと、クリップボードの中身が変わる）"""
+    ui = UI(root)
+    ui.copy_text("こんにちは 123")
+    assert ui.paste_text() == "こんにちは 123"
+    ui.copy_text(45.5)  # 文字でなくても、文字にしてコピーする
+    assert ui.paste_text() == "45.5"
+
+
+def test_paste_text_without_text(root, monkeypatch):
+    ui = UI(root)
+
+    def no_text(**kw):
+        raise tk.TclError('CLIPBOARD selection doesn\'t exist or form "STRING" not defined')
+
+    monkeypatch.setattr(root, "clipboard_get", no_text)
+    assert ui.paste_text() == ""

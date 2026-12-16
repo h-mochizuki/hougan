@@ -2,6 +2,8 @@
 
 - 数字のボタン（n0〜n9）と「.」で数を入れ、+ − × ÷ で計算をつなげ、= で答えを出す
 - C で全部消し、← で 1 文字消す
+- Ctrl+C で表示している数をコピーし、Ctrl+V でコピーした数を貼り付ける
+  （ui.copy_text / ui.paste_text）
 - 0.1 + 0.2 が 0.30000000000000004 にならないよう、小数は Decimal で計算する
 """
 
@@ -148,6 +150,22 @@ def calculate(ui):
     state.update(shown=to_text(answer), fresh=True)
     ui.set("screen", state["shown"])
     return True
+
+
+def on_key_ctrl_c(ui):  # Ctrl+C : 表示している数をコピーする
+    ui.copy_text(state["shown"])
+
+
+def on_key_ctrl_v(ui):  # Ctrl+V : コピーしてある数を表示に入れる（数でなければ何もしない）
+    text = ui.paste_text().strip().replace(",", "")
+    try:
+        number = Decimal(text)
+    except InvalidOperation:
+        return
+    if not number.is_finite():  # "Infinity" や "NaN" は数として扱わない
+        return
+    state.update(shown=to_text(number), fresh=True)
+    ui.set("screen", state["shown"])
 
 
 def to_text(number):

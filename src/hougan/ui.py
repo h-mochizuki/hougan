@@ -542,6 +542,21 @@ class UI:
                 return True
         return webbrowser.open(url)
 
+    # --- クリップボード ----------------------------------------------------------
+    def copy_text(self, text):
+        """文字 text をクリップボードにコピーする（ほかのアプリに貼り付けられる）。
+        Linux では、アプリを閉じるとコピーした文字が消えることがある（クリップボードを
+        預かるアプリが無いとき）"""
+        self.root.clipboard_clear()
+        self.root.clipboard_append(str(text))
+
+    def paste_text(self):
+        """クリップボードの文字を返す。空のときや、文字でないもの（画像など）のときは """ ""
+        try:
+            return self.root.clipboard_get()
+        except tk.TclError:
+            return ""
+
     # --- 画面を開く・閉じる -------------------------------------------------
     def open(self, layout, data=None, done=None):
         """別の画面を開く（非モーダル: 開いたまま、この画面も操作できる）。

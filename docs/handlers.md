@@ -123,6 +123,7 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 | 別の画面を開く | `ui.open_modal("settings.json", data=...)`（閉じるまで待つ）/ `ui.open(...)` | [画面](handlers-screens.md#別の画面を開く) |
 | ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_text(...)` / `ui.ask_open_file()` など | [画面](handlers-screens.md#ダイアログ) |
 | タイトルを変える・ブラウザで開く | `ui.set_title("...")` / `ui.open_url("https://...")` | [画面](handlers-screens.md#ウィンドウとそのほか) |
+| クリップボードにコピー・貼り付け | `ui.copy_text("...")` / `ui.paste_text()` | [画面](handlers-screens.md#ウィンドウとそのほか) |
 | メニューの項目・ショートカットキー | `def on_<項目id>(ui):` / `def on_key_ctrl_s(ui):` | [メニュー](handlers-menus.md) |
 | 右クリックメニューを出す | `ui.popup("メニューのid")` | [メニュー](handlers-menus.md#右クリックメニュー) |
 | 一定の時間ごとに呼ぶ | `ui.every(ミリ秒, 関数)` / `ui.after(ミリ秒, 関数)` / `ui.cancel(関数)` | [タイマー](handlers-threads.md#タイマー) |

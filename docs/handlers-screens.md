@@ -172,6 +172,8 @@ def on_save(ui):
 |---|---|
 | `ui.set_title(文字)` | ウィンドウのタイトルを変える（例: 開いているファイルの名前を出す）。`hougan.embed.frame` で埋め込んだ画面では何もしない |
 | `ui.open_url(url)` | url のページを既定のブラウザで開く（YouTube の動画のページなども）。開けたら `True`。WSL では Windows 側のブラウザで開く（`wslview` があればそれを、無ければ `explorer.exe` を使う） |
+| `ui.copy_text(文字)` | 文字をクリップボードにコピーする（ほかのアプリに貼り付けられる）。数なども文字にしてコピーする。Linux では、アプリを閉じるとコピーした文字が消えることがある |
+| `ui.paste_text()` | クリップボードの文字を返す。空のときや、画像のような文字でないもののときは `""` |
 
 | 属性 | 説明 |
 |---|---|
@@ -186,4 +188,5 @@ def on_save(ui):
 | examples/screens/windows | 別の画面を開く（`on_sb2` がモーダル、`on_sb3` が非モーダル）。開かれる側は settings.json と about.json |
 | examples/apps/memo | 保存していない変更があるときだけ閉じるときに確認する、ファイルを開く・保存するダイアログ |
 | examples/widgets/image | `ui.open_url` でブラウザを開く |
+| examples/apps/calc | Ctrl+C / Ctrl+V で、表示している数をコピー・貼り付けする（`ui.copy_text` / `ui.paste_text`） |
 | examples/apps/layout | 試しに開く（`ui.open`）、閉じるときの確認、ファイルのダイアログ、タイトルにファイル名を出す |

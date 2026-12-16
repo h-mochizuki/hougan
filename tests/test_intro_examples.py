@@ -141,6 +141,34 @@ def test_calc(calc, keys, shown):
     assert calc(keys) == shown
 
 
+@pytest.mark.parametrize(
+    ("copied", "shown", "plus_one"),
+    [
+        ("1,234.50", "1234.5", "1235.5"),  # 桁区切りの , は無視する
+        ("  42\n", "42", "43"),
+        ("abc", "12", "13"),  # 数でなければ、表示はそのまま
+        ("NaN", "12", "13"),
+        ("", "12", "13"),  # クリップボードが空
+    ],
+)
+def test_calc_copy_and_paste(root, monkeypatch, copied, shown, plus_one):
+    ui, h = open_example(root, "apps/calc")
+    clipboard = []  # 本物のクリップボードは使わない
+    monkeypatch.setattr(ui, "copy_text", clipboard.append)
+    monkeypatch.setattr(ui, "paste_text", lambda: copied)
+    h.startup(ui)
+    h.on_n1(ui)
+    h.on_n2(ui)
+    h.on_key_ctrl_c(ui)
+    assert clipboard == ["12"]
+    h.on_key_ctrl_v(ui)
+    assert ui.get("screen") == shown
+    h.on_add(ui)  # 貼り付けた数で計算を続けられる
+    h.on_n1(ui)
+    h.on_equals(ui)
+    assert ui.get("screen") == plus_one
+
+
 # ---------------------------------------------------------------- ストップウォッチ
 def test_stopwatch(root, monkeypatch):
     ui, h = open_example(root, "apps/stopwatch")
