@@ -210,7 +210,8 @@ def test_wheel_scrolls_and_ctrl_wheel_zooms(app):
     cv._on_wheel(*at(h, 5, 5), -1, state=0x1)  # Shift: 右へ
     assert cv.view[:2] == (h.CELL, h.CELL)
     cv.scroll_to(0, 0)
-    cv._on_wheel(*at(h, 5, 5), 1, state=0x4)  # Ctrl: マウスの所を中心に拡大
+    ctrl = 0x8 if cv.tk.tk.call("tk", "windowingsystem") == "aqua" else 0x4  # macOS は ⌘
+    cv._on_wheel(*at(h, 5, 5), 1, state=ctrl)  # Ctrl: マウスの所を中心に拡大
     assert cv.zoom == 1.25 and ui.get("info") == "表示の倍率: 125%"
     # 拡大・スクロール中も、マウスの位置は描いたときの座標で届く（マス (8, 6) をクリック）
     x0, y0 = cv.view[:2]
