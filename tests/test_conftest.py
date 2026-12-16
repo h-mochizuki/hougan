@@ -1,4 +1,4 @@
-"""テスト用の Tk を作る仕組み（conftest の new_root / tk_problem）のテスト。
+"""テスト用の Tk を作る仕組み（conftest の RetryingTk / new_root / tk_problem）のテスト。
 画面は withdraw したまま。画面が無い環境ではスキップする。"""
 
 import tkinter as tk
@@ -6,7 +6,7 @@ import tkinter as tk
 import pytest
 
 NEED_DISPLAY_ENV = "HOUGAN_TEST_NEED_DISPLAY"
-REAL_TK = tk.Tk  # テストの中で tk.Tk を差し替えても、本物を作れるように
+REAL_TK = tk.Tk  # conftest が差し替えた tk.Tk（RetryingTk）。テストの中で差し替えても作れるように
 
 
 def broken_tk():
@@ -45,40 +45,71 @@ def test_problem_when_images_cannot_be_made(make_root, check_tk):
         root.destroy()
 
 
-def test_new_root_retries_broken_tk(make_root, monkeypatch):
-    make_root().destroy()
-    made = []
+def test_tk_is_replaced_everywhere(make_root):
+    """hougan の中で作る Tk（runner.run・open_window・エディタ）も作り直せるよう、
+    tk.Tk は差し替えてある"""
+    from hougan import screen
+    from hougan.editor import app
 
-    def fake_tk():
-        root = broken_tk() if not made else REAL_TK()
-        root.withdraw()
-        made.append(root)
-        return root
-
-    monkeypatch.setattr(tk, "Tk", fake_tk)
-    with pytest.warns(UserWarning, match="tcl_findLibrary"):
-        root = make_root(tries=2)
+    root = make_root()
     try:
-        assert root is made[1]
-        assert not made[0].children and _destroyed(made[0])  # 壊れた方は片付ける
+        assert type(root) is tk.Tk and tk.Tk.__name__ == "RetryingTk"
+        assert screen.tk.Tk is tk.Tk and app.tk.Tk is tk.Tk
+        assert isinstance(root, tk.Tk.__mro__[1])  # 本物の tkinter.Tk の子クラス
     finally:
         root.destroy()
 
 
-def test_new_root_gives_up_on_broken_tk(make_root, monkeypatch):
+def test_retries_when_tk_is_not_usable(make_root, monkeypatch):
+    make_root().destroy()  # 画面が無ければここでスキップ
+    checked = []
+
+    def check_once_broken(root):
+        checked.append(root)
+        return "tcl_findLibrary がありません" if len(checked) == 1 else None
+
+    monkeypatch.setattr(tk.Tk, "tries", 2)
+    monkeypatch.setattr(tk.Tk, "check", staticmethod(check_once_broken))
+    with pytest.warns(UserWarning, match="作り直しました: tcl_findLibrary"):
+        root = make_root()
+    try:
+        assert len(checked) == 2
+        root.withdraw()
+        assert root.winfo_exists() and tk.Label(root, text="ok").cget("text") == "ok"
+    finally:
+        root.destroy()
+
+
+def test_retries_when_tk_cannot_be_made(make_root, monkeypatch):
     make_root().destroy()
-    monkeypatch.setattr(tk, "Tk", broken_tk)
+    real_init = tk.Tk.__mro__[1].__init__
+    calls = []
+
+    def init_once_failing(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise tk.TclError("Can't find a usable init.tcl")
+        real_init(self, *args, **kwargs)
+
+    monkeypatch.setattr(tk.Tk, "tries", 2)
+    monkeypatch.setattr(tk.Tk.__mro__[1], "__init__", init_once_failing)
+    with pytest.warns(UserWarning, match="init.tcl"):
+        root = make_root()
+    try:
+        assert len(calls) == 2 and root.winfo_exists()
+    finally:
+        root.destroy()
+
+
+def test_gives_up_on_broken_tk(make_root, monkeypatch):
+    make_root().destroy()
+    monkeypatch.setattr(tk.Tk, "tries", 2)
+    monkeypatch.setattr(tk.Tk, "check", staticmethod(lambda root: "tcl_findLibrary がありません"))
+    with pytest.raises(tk.TclError, match="2 回作っても使えません: tcl_findLibrary"):
+        tk.Tk()  # hougan の中で作るときは、TclError のまま知らせる
     monkeypatch.delenv(NEED_DISPLAY_ENV, raising=False)
     with pytest.raises(pytest.skip.Exception, match="tcl_findLibrary"):
-        make_root(tries=1)
+        make_root()
     monkeypatch.setenv(NEED_DISPLAY_ENV, "1")
     with pytest.raises(pytest.fail.Exception, match="tcl_findLibrary"):
-        make_root(tries=1)
-
-
-def _destroyed(root):
-    try:
-        root.winfo_exists()
-    except tk.TclError:
-        return True
-    return False
+        make_root()

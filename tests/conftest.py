@@ -132,30 +132,52 @@ def tk_problem(root):
     return None
 
 
-def new_root(tries=3 if sys.platform == "win32" else 1):
-    """tk.Tk() を作って返す。作れなければスキップする（NEED_DISPLAY_ENV が 1 なら失敗にする）。
-    作れても使える状態でなければ（tk_problem）、作れなかったのと同じに扱う。
-    Windows では、たまに作れないことがあるので、何度か作り直す（作り直したら警告で知らせる）"""
-    errors = []
-    for _ in range(tries):
-        try:
-            root = tk.Tk()
-        except tk.TclError as e:
-            errors.append(e)
-            time.sleep(0.2)
-            continue
-        problem = tk_problem(root)
-        if problem:
+class RetryingTk(tk.Tk):
+    """作れなかったとき、作れても使える状態でなかったとき（tk_problem）に、何度か作り直す tk.Tk。
+    Windows の CI では、たまに Tcl/Tk の初期化に失敗する
+    （init.tcl が見つからない・画像を読めない）。流し直すと通る失敗なので、作るところで作り直す
+    （作り直したら警告で知らせる）。
+
+    テストが自分で作る Tk（make_root）だけでなく、hougan の中で作る Tk
+    （runner.run・open_window・エディタ）も作り直せるように、テストの間は tkinter.Tk を
+    このクラスに差し替える（このクラスのすぐ下）。
+    tk.Tk の子クラスなので、isinstance はそのまま通る"""
+
+    tries = 3 if sys.platform == "win32" else 1  # 作る回数
+    check = staticmethod(tk_problem)  # 使える状態か確かめる関数（テストで差し替えられるように）
+
+    def __init__(self, *args, **kwargs):
+        errors = []
+        for _ in range(self.tries):
+            try:
+                super().__init__(*args, **kwargs)
+            except tk.TclError as e:
+                errors.append(repr(e))
+                time.sleep(0.2)
+                continue
+            problem = self.check(self)
+            if problem is None:
+                if errors:
+                    warnings.warn(f"tk.Tk() を作り直しました: {errors[0]}", stacklevel=2)
+                return
             errors.append(problem)
-            root.destroy()
+            super().destroy()
             time.sleep(0.2)
-            continue
-        if errors:
-            warnings.warn(f"tk.Tk() を作り直しました: {errors[0]}", stacklevel=2)
-        return root
-    if os.environ.get(NEED_DISPLAY_ENV) == "1":
-        pytest.fail(f"tk.Tk() を作れません: {errors[-1]}")
-    pytest.skip(f"画面が無いのでスキップ: {errors[-1]}")
+        raise tk.TclError(f"tk.Tk() を {self.tries} 回作っても使えません: {errors[-1]}")
+
+
+tk.Tk = RetryingTk  # テストの間ずっと（hougan の中の tk.Tk() もこれを作る）
+
+
+def new_root():
+    """tk.Tk() を作って返す（作り直しは RetryingTk がする）。
+    作れなければスキップする（NEED_DISPLAY_ENV が 1 なら失敗にする）"""
+    try:
+        return tk.Tk()
+    except tk.TclError as e:
+        if os.environ.get(NEED_DISPLAY_ENV) == "1":
+            pytest.fail(f"tk.Tk() を作れません: {e}")
+        pytest.skip(f"画面が無いのでスキップ: {e}")
 
 
 @pytest.fixture
