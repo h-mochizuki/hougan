@@ -12,8 +12,13 @@ uv run hougan edit examples/sample/sample.json    # エディタで開く（ど�
 
 ## はじめに
 
+初めての人は、[チュートリアル](../docs/tutorial.md) で todo（ToDo 帳）を 1 から作ってみてください。
+
 | サンプル | 試せること |
 |---|---|
+| [todo](todo/) | ToDo 帳。やることを追加し、完了にする・消す。リストの読み書き、ボタンを使える・使えないにする、JSON のファイルに保存して次に開いたときに読み込む。[チュートリアル](../docs/tutorial.md) の完成形 |
+| [calc](calc/) | 電卓。ボタンをたくさん並べて、押した順に計算する（小数は Decimal で計算する） |
+| [stopwatch](stopwatch/) | ストップウォッチ。タイマー（`ui.every`）で表示を進め、動いているかどうかでボタンを切り替える。ラップ |
 | [sample](sample/) | あいさつ・リストへの追加・タイマー・重い処理・入力内容の保存と読み込み。別の画面を開く（`settings.json` はモーダル、`about.json` は非モーダルで開かれる側。`settings.json` は入力チェックの例でもある） |
 | [widgets](widgets/) | ラジオ・数値入力・スライダーと、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
 

@@ -1,0 +1,90 @@
+{
+  "title": "ToDo 帳",
+  "cell": 32,
+  "panel": {
+    "cols": 16,
+    "rows": 11,
+    "grow_cols": [
+      5
+    ],
+    "grow_rows": [
+      6
+    ],
+    "widgets": [
+      {
+        "id": "title_label",
+        "type": "label",
+        "text": "やること",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "task",
+        "type": "entry",
+        "text": "",
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 1,
+        "tip": "やることを書いて Enter か「追加」"
+      },
+      {
+        "id": "add",
+        "type": "button",
+        "text": "追加",
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "tasks",
+        "type": "listbox",
+        "text": "",
+        "x": 0,
+        "y": 2,
+        "w": 12,
+        "h": 8,
+        "tip": "ダブルクリックで、完了にする・戻す"
+      },
+      {
+        "id": "done",
+        "type": "button",
+        "text": "完了 / 戻す",
+        "x": 12,
+        "y": 2,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "remove",
+        "type": "button",
+        "text": "消す",
+        "x": 12,
+        "y": 3,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "clear_done",
+        "type": "button",
+        "text": "完了を消す",
+        "x": 12,
+        "y": 5,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "count",
+        "type": "display",
+        "text": "",
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 1
+      }
+    ]
+  }
+}

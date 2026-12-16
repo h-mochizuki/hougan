@@ -1,0 +1,172 @@
+"""入門向けのサンプル（examples/todo・calc・stopwatch）のテスト。
+画面は withdraw した root の上に組み立て（ウィンドウを出さない）、handlers の関数を直接呼ぶ。"""
+
+import json
+import tkinter as tk
+from pathlib import Path
+
+import pytest
+
+from hougan import core, screen, widgets
+from hougan.ui import UI
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+@pytest.fixture
+def root(make_root):
+    r = make_root()
+    r.withdraw()
+    yield r
+    try:
+        r.destroy()
+    except tk.TclError:
+        pass
+
+
+def open_example(root, name):
+    """examples/<name>/<name>.json を組み立てて (ui, handlers) を返す（startup はまだ呼ばない）"""
+    path = str(EXAMPLES / name / f"{name}.json")
+    doc, handlers = core.load(path), screen.load_handlers(path)
+    ui = UI(root, layout_path=path)
+    widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
+    return ui, handlers
+
+
+# ---------------------------------------------------------------- ToDo 帳
+@pytest.fixture
+def todo(root, tmp_path, monkeypatch):
+    ui, h = open_example(root, "todo")
+    monkeypatch.setattr(h, "DATA_FILE", str(tmp_path / "todo_data.json"))
+    alerts = []
+    monkeypatch.setattr(ui, "alert", lambda message, title="": alerts.append(message))
+    monkeypatch.setattr(ui, "confirm", lambda message, title="": True)
+    h.startup(ui)
+    return ui, h, alerts
+
+
+def add(ui, h, text):
+    ui.set("task", text)
+    h.on_add(ui)
+
+
+def test_todo_add_done_remove(todo):
+    ui, h, alerts = todo
+    assert ui.items_of("tasks") == [] and ui.get("count") == "残り 0 件（全部で 0 件）"
+    assert not ui.is_enabled("done") and not ui.is_enabled("clear_done")
+    add(ui, h, "牛乳を買う")
+    ui.set("task", "手紙を出す")
+    h.on_task(ui)  # Enter でも追加
+    assert ui.items_of("tasks") == ["☐ 牛乳を買う", "☐ 手紙を出す"]
+    assert ui.get("task") == "" and ui.get("count") == "残り 2 件（全部で 2 件）"
+
+    add(ui, h, "  ")
+    add(ui, h, "牛乳を買う")
+    assert alerts == ["やることを書いてください", "「牛乳を買う」はもうあります"]
+    assert len(ui.items_of("tasks")) == 2
+
+    ui.set("tasks", "☐ 牛乳を買う")
+    h.on_tasks(ui)
+    assert ui.is_enabled("done") and ui.is_enabled("remove")
+    h.on_tasks_double(ui)  # 完了にする（選んだまま）
+    assert ui.items_of("tasks")[0] == "☑ 牛乳を買う" and ui.get("tasks") == "☑ 牛乳を買う"
+    assert ui.get("count") == "残り 1 件（全部で 2 件）" and ui.is_enabled("clear_done")
+    h.on_done(ui)  # 戻す
+    assert ui.items_of("tasks")[0] == "☐ 牛乳を買う"
+    h.on_done(ui)
+
+    h.on_clear_done(ui)
+    assert ui.items_of("tasks") == ["☐ 手紙を出す"] and not ui.is_enabled("clear_done")
+    ui.set("tasks", "☐ 手紙を出す")
+    h.on_remove(ui)
+    assert ui.items_of("tasks") == [] and not ui.is_enabled("remove")
+
+
+def test_todo_saves_and_loads(todo, root, tmp_path, monkeypatch):
+    ui, h, _ = todo
+    add(ui, h, "牛乳を買う")
+    ui.set("tasks", "☐ 牛乳を買う")
+    h.on_done(ui)
+    saved = json.loads((tmp_path / "todo_data.json").read_text(encoding="utf-8"))
+    assert saved == [{"text": "牛乳を買う", "done": True}]
+
+    h.tasks.clear()  # 開き直したことにして、ファイルから読み込む
+    h.startup(ui)
+    assert ui.items_of("tasks") == ["☑ 牛乳を買う"]
+
+
+# ---------------------------------------------------------------- 電卓
+CALC_KEYS = {
+    **{str(n): f"on_n{n}" for n in range(10)},
+    ".": "on_dot", "+": "on_add", "-": "on_sub", "*": "on_mul", "/": "on_div",
+    "=": "on_equals", "C": "on_clear", "<": "on_back",
+}  # fmt: skip
+
+
+@pytest.fixture
+def calc(root):
+    ui, h = open_example(root, "calc")
+    h.startup(ui)
+
+    def press(keys):
+        for k in keys.split():
+            for ch in k if k != "C" else [k]:
+                getattr(h, CALC_KEYS[ch])(ui)
+        return ui.get("screen")
+
+    return press
+
+
+@pytest.mark.parametrize(
+    ("keys", "shown"),
+    [
+        ("1 2 + 3 4 =", "46"),
+        ("0 . 1 + 0 . 2 =", "0.3"),  # Decimal なので 0.30000000000000004 にならない
+        ("1 0 / 4 =", "2.5"),
+        ("1 / 3 =", "0.333333333333"),
+        ("2 + 3 * 4 =", "20"),  # 押した順に計算する（2 + 3 = 5、5 × 4 = 20）
+        ("5 - 8 =", "-3"),
+        ("0 0 7", "7"),  # 先頭の 0 は置き換える
+        ("1 . . 5", "1.5"),  # 小数点は 1 つだけ
+        ("1 2 3 <", "12"),
+        ("1 2 C", "0"),
+        ("9 / 0 =", "0 では割れません"),
+        ("9 / 0 = 2 + 3 =", "5"),  # エラーのあとも続けて使える
+        ("2 * 3 = + 1 =", "7"),  # 答えに続けて計算する
+    ],
+)
+def test_calc(calc, keys, shown):
+    assert calc(keys) == shown
+
+
+# ---------------------------------------------------------------- ストップウォッチ
+def test_stopwatch(root, monkeypatch):
+    ui, h = open_example(root, "stopwatch")
+    now = [100.0]
+    monkeypatch.setattr(h, "clock", lambda: now[0])
+    h.startup(ui)
+    assert ui.get("time") == "0:00.0"
+    assert ui.is_enabled("start") and not ui.is_enabled("stop") and not ui.is_enabled("reset")
+
+    h.on_start(ui)
+    assert not ui.is_enabled("start") and ui.is_enabled("stop") and ui.is_enabled("lap")
+    assert any(fn is h.tick for fn, _ in ui.timers.values())  # 0.1 秒ごとに tick を呼ぶ
+    now[0] += 12.34
+    h.tick(ui)
+    assert ui.get("time") == "0:12.3"
+    h.on_lap(ui)
+    now[0] += 63.0
+    h.on_stop(ui)
+    assert ui.timers == {}  # 止めたらタイマーも止まる
+    assert ui.get("time") == "1:15.3" and ui.items_of("laps") == ["1.  0:12.3"]
+    assert ui.is_enabled("start") and ui.is_enabled("reset") and not ui.is_enabled("lap")
+
+    now[0] += 50.0  # 止まっている間は進まない
+    h.on_start(ui)
+    now[0] += 1.0
+    h.on_stop(ui)
+    assert ui.get("time") == "1:16.3"
+
+    h.on_reset(ui)
+    assert ui.get("time") == "0:00.0" and ui.items_of("laps") == []
+    assert not ui.is_enabled("reset")

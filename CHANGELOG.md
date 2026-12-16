@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+### 追加
+
+- 入門向けのサンプル examples/todo（ToDo 帳）・examples/calc（電卓）・examples/stopwatch（ストップウォッチ）
+- [チュートリアル](docs/tutorial.md)。ToDo 帳を、画面を作るところから保存と読み込みまで、順に作る
+
 ## 0.4.0（2026-12-16）
 
 ### 追加

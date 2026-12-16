@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .venv/
 dist/
+examples/todo/todo_data.json

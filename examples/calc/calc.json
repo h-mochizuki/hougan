@@ -1,0 +1,181 @@
+{
+  "title": "電卓",
+  "cell": 40,
+  "panel": {
+    "cols": 8,
+    "rows": 6,
+    "widgets": [
+      {
+        "id": "screen",
+        "type": "display",
+        "text": "0",
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "clear",
+        "type": "button",
+        "text": "C",
+        "x": 0,
+        "y": 1,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "back",
+        "type": "button",
+        "text": "←",
+        "x": 2,
+        "y": 1,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "div",
+        "type": "button",
+        "text": "÷",
+        "x": 4,
+        "y": 1,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "mul",
+        "type": "button",
+        "text": "×",
+        "x": 6,
+        "y": 1,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n7",
+        "type": "button",
+        "text": "7",
+        "x": 0,
+        "y": 2,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n8",
+        "type": "button",
+        "text": "8",
+        "x": 2,
+        "y": 2,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n9",
+        "type": "button",
+        "text": "9",
+        "x": 4,
+        "y": 2,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "sub",
+        "type": "button",
+        "text": "−",
+        "x": 6,
+        "y": 2,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n4",
+        "type": "button",
+        "text": "4",
+        "x": 0,
+        "y": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n5",
+        "type": "button",
+        "text": "5",
+        "x": 2,
+        "y": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n6",
+        "type": "button",
+        "text": "6",
+        "x": 4,
+        "y": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "add",
+        "type": "button",
+        "text": "+",
+        "x": 6,
+        "y": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n1",
+        "type": "button",
+        "text": "1",
+        "x": 0,
+        "y": 4,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n2",
+        "type": "button",
+        "text": "2",
+        "x": 2,
+        "y": 4,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "n3",
+        "type": "button",
+        "text": "3",
+        "x": 4,
+        "y": 4,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "equals",
+        "type": "button",
+        "text": "=",
+        "x": 6,
+        "y": 4,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "n0",
+        "type": "button",
+        "text": "0",
+        "x": 0,
+        "y": 5,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "dot",
+        "type": "button",
+        "text": ".",
+        "x": 4,
+        "y": 5,
+        "w": 2,
+        "h": 1
+      }
+    ]
+  }
+}

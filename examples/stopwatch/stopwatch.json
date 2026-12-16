@@ -1,0 +1,73 @@
+{
+  "title": "ストップウォッチ",
+  "cell": 32,
+  "panel": {
+    "cols": 12,
+    "rows": 9,
+    "widgets": [
+      {
+        "id": "time",
+        "type": "display",
+        "text": "0:00.0",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 2
+      },
+      {
+        "id": "start",
+        "type": "button",
+        "text": "スタート",
+        "x": 0,
+        "y": 2,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "stop",
+        "type": "button",
+        "text": "ストップ",
+        "x": 4,
+        "y": 2,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "lap",
+        "type": "button",
+        "text": "ラップ",
+        "x": 8,
+        "y": 2,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "reset",
+        "type": "button",
+        "text": "リセット",
+        "x": 8,
+        "y": 3,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "laps_label",
+        "type": "label",
+        "text": "ラップ",
+        "x": 0,
+        "y": 3,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "laps",
+        "type": "listbox",
+        "text": "",
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 5
+      }
+    ]
+  }
+}

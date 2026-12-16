@@ -36,6 +36,9 @@ uv run hougan edit examples/sample/sample.json    # サンプルをエディタ�
 
 | サンプル | 試せること |
 |---|---|
+| `examples/todo/` | ToDo 帳（[チュートリアル](docs/tutorial.md) の完成形）。追加・完了・削除と、ファイルへの保存 |
+| `examples/calc/` | 電卓。ボタンをたくさん並べて、押した順に計算する |
+| `examples/stopwatch/` | ストップウォッチ。タイマーで表示を進める |
 | `examples/sample/` | あいさつ・リストへの追加・タイマー・重い処理・別の画面を開く・入力内容の保存と読み込み |
 | `examples/widgets/` | ラジオ・数値入力・スライダーと、入力中・ダブルクリックのイベント |
 | `examples/grow/` | ウィンドウを広げると伸びる画面と、表（テーブル） |
@@ -64,11 +67,14 @@ uv run hougan edit examples/sample/sample.json    # サンプルをエディタ�
 
 5. **動かす**: エディタで F5（または `uv run hougan run screen.json`）
 
+ToDo 帳を作りながら、この流れを順に試せる [チュートリアル](docs/tutorial.md) もあります。
+
 ## ドキュメント
 
 | 知りたいこと | ドキュメント |
 |---|---|
 | 自分のプロジェクトに入れる・更新する・tkinter が無いとき | [インストール](docs/install.md) |
+| 画面を作って動作をつけるまでを、ToDo 帳を作りながら順に | [チュートリアル](docs/tutorial.md) |
 | エディタの操作（置く・動かす・複製・元に戻す・拡大表示など） | [エディタの使い方](docs/editor.md) |
 | 使える部品と、レイアウトファイル（JSON）の中身 | [部品とレイアウト](docs/widgets.md) |
 | 動作（handlers）の書き方（値の読み書き・タイマー・別スレッド・別の画面など） | [handlers の書き方](docs/handlers.md) |
