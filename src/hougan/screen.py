@@ -49,7 +49,11 @@ def check_handlers_file(path, doc):
         with open(path, encoding="utf-8") as f:
             tree = ast.parse(f.read(), filename=path)
     except SyntaxError as e:
-        return [f"{name} に文法エラーがあります（{e.lineno} 行目: {e.msg}）"]
+        hint = errors.syntax_hint(e)
+        return [
+            f"{name} に文法エラーがあります（{e.lineno} 行目: {e.msg}）"
+            + (f"。{hint}" if hint else "")
+        ]
     except (OSError, UnicodeDecodeError) as e:
         return [f"{name} を読めません: {e}"]
     names = [
