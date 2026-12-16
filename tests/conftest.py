@@ -118,10 +118,19 @@ TINY_PNG = (
 )
 
 
+# 確かめに読む画像のファイル
+# （テストで PNG を書き出すと Windows の CI で落ちるので、サンプルの画像を使う）
+SAMPLE_PNG = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "examples", "widgets", "image", "images", "sun.png",
+)  # fmt: skip
+
+
 def tk_problem(root):
     """作った Tk が使える状態か確かめ、使えなければその理由を返す（使えれば None）。
     Windows の CI では、tk.Tk() はできても初期化のスクリプト（init.tcl）が読めておらず、
-    あとで画像を読むときなどに中身の無い TclError になることがある"""
+    あとで画像を読むときなどに中身の無い TclError になることがある。
+    データからの PNG は読めるのに、ファイルからの PNG だけ読めないこともあったので、両方確かめる"""
     for command in ("tcl_findLibrary", "ttk::style"):
         if not root.tk.call("info", "commands", command):
             return f"{command} がありません（Tcl/Tk の初期化が途中で失敗しています）"
@@ -129,6 +138,10 @@ def tk_problem(root):
         tk.PhotoImage(master=root, data=TINY_PNG, format="png")
     except tk.TclError as e:
         return f"PNG 画像を読めません: {e!r}"
+    try:
+        tk.PhotoImage(master=root, file=SAMPLE_PNG)
+    except tk.TclError as e:
+        return f"PNG 画像のファイルを読めません: {e!r}"
     return None
 
 

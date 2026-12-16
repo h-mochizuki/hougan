@@ -45,6 +45,36 @@ def test_problem_when_images_cannot_be_made(make_root, check_tk):
         root.destroy()
 
 
+def test_problem_when_image_files_cannot_be_read(make_root, check_tk, monkeypatch):
+    """データからの PNG は読めても、ファイルからの PNG を読めなければ使えない"""
+    root = make_root()
+    root.withdraw()
+    real_call = root.tk.call
+
+    def call(*args):
+        flat = args[0] if len(args) == 1 and isinstance(args[0], tuple) else args
+        if flat[:2] == ("image", "create") and "-file" in flat:
+            raise tk.TclError("")  # Windows の CI で見た、中身の無いエラー
+        return real_call(*args)
+
+    try:
+        monkeypatch.setattr(root, "tk", _Wrapped(root.tk, call))
+        assert check_tk(root).startswith("PNG 画像のファイルを読めません")
+    finally:
+        monkeypatch.undo()
+        root.destroy()
+
+
+class _Wrapped:
+    """Tcl のインタプリタの call だけを差し替える（ほかはそのまま渡す）"""
+
+    def __init__(self, real, call):
+        self._real, self.call = real, call
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
 def test_tk_is_replaced_everywhere(make_root):
     """hougan の中で作る Tk（runner.run・open_window・エディタ）も作り直せるよう、
     tk.Tk は差し替えてある"""
