@@ -1,4 +1,4 @@
-"""examples/sample_handlers.py のテスト。画面の代わりに値を辞書で持つ FakeUI を使う。"""
+"""examples/sample/sample_handlers.py のテスト。画面の代わりに値を辞書で持つ FakeUI を使う。"""
 
 import pytest
 import sample_handlers

@@ -186,7 +186,7 @@ def test_focus_goes_to_returned_object(root, monkeypatch):
 
 
 def test_custom_example(root):
-    path = str(EXAMPLES / "custom.json")
+    path = str(EXAMPLES / "custom" / "custom.json")
     doc = core.load(path)
     handlers = screen.load_handlers(path)
     ui = build(root, doc["panel"], handlers)

@@ -300,7 +300,7 @@ def ed(tmp_path, monkeypatch, make_root):
     warnings = []
     monkeypatch.setattr(editor.messagebox, "showwarning", lambda t, m, **k: warnings.append(m))
     layout = tmp_path / "settings.json"
-    shutil.copy(EXAMPLES / "settings.json", layout)
+    shutil.copy(EXAMPLES / "sample" / "settings.json", layout)
     e = editor.Editor(r, str(layout))
     e.warnings = warnings
     yield e
@@ -328,9 +328,9 @@ def test_editor_check_only_for_input_widgets(ed):
     ]
 
 
-# ------------------------------------------------------------ サンプル（examples/settings.json）
+# ------------------------------- サンプル（examples/sample/settings.json）
 def test_settings_example_requires_name(root, dialogs):
-    ui = screen.open_window(str(EXAMPLES / "settings.json"), master=root, frame=True)
+    ui = screen.open_window(str(EXAMPLES / "sample" / "settings.json"), master=root, frame=True)
     ui.set("name", "")
     ui.items["ok"][1].invoke()
     assert not ui._closed  # 名前が空なので閉じない

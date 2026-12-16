@@ -1,0 +1,124 @@
+{
+  "title": "図形を並べる",
+  "cell": 32,
+  "panel": {
+    "cols": 20,
+    "rows": 12,
+    "grow_cols": [
+      0
+    ],
+    "grow_rows": [
+      0
+    ],
+    "widgets": [
+      {
+        "id": "board",
+        "type": "canvas",
+        "text": "white",
+        "x": 0,
+        "y": 0,
+        "w": 15,
+        "h": 11
+      },
+      {
+        "id": "add_label",
+        "type": "label",
+        "text": "足す",
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "add_rect",
+        "type": "button",
+        "text": "四角",
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "add_oval",
+        "type": "button",
+        "text": "丸",
+        "x": 16,
+        "y": 2,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "add_text",
+        "type": "button",
+        "text": "文字",
+        "x": 16,
+        "y": 3,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "color_label",
+        "type": "label",
+        "text": "色",
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "color",
+        "type": "combobox",
+        "text": "赤,青,緑,黄,白,黒",
+        "x": 16,
+        "y": 5,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "front",
+        "type": "button",
+        "text": "手前へ",
+        "x": 16,
+        "y": 6,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "back",
+        "type": "button",
+        "text": "奥へ",
+        "x": 16,
+        "y": 7,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "remove",
+        "type": "button",
+        "text": "選んだものを消す",
+        "x": 16,
+        "y": 8,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "clear",
+        "type": "button",
+        "text": "全部消す",
+        "x": 16,
+        "y": 10,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "info",
+        "type": "display",
+        "text": "",
+        "x": 0,
+        "y": 11,
+        "w": 20,
+        "h": 1
+      }
+    ]
+  }
+}

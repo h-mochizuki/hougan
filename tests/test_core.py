@@ -188,7 +188,7 @@ def test_save_then_load_roundtrip_keeps_japanese(tmp_path):
 
 
 def test_sample_json_is_valid():
-    doc = core.load(EXAMPLES / "sample.json")
+    doc = core.load(EXAMPLES / "sample" / "sample.json")
     assert core.validate(doc) == []
 
 

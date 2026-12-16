@@ -4,6 +4,24 @@
 
 ## 未リリース
 
+### 追加
+
+- キャンバスで、ダブルクリック（`on_<id>_double`）・右ボタン（`on_<id>_right`）・ホイール（`on_<id>_wheel`）・
+  ボタンを押さずに動かした（`on_<id>_move`）ときにも呼ぶようにした。押したときの Shift・Ctrl・Alt は
+  `cv.shift` / `cv.ctrl` / `cv.alt`、ホイールの向きは `cv.wheel` で読める。`on_<id>_wheel` があるときは、
+  ホイールで画面をスクロールしない
+- キャンバスの描いたものを扱う書き方を追加した。位置を読む・変える `cv.coords`、`cv.move_to`、`cv.bbox`、
+  種類 `cv.kind`、色や文字を変える `cv.change` と読む `cv.style`、手前・奥 `cv.to_front` / `cv.to_back`、
+  その位置にあるもの `cv.item_at` / `cv.items_at`、範囲の中のもの `cv.items_in`、`cv.items`。
+  描くときに `tag=` で名札を付けると、番号の代わりに名札でまとめて扱える（`cv.tags_of` / `cv.add_tag` / `cv.remove_tag`）
+  （[handlers の書き方](docs/handlers.md#キャンバスに描く)）
+- サンプル examples/shapes（キャンバスの図形をマウスで選ぶ・動かす・塗る・大きさを変える）
+
+### 変更
+
+- サンプルを 1 つずつフォルダに分けた（`examples/<名前>/<名前>.json`）。たとえば `examples/sample.json` は
+  `examples/sample/sample.json` になった。一覧と見る順を [examples/README.md](examples/README.md) に書いた
+
 ### その他
 
 - CI のジョブに 10 分のタイムアウトを付けた。テストが止まったときに、6 時間待たずに失敗するようにした

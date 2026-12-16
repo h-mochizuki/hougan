@@ -137,7 +137,7 @@ def test_close_still_closes_when_shutdown_fails(root, ui, reported):
 
 
 def test_load_handlers_finds_layout_named_file():
-    mod = screen.load_handlers(str(EXAMPLES / "sample.json"), None)
+    mod = screen.load_handlers(str(EXAMPLES / "sample" / "sample.json"), None)
     assert hasattr(mod, "on_greet")
 
 
@@ -232,7 +232,7 @@ def handlers_module(**funcs):
 
 
 def test_check_handlers_reports_unknown_id_with_suggestion():
-    doc = core.load(EXAMPLES / "sample.json")
+    doc = core.load(EXAMPLES / "sample" / "sample.json")
     mod = handlers_module(
         on_greet=lambda ui: None,  # 正しい
         on_gret=lambda ui: None,  # 打ち間違い
@@ -247,10 +247,9 @@ def test_check_handlers_reports_unknown_id_with_suggestion():
 
 
 def test_check_handlers_sample_has_no_problem():
-    doc = core.load(EXAMPLES / "sample.json")
-    assert (
-        screen.check_handlers(screen.load_handlers(str(EXAMPLES / "sample.json"), None), doc) == []
-    )
+    path = str(EXAMPLES / "sample" / "sample.json")
+    doc = core.load(path)
+    assert screen.check_handlers(screen.load_handlers(path, None), doc) == []
     assert screen.check_handlers(None, doc) == []
 
 
@@ -508,7 +507,7 @@ def test_listbox_double_click_event(root, ui):
 
 
 def test_check_handlers_extra_events():
-    doc = core.load(EXAMPLES / "sample.json")
+    doc = core.load(EXAMPLES / "sample" / "sample.json")
     mod = handlers_module(
         on_name_change=lambda ui: None,  # 入力欄の _change: 正しい
         on_items_double=lambda ui: None,  # リストの _double: 正しい
@@ -543,7 +542,7 @@ def test_tab_key_follows_layout_order(root, ui):
 
 
 def test_check_handlers_widget_without_event():
-    doc = core.load(EXAMPLES / "sample.json")
+    doc = core.load(EXAMPLES / "sample" / "sample.json")
     mod = handlers_module(on_result=lambda ui: None)  # 表示欄は操作しても呼ばれない
     assert screen.check_handlers(mod, doc) == [
         "on_result: 'result' は表示欄なので、操作しても呼ばれません"
@@ -551,7 +550,7 @@ def test_check_handlers_widget_without_event():
 
 
 def test_check_handlers_file_reads_without_running(tmp_path):
-    doc = core.load(EXAMPLES / "sample.json")
+    doc = core.load(EXAMPLES / "sample" / "sample.json")
     path = tmp_path / "x_handlers.py"
     path.write_text(
         "raise RuntimeError('実行してはいけない')\n"
@@ -569,7 +568,7 @@ def test_check_handlers_file_reads_without_running(tmp_path):
 
 
 def test_check_handlers_file_missing_or_broken(tmp_path):
-    doc = core.load(EXAMPLES / "sample.json")
+    doc = core.load(EXAMPLES / "sample" / "sample.json")
     assert screen.check_handlers_file(str(tmp_path / "none.py"), doc) == []
     path = tmp_path / "x_handlers.py"
     path.write_text("def on_greet(ui)\n    pass\n", encoding="utf-8")
@@ -577,7 +576,9 @@ def test_check_handlers_file_missing_or_broken(tmp_path):
     assert problem.startswith("x_handlers.py に文法エラーがあります（1 行目")
 
 
-@pytest.mark.parametrize("layout", sorted(p.name for p in EXAMPLES.glob("*.json")))
+@pytest.mark.parametrize(
+    "layout", sorted(p.relative_to(EXAMPLES).as_posix() for p in EXAMPLES.glob("*/*.json"))
+)
 def test_examples_have_no_problem(layout):
     """examples の画面はどれも、レイアウトの問題も handlers の書き間違いも無い"""
     path = str(EXAMPLES / layout)
@@ -588,7 +589,7 @@ def test_examples_have_no_problem(layout):
 
 
 def test_widgets_example_opens(root):
-    ui = screen.open_window(str(EXAMPLES / "widgets.json"))
+    ui = screen.open_window(str(EXAMPLES / "widgets" / "widgets.json"))
     try:
         assert ui.get("order") == "サイズ 小 を 1 個（音量 0）"
         ui.set("query", "ぶ")

@@ -1,7 +1,7 @@
 # handlers（動作）の書き方
 
 レイアウト（JSON）で置いた部品に、Python で動作をつけるための説明。
-例は [examples/sample_handlers.py](../examples/sample_handlers.py)。
+例は [examples/sample/sample_handlers.py](../examples/sample/sample_handlers.py)。
 
 ## 早見表
 
@@ -67,19 +67,22 @@ handlers の中でエラーが起きたときや、id の書き間違い（`on_g
 | 数値入力（spinbox） | 値が変わったとき（▲▼ を押した・Enter キーが押された） |
 | スライダー（scale） | 動かしたとき（動かしている間ずっと呼ばれる） |
 | 画像（image） | クリックされたとき |
-| キャンバス（canvas） | マウスのボタンが押されたとき（[キャンバスに描く](#キャンバスに描く)） |
+| キャンバス（canvas） | マウスの左ボタンが押されたとき（[キャンバスに描く](#キャンバスに描く)） |
 
 ラベル・表示欄・複数行入力・進捗バー・パネル・タブは、操作しても `on_<部品id>` は呼ばれない（値の読み書きだけ）。
 自由枠は `on_<部品id>` の代わりに `build_<部品id>` を書く。
 
-さらに、次の部品では関数名の後ろに `_change` / `_double` / `_drag` / `_release` を付けた関数も呼ばれる:
+さらに、次の部品では関数名の後ろに `_change` / `_double` などを付けた関数も呼ばれる:
 
 | 関数 | 部品 | 呼ばれるとき |
 |---|---|---|
 | `on_<部品id>_change(ui)` | 入力欄・複数行入力 | 文字が変わるたびに（Enter を待たない。入力中の絞り込みやチェックに） |
-| `on_<部品id>_double(ui)` | リスト・表 | 項目（表は行）がダブルクリックされたとき（その前に、1 回目のクリックで `on_<部品id>` も呼ばれる） |
-| `on_<部品id>_drag(ui)` | キャンバス | マウスのボタンを押したまま動かしたとき（動かしている間ずっと） |
-| `on_<部品id>_release(ui)` | キャンバス | マウスのボタンを離したとき |
+| `on_<部品id>_double(ui)` | リスト・表・キャンバス | ダブルクリックされたとき（リストは項目、表は行。その前に、1 回目のクリックで `on_<部品id>` も呼ばれる） |
+| `on_<部品id>_drag(ui)` | キャンバス | マウスの左ボタンを押したまま動かしたとき（動かしている間ずっと） |
+| `on_<部品id>_release(ui)` | キャンバス | マウスの左ボタンを離したとき |
+| `on_<部品id>_right(ui)` | キャンバス | マウスの右ボタンが押されたとき |
+| `on_<部品id>_wheel(ui)` | キャンバス | マウスのホイールが回されたとき |
+| `on_<部品id>_move(ui)` | キャンバス | ボタンを押さずにマウスを動かしたとき |
 
 - `ui.set` で値を変えたときは、どの関数も呼ばれない（呼ばれるのは人が操作したときだけ）。
   そのため `on_name_change` の中で `ui.set("name", ...)` としても、繰り返し呼ばれることはない
@@ -137,7 +140,7 @@ def shutdown(ui):
 - 画像の `text` は画像のファイル名（レイアウトのファイルからの相対パスでもよい）。読めるのは PNG・GIF（JPEG は読めないので、PNG に変換する）。
   枠に収まるように拡大・縮小して真ん中に出す（ウィンドウを広げると大きくなる）。tkinter の画像は滑らかには拡大・縮小できないので、
   拡大すると角ばって見える。大きく出すなら、大きめに作った画像を縮めて出す方がきれい。
-  レイアウトの画像が読めないときは、部品に「画像を読めません」と出す。例は examples/image_handlers.py（`uv run hougan run examples/image.json`）
+  レイアウトの画像が読めないときは、部品に「画像を読めません」と出す。例は examples/image/image_handlers.py（`uv run hougan run examples/image/image.json`）
 - スライダーは高さが 2 マス以上あると、つまみの上に値を表示する
 - `ui.set_items` / `ui.items_of` は選択肢・リスト・ラジオ・表だけ。ほかの部品では何もしない / `[]` を返す
 - 表の `text` は列見出し（例: `コード,名前`）。行は `ui.set_items("tbl", [["001", "りんご"], ["002", "みかん"]])` のように、
@@ -147,9 +150,9 @@ def shutdown(ui):
   `ui.items_of` で読んだ行を直してから `ui.set_items` で入れ直す
 - `ui.set_items` で項目を入れ替えると、リストと表の選択は外れる。選択肢は表示中の文字がそのまま残る。
   ラジオは選ばれていた項目が無くなれば先頭の項目を選ぶ
-- 例は examples/widgets_handlers.py（`uv run hougan run examples/widgets.json`）。
-  表の例は examples/grow_handlers.py（`uv run hougan run examples/grow.json`）
-- `ui.values()` の結果は JSON に保存でき、読み込んだものを `ui.set_values` で戻せる（例は examples/sample_handlers.py の `on_sb4` / `on_sb5`）。
+- 例は examples/widgets/widgets_handlers.py（`uv run hougan run examples/widgets/widgets.json`）。
+  表の例は examples/grow/grow_handlers.py（`uv run hougan run examples/grow/grow.json`）
+- `ui.values()` の結果は JSON に保存でき、読み込んだものを `ui.set_values` で戻せる（例は examples/sample/sample_handlers.py の `on_sb4` / `on_sb5`）。
   `ui.open_modal` で開いた画面から `ui.close(ui.values())` のように入力内容を返すのにも使える
 
 ### 使えなくする・隠す・カーソルを移す
@@ -185,7 +188,7 @@ def on_send(ui):
     ...
 ```
 
-時間のかかる処理の間ボタンを押せなくする例は examples/sample_handlers.py の `on_sb1`
+時間のかかる処理の間ボタンを押せなくする例は examples/sample/sample_handlers.py の `on_sb1`
 （`ui.disable` して、`done` で `ui.enable` する）。`work` でエラーが起きると `done` は呼ばれないので、
 そのときも戻したいなら、`work` の中でエラーを受け止めて `done` に知らせる。
 
@@ -256,6 +259,10 @@ def on_paper_drag(ui):                            # 押したまま動かした:
     cv.line(*cv.prev_mouse, *cv.mouse, color="red", width=4)
 ```
 
+描く関数は、描いたものの番号を返します。この番号で、あとから動かす・消す・色を変えるなどができます。
+描くときに `tag="名札"` を付けておくと、番号の代わりに名札を書いて、その名札のもの全部をまとめて扱えます
+（`tag=["box", "red"]` のように、いくつも付けられる）。
+
 | 書き方 | すること |
 |---|---|
 | `cv.line(x0, y0, x1, y1, color="black", width=2)` | 線を引く（点を続けて書くと折れ線） |
@@ -263,16 +270,76 @@ def on_paper_drag(ui):                            # 押したまま動かした:
 | `cv.oval(x0, y0, x1, y1, color="black", fill="", width=1)` | 四角 (x0, y0)〜(x1, y1) に収まる丸を描く |
 | `cv.text(x, y, 文字, color="black", size=None, anchor="nw")` | 文字を書く（`anchor="center"` なら (x, y) が真ん中） |
 | `cv.image(x, y, "picture.png", anchor="nw")` | 画像（PNG・GIF）を置く。ファイル名はレイアウトのファイルからの相対パスでもよい |
-| `cv.move(番号, dx, dy)` / `cv.delete(番号)` | 描いたものを動かす / 消す（番号は描く関数が返す） |
 | `cv.clear()` | 全部消す |
-| `cv.mouse` / `cv.prev_mouse` | いちばん最近のマウスの位置 (x, y) / その 1 つ前の位置（押したときは同じ） |
 | `cv.size` | キャンバスの今の大きさ (幅, 高さ)（px。ウィンドウを広げると変わる） |
-| `cv.tk` | tkinter の `tk.Canvas` そのもの（上に無いことをしたいときに直接使う） |
+| `cv.tk` | tkinter の `tk.Canvas` そのもの（ここに無いことをしたいときに直接使う） |
 
+描いたもの（番号か名札）を扱う書き方:
+
+| 書き方 | すること |
+|---|---|
+| `cv.move(番号, dx, dy)` / `cv.move_to(番号, x, y)` | (dx, dy) だけ動かす / 囲む四角の左上が (x, y) になるように動かす |
+| `cv.delete(番号)` | 消す |
+| `cv.coords(番号)` / `cv.coords(番号, x0, y0, x1, y1)` | 位置を読む（四角なら `[x0, y0, x1, y1]`）/ 変える（大きさも変わる） |
+| `cv.bbox(番号)` | 囲む四角 (x0, y0, x1, y1)（無ければ `None`） |
+| `cv.kind(番号)` | 種類（`"line"` `"rect"` `"oval"` `"text"` `"image"`。無ければ `None`） |
+| `cv.change(番号, color=, fill=, width=, text=, size=)` | 色・塗り・太さ・文字・文字の大きさを変える（書いたものだけ） |
+| `cv.style(番号)` | 色などを辞書で読む（四角なら `{"color": "red", "fill": "", "width": 1.0}`、文字なら `color`・`text`・`size`） |
+| `cv.to_front(番号)` / `cv.to_back(番号)` | いちばん手前に出す / いちばん奥にやる |
+| `cv.item_at(x, y)` | (x, y) にあるもののうち、いちばん手前のものの番号（無ければ `None`） |
+| `cv.items_at(x, y)` | (x, y) にあるものの番号のリスト（手前から） |
+| `cv.items_in(x0, y0, x1, y1)` | 四角の中にすっぽり入っているものの番号のリスト（範囲で選ぶのに使う） |
+| `cv.items()` / `cv.items("名札")` | 描いたもの全部 / その名札のものの番号のリスト（描いた順） |
+| `cv.tags_of(番号)` / `cv.add_tag(番号, "名札")` / `cv.remove_tag(番号, "名札")` | 名札を読む・付ける・外す |
+
+- 中を塗っていない四角・丸は、`cv.item_at` などでは枠の線の上だけで見つかる。中でも見つけたいときは、
+  背景と同じ色で塗る（`fill="white"`）
 - 色は `"black"` `"red"` や `"#ff8800"` のように書く。レイアウトの `text` に色を書くと、背景の色になる（省略すると白）
 - 位置は px で数える。1 マスの大きさは画面の DPI で変わるので、大きさに合わせて描くときは `cv.size` を使う
-- `ui.disable` で使えなくすると、マウスで押しても `on_<id>` などは呼ばれない。`ui.get` / `ui.set` は使えない（値を持たない）
-- 例は examples/paint_handlers.py（`uv run hougan run examples/paint.json`）。色・太さ・スタンプを選んで描くお絵描き
+
+マウスで操作すると、次の関数が呼ばれます（書いたものだけ）。
+
+| 関数 | 呼ばれるとき |
+|---|---|
+| `on_<id>(ui)` | 左ボタンを押した |
+| `on_<id>_drag(ui)` | 左ボタンを押したまま動かした |
+| `on_<id>_release(ui)` | 左ボタンを離した |
+| `on_<id>_double(ui)` | 左ボタンでダブルクリックした（2 回目に押したとき。`on_<id>` は 1 回目だけ呼ばれる） |
+| `on_<id>_right(ui)` | 右ボタンを押した（右クリックのメニューを出すのに使う） |
+| `on_<id>_wheel(ui)` | ホイールを回した（この関数があると、ホイールで画面はスクロールしない） |
+| `on_<id>_move(ui)` | ボタンを押さずに動かした（マウスを当てた所を目立たせるのに使う） |
+
+その中では、次のものでマウスの様子を読めます。
+
+| 書き方 | 読めるもの |
+|---|---|
+| `cv.mouse` / `cv.prev_mouse` | いちばん最近のマウスの位置 (x, y) / その 1 つ前の位置（押したときは同じ） |
+| `cv.shift` / `cv.ctrl` / `cv.alt` | そのとき Shift / Ctrl / Alt を押していたか（`True` / `False`。macOS では Ctrl は ⌘、Alt は Option） |
+| `cv.wheel` | ホイールの向き（奥へ回すと `1`、手前へ回すと `-1`） |
+
+```python
+def on_board(ui):                                 # 押した図形を手前に出す。Shift を押していたら赤くする
+    cv = ui.canvas("board")
+    item = cv.item_at(*cv.mouse)
+    if item is not None:
+        cv.to_front(item)
+        if cv.shift:
+            cv.change(item, color="red")
+
+
+def on_board_wheel(ui):                           # ホイールで、マウスの下の図形を大きく・小さくする
+    cv = ui.canvas("board")
+    item = cv.item_at(*cv.mouse)
+    if item is not None:
+        x0, y0, x1, y1 = cv.coords(item)
+        d = 4 * cv.wheel
+        cv.coords(item, x0 - d, y0 - d, x1 + d, y1 + d)
+```
+
+- `ui.disable` で使えなくすると、マウスで操作しても `on_<id>` などは呼ばれない。`ui.get` / `ui.set` は使えない（値を持たない）
+- 例は examples/paint/paint_handlers.py（`uv run hougan run examples/paint/paint.json`）。色・太さ・スタンプを選んで描くお絵描き。
+  図形をつかんで動かす・選ぶ・大きさを変える例は examples/shapes/shapes_handlers.py
+  （`uv run hougan run examples/shapes/shapes.json`）
 
 ### 自由枠に好きな部品を置く
 
@@ -298,7 +365,7 @@ def build_memo(ui, frame):                        # 自由枠 memo の中身を�
   `ui.disable` は、中に置いた tkinter の部品のうち、使えない状態にできるもの（`state` を持つもの）を変える。
   `ui.focus` は、返したものに `focus_set()` があればそこへ、無ければ枠へカーソルを移す
 - `build_<id>` が無い自由枠や、自由枠でない部品を指す `build_<id>` は、画面を開くときとエディタで保存するときに警告する
-- 例は examples/custom_handlers.py（`uv run hougan run examples/custom.json`）。tk.Canvas の時計と、
+- 例は examples/custom/custom_handlers.py（`uv run hougan run examples/custom/custom.json`）。tk.Canvas の時計と、
   `get()` / `set(値)` を持つ星の評価の部品
 
 ## 4. 画面を閉じる
@@ -326,7 +393,7 @@ def on_quit(ui):    # 「終了」ボタン（id: quit）
 いつも確認するなら、エディタの「設定 > 閉じるときの確認...」で確認の文を書いておきます（レイアウトの `confirm_close`）。
 `startup` の中で `ui.confirm_close(False)` とすれば外せます。
 
-保存していない変更があるときだけ聞くには、変更したら入れ、保存したら外します（`examples/memo.json`）。
+保存していない変更があるときだけ聞くには、変更したら入れ、保存したら外します（`examples/memo/memo.json`）。
 
 ```python
 def save(ui):
@@ -546,8 +613,8 @@ def on_cancel(ui):
   そのとき、開いた画面の `shutdown` が `False` を返したら、全体の閉じる処理を取りやめる
 - 開いた側の画面が閉じる途中で閉じられた画面については、`done` を呼ばない
 - レイアウトが見つからない・読めないときは、`ui.open` / `ui.open_modal` がエラーになる（画面は開かない）
-- 例は examples/sample_handlers.py の `on_sb2`（モーダル）と `on_sb3`（非モーダル）、
-  開かれる側は examples/settings_handlers.py と examples/about_handlers.py
+- 例は examples/sample/sample_handlers.py の `on_sb2`（モーダル）と `on_sb3`（非モーダル）、
+  開かれる側は examples/sample/settings_handlers.py と examples/sample/about_handlers.py
 
 ## 10. ダイアログ
 
@@ -586,7 +653,7 @@ def on_save(ui):
 メニューバーは、エディタの「設定 > メニューバー...」で作ります（[エディタの使い方](editor.md#メニューバー)）。
 項目を選ぶと `on_<項目id>(ui)` が呼ばれます。項目にキーを付けると、そのキーを押しても選ばれます。
 ひな形は、編集メニューの「動作をまとめて書く（全部品）」で、メニューの項目の分も書けます。
-サンプルは `examples/memo.json`（メモ帳）です。
+サンプルは `examples/memo/memo.json`（メモ帳）です。
 
 ```python
 def on_save(ui):            # ファイル > 保存（Ctrl+S でも）

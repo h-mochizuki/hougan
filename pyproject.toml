@@ -35,4 +35,4 @@ select = ["E", "W", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["examples"]  # sample_handlers をテストから import するため
+pythonpath = ["examples/sample", "examples/grow"]  # sample_handlers などをテストから import するため

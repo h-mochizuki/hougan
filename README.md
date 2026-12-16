@@ -30,19 +30,23 @@ tkinter が見つからないときや WSL2 で使うときは、[インスト�
 このリポジトリのフォルダで実行します（初回は仮想環境 `.venv` が作られます）。
 
 ```bash
-uv run hougan run examples/sample.json     # サンプル画面を動かす
-uv run hougan edit examples/sample.json    # サンプルをエディタで開く
+uv run hougan run examples/sample/sample.json     # サンプル画面を動かす
+uv run hougan edit examples/sample/sample.json    # サンプルをエディタで開く
 ```
 
 | サンプル | 試せること |
 |---|---|
-| `examples/sample.json` | あいさつ・リストへの追加・タイマー・重い処理・別の画面を開く・入力内容の保存と読み込み |
-| `examples/widgets.json` | ラジオ・数値入力・スライダーと、入力中・ダブルクリックのイベント |
-| `examples/grow.json` | ウィンドウを広げると伸びる画面と、表（テーブル） |
-| `examples/image.json` | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url` |
-| `examples/paint.json` | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
-| `examples/custom.json` | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
-| `examples/memo.json` | メニューバーとショートカットキー、閉じるときの確認（メモ帳。開く・保存・日付の書き足しなど） |
+| `examples/sample/` | あいさつ・リストへの追加・タイマー・重い処理・別の画面を開く・入力内容の保存と読み込み |
+| `examples/widgets/` | ラジオ・数値入力・スライダーと、入力中・ダブルクリックのイベント |
+| `examples/grow/` | ウィンドウを広げると伸びる画面と、表（テーブル） |
+| `examples/image/` | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url` |
+| `examples/memo/` | メニューバーとショートカットキー、閉じるときの確認（メモ帳。開く・保存・日付の書き足しなど） |
+| `examples/paint/` | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
+| `examples/shapes/` | キャンバスの図形をマウスで選ぶ・動かす・塗る・大きさを変える |
+| `examples/custom/` | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
+
+サンプルは 1 つずつフォルダに分かれていて、`examples/<名前>/<名前>.json` を開きます
+（例: `uv run hougan run examples/paint/paint.json`）。どの順に見るとよいかは [examples/README.md](examples/README.md) にあります。
 
 ### 3. 自分の画面を作る
 

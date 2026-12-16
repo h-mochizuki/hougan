@@ -127,6 +127,71 @@ def test_disabled_canvas_ignores_mouse(root):
     assert len(calls) == 1
 
 
+def test_more_mouse_events(root):
+    """ダブルクリック・右ボタン・ボタンを押さずに動かす"""
+    calls = []
+    rec = lambda name: lambda ui: calls.append((name, ui.canvas("cv").mouse))  # noqa: E731
+    handlers = types.SimpleNamespace(
+        on_cv_double=rec("double"), on_cv_right=rec("right"), on_cv_move=rec("move")
+    )
+    cv = build(root, panel_of(), handlers).canvas("cv")
+    cv._on_mouse("move", 1, 2)
+    cv._on_mouse("move", 3, 4)
+    assert cv.prev_mouse == (1, 2)
+    cv._on_mouse("double", 5, 6)
+    cv._on_mouse("right", 7, 8)
+    assert cv.prev_mouse == (7, 8)  # 右ボタンも、押したときは 1 つ前の位置が同じ
+    assert calls == [("move", (1, 2)), ("move", (3, 4)), ("double", (5, 6)), ("right", (7, 8))]
+
+
+def test_modifier_keys(root):
+    cv = build(root, panel_of()).canvas("cv")
+    cv._on_mouse("", 1, 1, state=0x1)
+    assert (cv.shift, cv.ctrl, cv.alt) == (True, False, False)
+    ctrl = 0x8 if root.tk.call("tk", "windowingsystem") == "aqua" else 0x4
+    cv._on_mouse("", 1, 1, state=ctrl | 0x1)
+    assert (cv.shift, cv.ctrl) == (True, True)
+    cv._on_mouse("", 1, 1)
+    assert (cv.shift, cv.ctrl, cv.alt) == (False, False, False)
+
+
+def test_wheel_calls_handler_and_stops_scrolling(root):
+    calls = []
+    handlers = types.SimpleNamespace(on_cv_wheel=lambda ui: calls.append(ui.canvas("cv").wheel))
+    cv = build(root, panel_of(), handlers).canvas("cv")
+    assert cv._on_wheel(3, 4, 1) == "break"  # 画面のスクロールには渡さない
+    assert cv._on_wheel(3, 4, -1, state=0x1) == "break"
+    assert calls == [1, -1]
+    assert cv.mouse == (3, 4) and cv.shift
+
+
+def test_wheel_without_handler_scrolls_screen(root):
+    cv = build(root, panel_of(), types.SimpleNamespace()).canvas("cv")
+    assert cv._on_wheel(3, 4, 1) is None  # on_cv_wheel が無ければ画面のスクロールに任せる
+    assert cv.wheel == 0
+
+
+def test_disabled_canvas_ignores_new_events(root):
+    calls = []
+    handlers = types.SimpleNamespace(
+        on_cv_wheel=lambda ui: calls.append("wheel"), on_cv_move=lambda ui: calls.append("move")
+    )
+    ui = build(root, panel_of(), handlers)
+    ui.disable("cv")
+    cv = ui.canvas("cv")
+    assert cv._on_wheel(1, 1, 1) is None
+    cv._on_mouse("move", 1, 1)
+    assert calls == []
+
+
+def test_mouse_events_are_bound(root):
+    """新しいマウスのイベントが、キャンバスに結び付いている（本物のイベントは画面に出さないと届かない）"""
+    c = build(root, panel_of()).canvas("cv").tk
+    right = "<Button-2>" if root.tk.call("tk", "windowingsystem") == "aqua" else "<Button-3>"
+    for seq in ("<Double-Button-1>", right, "<Motion>", "<MouseWheel>", "<Button-4>", "<Button-5>"):
+        assert c.bind(seq), seq
+
+
 def test_real_mouse_events_reach_handlers(root):
     """本物のマウスのイベントでも呼ばれる（表示していないと届かないので、画面に出す）"""
     calls = []
@@ -141,6 +206,75 @@ def test_real_mouse_events_reach_handlers(root):
     root.update()
     assert [name for name, _, _ in calls] == ["press", "drag", "release"]
     assert calls[1][2] == (7, 8)
+
+
+# --- 描いたものを扱う ---------------------------------------------------------
+
+
+def test_coords_bbox_kind_and_move_to(root):
+    cv = build(root, panel_of()).canvas("cv")
+    r = cv.rect(10, 10, 30, 20, width=0)
+    assert cv.coords(r) == [10, 10, 30, 20]
+    cv.coords(r, 0, 0, 40, 40)  # 大きさを変える
+    assert cv.coords(r) == [0, 0, 40, 40]
+    cv.move_to(r, 50, 60)
+    assert cv.bbox(r)[:2] == (50, 60)
+    others = (cv.line(0, 0, 1, 1), cv.oval(0, 0, 1, 1), cv.text(0, 0, "a"))
+    assert [cv.kind(i) for i in (r, *others)] == ["rect", "line", "oval", "text"]
+    assert cv.kind(9999) is None and cv.bbox(9999) is None
+
+
+def test_item_at_and_items_in(root):
+    cv = build(root, panel_of()).canvas("cv")
+    back = cv.rect(0, 0, 100, 100, fill="white")
+    front = cv.rect(20, 20, 40, 40, fill="red")
+    frame = cv.rect(60, 60, 80, 80)  # 中を塗らない
+    assert cv.item_at(30, 30) == front  # 手前のもの
+    assert cv.items_at(30, 30) == [front, back]
+    assert cv.item_at(70, 70) == back  # 塗っていない四角の中は、枠の線の上でないので当たらない
+    assert cv.item_at(60, 70) == frame
+    assert cv.item_at(500, 500) is None
+    assert cv.items_in(50, 50, 10, 10) == [front]  # 角の順はどちらでもよい
+    cv.to_back(front)
+    assert cv.item_at(30, 30) == back
+    cv.to_front(front)
+    assert cv.item_at(30, 30) == front
+
+
+def test_change_and_style(root):
+    cv = build(root, panel_of()).canvas("cv")
+    r = cv.rect(0, 0, 10, 10)
+    t = cv.text(0, 0, "あ")
+    line = cv.line(0, 0, 5, 5)
+    cv.change(r, color="red", fill="blue", width=3)
+    cv.change(t, color="green", text="い", size=20)
+    cv.change(line, color="red", fill="blue")  # 線に fill は無いので変えない
+    assert cv.style(r) == {"color": "red", "fill": "blue", "width": 3.0}
+    assert cv.style(t) == {"color": "green", "text": "い", "size": 20}
+    assert cv.style(line) == {"color": "red", "width": 2.0}
+
+
+def test_tags(root, tmp_path):
+    img = tk.PhotoImage(master=root, width=2, height=2)
+    img.write(str(tmp_path / "dot.png"), format="png")
+    ui = build(root, panel_of(), layout_path=str(tmp_path / "s.json"))
+    cv = ui.canvas("cv")
+    a = cv.rect(0, 0, 10, 10, tag="box")
+    b = cv.oval(0, 0, 10, 10, tag=["box", "round"])
+    pic = cv.image(0, 0, "dot.png", tag="box")
+    other = cv.line(0, 0, 5, 5)
+    assert cv.items("box") == [a, b, pic]
+    assert cv.tags_of(b) == ["box", "round"]
+    cv.move("box", 5, 0)  # 名札のもの全部
+    assert cv.coords(a)[0] == 5 and cv.coords(other)[0] == 0
+    cv.change("box", color="red")
+    assert cv.style(a)["color"] == "red" and cv.style(b)["color"] == "red"
+    cv.add_tag(other, "sel")
+    cv.remove_tag(a, "box")
+    assert cv.items("sel") == [other] and cv.items("box") == [b, pic]
+    cv.delete("box")
+    assert cv.items() == [a, other]
+    assert cv._images == {}  # 消した画像は持たない
 
 
 # --- 値・エラー・そのほか -----------------------------------------------------
@@ -192,7 +326,7 @@ def test_handler_stub_and_check():
 
 
 def test_paint_example(root, monkeypatch):
-    path = str(EXAMPLES / "paint.json")
+    path = str(EXAMPLES / "paint" / "paint.json")
     doc = core.load(path)
     handlers = screen.load_handlers(path)
     ui = build(root, doc["panel"], handlers, layout_path=path)
@@ -221,3 +355,70 @@ def test_closing_window_with_canvas_has_no_error(make_root):
     build(r, panel_of())
     r.destroy()
     assert errors_seen == []
+
+
+def test_shapes_example(root, monkeypatch):
+    path = str(EXAMPLES / "shapes" / "shapes.json")
+    doc = core.load(path)
+    handlers = screen.load_handlers(path)
+    ui = build(root, doc["panel"], handlers, layout_path=path)
+    handlers.startup(ui)
+    cv = ui.canvas("board")
+    rect, oval, text = cv.items("shape")
+    assert [cv.kind(i) for i in (rect, oval, text)] == ["rect", "oval", "text"]
+    sel = lambda: handlers.state["selected"]  # noqa: E731
+
+    # 四角を押して選び、ドラッグで動かす（印も一緒に動く）
+    x0, y0, _, _ = cv.coords(rect)
+    cv._on_mouse("", x0 + 5, y0 + 5)
+    assert sel() == [rect]
+    mark = cv.bbox("mark")
+    cv._on_mouse("drag", x0 + 15, y0 + 25)
+    cv._on_mouse("release", x0 + 15, y0 + 25)
+    assert cv.coords(rect)[:2] == [x0 + 10, y0 + 20]
+    assert cv.bbox("mark")[:2] == (mark[0] + 10, mark[1] + 20)
+
+    # Shift で丸を足し、もう一度押して外す
+    ox0, oy0, ox1, oy1 = cv.coords(oval)
+    center = (ox0 + 12, (oy0 + oy1) / 2)  # 丸の中で、文字に重ならない所
+    cv._on_mouse("", *center, state=0x1)
+    cv._on_mouse("release", *center, state=0x1)
+    assert sel() == [rect, oval]
+    cv._on_mouse("", *center, state=0x1)
+    cv._on_mouse("release", *center, state=0x1)
+    assert sel() == [rect]
+
+    # 何も無い所から範囲で選ぶ
+    cv._on_mouse("", 400, 300)
+    assert sel() == []
+    cv._on_mouse("drag", 0, 0)
+    assert cv.items("band")
+    cv._on_mouse("release", 0, 0)
+    assert cv.items("band") == []
+    assert sorted(sel()) == sorted([rect, oval, text])
+
+    # 右クリックで塗る・ホイールで大きくする
+    ui.set("color", "青")
+    cv._on_mouse("right", *center)
+    assert cv.style(oval)["fill"] == "#69c"
+    w = cv.bbox(oval)[2] - cv.bbox(oval)[0]
+    cv.mouse = center
+    assert cv._on_wheel(*center, 1) == "break"
+    assert cv.bbox(oval)[2] - cv.bbox(oval)[0] == w + 10
+
+    # 文字をダブルクリックで書き換える
+    monkeypatch.setattr(
+        UI, "ask_text", lambda self, message, title="入力", initial="": "こんにちは"
+    )
+    tx, ty = cv.coords(text)
+    cv._on_mouse("double", tx + 3, ty + 3)
+    assert cv.style(text)["text"] == "こんにちは"
+
+    # マウスを当てると、できることを出す
+    cv._on_mouse("move", *center)
+    assert ui.get("info").startswith("丸:")
+
+    # 選んだものを消す
+    handlers.on_remove(ui)
+    assert cv.items("shape") == [] and sel() == []
+    assert cv.items("mark") == []

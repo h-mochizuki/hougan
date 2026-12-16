@@ -3,6 +3,7 @@
 import math
 import os
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk
 
 from hougan import core, errors
@@ -256,73 +257,224 @@ class ImageView(tk.Label):
         self.configure(image=img, text="")
 
 
+def _modifiers(widget, state):
+    """イベントの state から (shift, ctrl, alt) を読む。macOS では ctrl は ⌘、alt は Option"""
+    system = widget.tk.call("tk", "windowingsystem")
+    if system == "aqua":
+        ctrl, alt = state & 0x8, state & 0x10
+    elif system == "win32":
+        ctrl, alt = state & 0x4, state & 0x20000
+    else:
+        ctrl, alt = state & 0x4, state & 0x8
+    return bool(state & 0x1), bool(ctrl), bool(alt)
+
+
 class CanvasArea:
     """キャンバス部品の、handlers 向けの窓口（ui.canvas(id) で取り出す）。
-    座標は px で、左上が (0, 0)。描く関数は、描いたものの番号を返す（move / delete に使う）。
+    座標は px で、左上が (0, 0)。描く関数は、描いたものの番号を返す（move / delete などに使う）。
+    描いたものを指すところには、番号のほか、描くときに付けた名札（tag）も書ける（その名札のもの全部）。
     色は "black" "red" や "#ff8800" のように書く。
     tk: tkinter の tk.Canvas そのもの（ここに無いことをしたいときに直接使う）
     mouse: いちばん最近のマウスの位置 (x, y)
-    prev_mouse: その 1 つ前の位置（押したときは mouse と同じ）"""
+    prev_mouse: その 1 つ前の位置（押したときは mouse と同じ）
+    shift / ctrl / alt: いちばん最近のマウスの操作のとき、そのキーを押していたか
+    wheel: いちばん最近のホイールの向き（奥へ回すと 1、手前へ回すと -1）"""
 
-    def __init__(self, canvas, base_dir=None, fire=None):
+    KINDS = {"rectangle": "rect", "line": "line", "oval": "oval", "text": "text", "image": "image"}
+
+    def __init__(self, canvas, base_dir=None, fire=None, has=None):
         self.tk = canvas
         self.mouse = None
         self.prev_mouse = None
+        self.shift = self.ctrl = self.alt = False
+        self.wheel = 0
         self._fire = fire  # fire(event=...) で on_<id> / on_<id>_<event> を呼ぶ
+        self._has = has  # has(event) で on_<id>_<event> が handlers にあるか
         self._base_dir = base_dir  # 画像のファイル名を、この場所からの相対パスとして読む
         self._images = {}  # 描いた画像の番号 -> PhotoImage（持っていないと画像が消える）
 
-    def _on_mouse(self, event, x, y):
-        """マウスのボタンを押した（event=""）・押したまま動かした（"drag"）・離した（"release"）。
-        位置を覚えてから on_<id>(ui) / on_<id>_drag(ui) / on_<id>_release(ui) を呼ぶ"""
-        if str(self.tk.cget("state")) == "disabled":  # ui.disable 中は呼ばない
+    # --- マウス ------------------------------------------------------------
+
+    def _active(self):
+        return str(self.tk.cget("state")) != "disabled"  # ui.disable 中は呼ばない
+
+    def _on_mouse(self, event, x, y, state=0):
+        """マウスのボタンを押した（event=""）・押したまま動かした（"drag"）・離した（"release"）・
+        ダブルクリックした（"double"）・右ボタンを押した（"right"）・ボタンを押さずに動かした（"move"）。
+        位置と修飾キーを覚えてから on_<id>(ui) / on_<id>_<event>(ui) を呼ぶ"""
+        if not self._active():
             return
-        self.prev_mouse = self.mouse if event else (x, y)
+        self.prev_mouse = self.mouse if event in ("drag", "release", "move") else (x, y)
+        if self.prev_mouse is None:
+            self.prev_mouse = (x, y)
         self.mouse = (x, y)
+        self.shift, self.ctrl, self.alt = _modifiers(self.tk, state)
         if self._fire:
             self._fire(event=event)
+
+    def _on_wheel(self, x, y, step, state=0):
+        """ホイールを回した（step: 奥へ 1、手前へ -1）。on_<id>_wheel(ui) があれば呼び、
+        ほかの部品（画面のスクロール）には渡さない。無ければ画面のスクロールに任せる"""
+        if not self._active() or not (self._has and self._has("wheel")):
+            return None
+        self.wheel = step
+        self._on_mouse("wheel", x, y, state)
+        return "break"
 
     @property
     def size(self):
         """キャンバスの今の大きさ (幅, 高さ)（px）。ウィンドウを広げると変わる"""
         return self.tk.winfo_width(), self.tk.winfo_height()
 
-    def line(self, *xy, color="black", width=2):
+    # --- 描く --------------------------------------------------------------
+
+    def _tags(self, tag):
+        if tag is None:
+            return ()
+        return (tag,) if isinstance(tag, str) else tuple(tag)
+
+    def line(self, *xy, color="black", width=2, tag=None):
         """線を引く。xy は x0, y0, x1, y1（さらに点を続けると折れ線）"""
         return self.tk.create_line(
-            *xy, fill=color, width=width, capstyle="round", joinstyle="round"
+            *xy, fill=color, width=width, capstyle="round", joinstyle="round", tags=self._tags(tag)
         )
 
-    def rect(self, x0, y0, x1, y1, color="black", fill="", width=1):
+    def rect(self, x0, y0, x1, y1, color="black", fill="", width=1, tag=None):
         """四角を描く（fill に色を書くと中を塗る）"""
-        return self.tk.create_rectangle(x0, y0, x1, y1, outline=color, fill=fill, width=width)
+        return self.tk.create_rectangle(
+            x0, y0, x1, y1, outline=color, fill=fill, width=width, tags=self._tags(tag)
+        )
 
-    def oval(self, x0, y0, x1, y1, color="black", fill="", width=1):
+    def oval(self, x0, y0, x1, y1, color="black", fill="", width=1, tag=None):
         """(x0, y0)〜(x1, y1) の四角に収まる丸を描く（fill に色を書くと中を塗る）"""
-        return self.tk.create_oval(x0, y0, x1, y1, outline=color, fill=fill, width=width)
+        return self.tk.create_oval(
+            x0, y0, x1, y1, outline=color, fill=fill, width=width, tags=self._tags(tag)
+        )
 
-    def text(self, x, y, text, color="black", size=None, anchor="nw"):
+    def text(self, x, y, text, color="black", size=None, anchor="nw", tag=None):
         """文字を書く。(x, y) は anchor の位置（"nw" なら左上、"center" なら真ん中）"""
         font = ("", size) if size else None
-        return self.tk.create_text(x, y, text=str(text), fill=color, font=font, anchor=anchor)
+        return self.tk.create_text(
+            x, y, text=str(text), fill=color, font=font, anchor=anchor, tags=self._tags(tag)
+        )
 
-    def image(self, x, y, path, anchor="nw"):
+    def image(self, x, y, path, anchor="nw", tag=None):
         """画像（PNG・GIF）を置く。path はレイアウトのファイルからの相対パスでもよい"""
         if self._base_dir and not os.path.isabs(path):
             path = os.path.join(self._base_dir, path)
         img = tk.PhotoImage(master=self.tk, file=path)
-        item = self.tk.create_image(x, y, image=img, anchor=anchor)
+        item = self.tk.create_image(x, y, image=img, anchor=anchor, tags=self._tags(tag))
         self._images[item] = img
         return item
+
+    # --- 描いたものを扱う ------------------------------------------------------
 
     def move(self, item, dx, dy):
         """描いたもの item を (dx, dy) だけ動かす"""
         self.tk.move(item, dx, dy)
 
+    def move_to(self, item, x, y):
+        """描いたもの item を、囲む四角（bbox）の左上が (x, y) になるように動かす"""
+        box = self.tk.bbox(item)
+        if box:
+            self.tk.move(item, x - box[0], y - box[1])
+
+    def coords(self, item, *xy):
+        """xy が無ければ、描いたもの item の位置（rect なら [x0, y0, x1, y1]）を返す。
+        あれば位置をそれに変える（四角や丸の大きさを変える・線の点を変えるのに使う）"""
+        if xy:
+            self.tk.coords(item, *xy)
+            return None
+        return list(self.tk.coords(item))
+
+    def bbox(self, item):
+        """描いたもの item を囲む四角 (x0, y0, x1, y1)。無ければ None"""
+        box = self.tk.bbox(item)
+        return tuple(box) if box else None
+
+    def kind(self, item):
+        """描いたもの item の種類（"line" "rect" "oval" "text" "image"）。無ければ None"""
+        t = self.tk.type(item)
+        return self.KINDS.get(t, t) if t else None
+
+    def change(self, item, color=None, fill=None, width=None, text=None, size=None):
+        """描いたもの item の色・塗り・太さ・文字・文字の大きさを変える（書いたものだけ変える）"""
+        for i in self.tk.find_withtag(item):
+            k = self.kind(i)
+            opts = {}
+            if color is not None and k in ("line", "text"):
+                opts["fill"] = color
+            if color is not None and k in ("rect", "oval"):
+                opts["outline"] = color
+            if fill is not None and k in ("rect", "oval"):
+                opts["fill"] = fill
+            if width is not None and k in ("line", "rect", "oval"):
+                opts["width"] = width
+            if text is not None and k == "text":
+                opts["text"] = str(text)
+            if size is not None and k == "text":
+                opts["font"] = ("", size)
+            if opts:
+                self.tk.itemconfigure(i, **opts)
+
+    def style(self, item):
+        """描いたもの item の色などを辞書で返す（change に書けるものと同じ名前）"""
+        k = self.kind(item)
+        get = lambda o: self.tk.itemcget(item, o)  # noqa: E731
+        if k in ("rect", "oval"):
+            return {"color": get("outline"), "fill": get("fill"), "width": float(get("width"))}
+        if k == "line":
+            return {"color": get("fill"), "width": float(get("width"))}
+        if k == "text":
+            size = tkfont.Font(root=self.tk, font=get("font")).actual("size")
+            return {"color": get("fill"), "text": get("text"), "size": abs(size)}
+        return {}
+
+    def to_front(self, item):
+        """描いたもの item をいちばん手前に出す"""
+        self.tk.tag_raise(item)
+
+    def to_back(self, item):
+        """描いたもの item をいちばん奥にやる"""
+        self.tk.tag_lower(item)
+
+    def item_at(self, x, y):
+        """(x, y) にある描いたもののうち、いちばん手前のものの番号。無ければ None。
+        中を塗っていない四角・丸は、枠の線の上だけで見つかる"""
+        found = self.items_at(x, y)
+        return found[0] if found else None
+
+    def items_at(self, x, y):
+        """(x, y) にある描いたものの番号のリスト（手前のものから）"""
+        return list(reversed(self.tk.find_overlapping(x, y, x, y)))
+
+    def items_in(self, x0, y0, x1, y1):
+        """四角 (x0, y0)〜(x1, y1) にすっぽり入っている描いたものの番号のリスト（描いた順）"""
+        x0, x1 = sorted((x0, x1))
+        y0, y1 = sorted((y0, y1))
+        return list(self.tk.find_enclosed(x0, y0, x1, y1))
+
+    def items(self, tag=None):
+        """描いたものの番号のリスト（描いた順）。tag を書くと、その名札のものだけ"""
+        return list(self.tk.find_withtag(tag) if tag else self.tk.find_all())
+
+    def tags_of(self, item):
+        """描いたもの item に付いている名札のリスト"""
+        return [t for t in self.tk.gettags(item) if t != "current"]
+
+    def add_tag(self, item, tag):
+        """描いたもの item に名札 tag を付ける"""
+        self.tk.addtag_withtag(tag, item)
+
+    def remove_tag(self, item, tag):
+        """描いたもの item から名札 tag を外す"""
+        self.tk.dtag(item, tag)
+
     def delete(self, item):
         """描いたもの item を消す"""
+        for i in self.tk.find_withtag(item):
+            self._images.pop(i, None)
         self.tk.delete(item)
-        self._images.pop(item, None)
 
     def clear(self):
         """全部消す"""
@@ -527,13 +679,30 @@ def make_widget(parent, wd, cell, ui, handlers):
         except tk.TclError:  # 色として読めない文字なら白
             w = tk.Canvas(parent, bg="white", highlightthickness=0)
         base = os.path.dirname(os.path.abspath(ui.layout_path)) if ui.layout_path else None
-        var = CanvasArea(w, base, fire)
+
+        def has(event):
+            return bool(handlers) and callable(getattr(handlers, f"on_{wid}_{event}", None))
+
+        var = CanvasArea(w, base, fire, has)
+        right = (
+            "<ButtonPress-2>" if w.tk.call("tk", "windowingsystem") == "aqua" else "<ButtonPress-3>"
+        )
         for seq, event in (
             ("<ButtonPress-1>", ""),
             ("<B1-Motion>", "drag"),
             ("<ButtonRelease-1>", "release"),
+            ("<Double-Button-1>", "double"),
+            (right, "right"),
+            ("<Motion>", "move"),
         ):
-            w.bind(seq, lambda e, event=event, area=var: area._on_mouse(event, e.x, e.y))
+            w.bind(seq, lambda e, event=event, area=var: area._on_mouse(event, e.x, e.y, e.state))
+        # ホイール（Windows・macOS・Tk 9 は MouseWheel、Tk 8.6 の Linux は Button-4/5）
+        w.bind(
+            "<MouseWheel>",
+            lambda e, a=var: a._on_wheel(e.x, e.y, 1 if e.delta > 0 else -1, e.state),
+        )
+        w.bind("<Button-4>", lambda e, a=var: a._on_wheel(e.x, e.y, 1, e.state))
+        w.bind("<Button-5>", lambda e, a=var: a._on_wheel(e.x, e.y, -1, e.state))
     elif t == "custom":
         # 中身は handlers の build_<id>(ui, frame) が作る。ほかの部品がそろってから呼ぶよう、
         # ここでは覚えておくだけ（screen.open_window が ui._run_builders で呼ぶ）
