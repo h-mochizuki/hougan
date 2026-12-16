@@ -146,3 +146,16 @@ def test_category_tables_match_folders(doc, pattern):
     }
     assert re.findall(pattern, text, re.M) == list(samples.CATEGORIES)
     assert folders == set(samples.CATEGORIES)
+
+
+@pytest.mark.parametrize(
+    "handlers",
+    sorted((ROOT / "examples").glob("*/*/*_handlers.py")),
+    ids=lambda p: p.relative_to(ROOT / "examples").as_posix(),
+)
+def test_handlers_docstring_names_its_own_layout(handlers):
+    """サンプルの handlers の先頭の説明「xxx.json 用の動作」が、自分の画面のファイル名を指している
+    （名前を変えたときに、説明だけ古いまま残らないように）"""
+    doc = ast.get_docstring(ast.parse(handlers.read_text(encoding="utf-8"))) or ""
+    stem = handlers.name.removesuffix("_handlers.py")
+    assert doc.startswith(f"{stem}.json 用の動作")

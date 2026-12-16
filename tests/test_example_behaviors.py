@@ -1,0 +1,310 @@
+"""サンプルの動きのテスト（入力の見本・画像・画面を開く・メモ帳）。
+画面は withdraw した root の上に組み立て（ウィンドウを出さない）、handlers の関数を直接呼ぶ。
+ダイアログ・別の画面・ブラウザは差し替える。
+
+ほかのサンプルの動きは、test_intro_examples.py（ToDo 帳・電卓・ストップウォッチ）、
+test_canvas.py（お絵描き・図形）、test_layout_example.py、test_custom.py、test_menu.py（メモ帳のメニュー）、
+test_example_handlers.py（あいさつ・表）にある。
+"""
+
+import json
+import time
+import tkinter as tk
+from pathlib import Path
+
+import pytest
+
+from hougan import core, menu, screen, widgets
+from hougan.ui import UI
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+@pytest.fixture
+def root(make_root):
+    r = make_root()
+    r.withdraw()
+    yield r
+    try:
+        r.destroy()
+    except tk.TclError:
+        pass
+
+
+def open_example(root, folder, menubar=False):
+    """examples/<folder>/<名前>.json を組み立て、startup を呼んで (ui, handlers) を返す"""
+    name = folder.rsplit("/", 1)[-1]
+    path = str(EXAMPLES / folder / f"{name}.json")
+    doc, handlers = core.load(path), screen.load_handlers(path)
+    ui = UI(root, layout_path=path)
+    widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
+    if menubar:
+        menu.build_menubar(root, doc, ui, handlers)
+    handlers.startup(ui)
+    return ui, handlers
+
+
+@pytest.fixture
+def dialogs(monkeypatch):
+    """ui.alert / ui.confirm の差し替え。alerts に知らせた文が入り、confirm は answer を返す"""
+    state = type("Dialogs", (), {"alerts": [], "asked": [], "answer": True})()
+
+    def install(ui):
+        monkeypatch.setattr(ui, "alert", lambda message, title="": state.alerts.append(message))
+
+        def confirm(message, title=""):
+            state.asked.append(message)
+            return state.answer
+
+        monkeypatch.setattr(ui, "confirm", confirm)
+        return state
+
+    return install
+
+
+def wait_until(root, condition, seconds=5):
+    """condition() が真になるまで、画面の処理を回しながら待つ（スレッドの結果を受け取るため）"""
+    end = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < end, "待っても終わりませんでした"
+        root.update()
+        time.sleep(0.01)
+
+
+# ---------------------------------------------------------------- 入力の見本（widgets/inputs）
+def test_inputs_order_follows_the_choices(root):
+    ui, h = open_example(root, "widgets/inputs")
+    assert ui.get("order") == "サイズ 小 を 1 個（音量 0）"
+    ui.set("size", "大")
+    h.on_size(ui)
+    ui.set("count", 4)
+    h.on_count(ui)
+    ui.set("vol", 30)
+    h.on_vol(ui)
+    assert ui.get("order") == "サイズ 大 を 4 個（音量 30）"
+
+
+def test_inputs_filter_select_and_memo(root):
+    ui, h = open_example(root, "widgets/inputs")
+    everything = ui.items_of("fruits")
+    ui.items["query"][1].insert("end", "ご")  # 打ち込むと on_query_change が呼ばれる
+    hits = [f for f in everything if "ご" in f]
+    assert ui.items_of("fruits") == hits and ui.get("result") == f"{len(hits)} 件"
+    ui.items["query"][1].delete(0, "end")  # 消すと全部に戻る
+    assert ui.items_of("fruits") == everything
+
+    ui.set("fruits", everything[0])
+    h.on_fruits(ui)
+    assert ui.get("result") == f"選択: {everything[0]}"
+    h.on_fruits_double(ui)  # ダブルクリックでメモに書き足す
+    h.on_fruits_double(ui)
+    assert ui.get("memo") == f"{everything[0]}\n" * 2
+    h.on_memo_change(ui)
+    assert ui.get("result") == f"メモ: {len(ui.get('memo'))} 文字"
+
+
+# ---------------------------------------------------------------- 画像（widgets/image）
+def test_image_switches_pictures(root):
+    ui, h = open_example(root, "widgets/image")
+    assert ui.get("pic") == "images/sun.png"
+    assert ui.get("info") == "いまの画像: 太陽（images/sun.png）"
+    h.on_moon(ui)
+    assert ui.get("pic") == "images/moon.png" and "月" in ui.get("info")
+    h.on_pic(ui)  # 画像をクリックすると、もう一方に切り替わる
+    assert ui.get("pic") == "images/sun.png"
+    h.on_pic(ui)
+    assert ui.get("pic") == "images/moon.png"
+    h.on_sun(ui)
+    assert ui.get("pic") == "images/sun.png"
+
+
+@pytest.mark.parametrize("opened", [True, False])
+def test_image_opens_docs(root, dialogs, monkeypatch, opened):
+    ui, h = open_example(root, "widgets/image")
+    shown = dialogs(ui)
+    urls = []
+    monkeypatch.setattr(ui, "open_url", lambda url: urls.append(url) or opened)
+    h.on_docs(ui)
+    assert urls == ["https://docs.python.org/ja/3/library/tkinter.html"]
+    assert shown.alerts == ([] if opened else ["ブラウザを開けませんでした"])
+
+
+# ---------------------------------------------------------------- 画面を開く（screens/windows）
+def test_windows_startup_loads_with_a_timer(root):
+    ui, h = open_example(root, "screens/windows")
+    assert ui.items_of("items")[-1] == "もも"
+    assert ui.get("result") == "読み込み中…"
+    assert any(fn is h.loading for fn, _ in ui.timers.values())
+    for _ in range(20):  # 100 ミリ秒ごとに 5 ずつ進む
+        h.loading(ui)
+    assert ui.get("bar") == 100 and ui.timers == {}  # 100% で止まる
+    assert ui.get("result") == "名前を入れて「あいさつ」を押してください"
+
+
+def test_windows_list_add_and_select(root):
+    ui, h = open_example(root, "screens/windows")
+    ui.cancel_all()
+    before = ui.items_of("items")
+    ui.set("newitem", "  なし  ")
+    h.on_add(ui)
+    assert ui.items_of("items") == before + ["なし"] and ui.get("newitem") == ""
+    ui.set("newitem", "   ")
+    h.on_add(ui)  # 空なら足さない
+    assert ui.items_of("items") == before + ["なし"]
+    ui.set("items", "なし")
+    h.on_items(ui)
+    assert ui.get("memo").startswith("選択: なし")
+
+
+def test_windows_heavy_work_runs_in_a_thread(root, monkeypatch):
+    ui, h = open_example(root, "screens/windows")
+    ui.cancel_all()
+    monkeypatch.setattr(h.time, "sleep", lambda s: None)  # 3 秒かかる処理を、すぐ終わらせる
+    ui.set("name", "花子")
+    h.on_sb1(ui)
+    assert not ui.is_enabled("sb1")  # 終わるまで押せない
+    assert ui.get("result").startswith("処理中")
+    wait_until(root, lambda: ui.is_enabled("sb1"))
+    assert ui.get("result") == "花子さんの処理が終わりました"
+    assert ui.get("bar") == 100  # 進み具合は ui.post で画面側に届く
+
+
+@pytest.mark.parametrize(
+    ("answer", "name", "result"),
+    [
+        ({"name": "次郎"}, "次郎", "名前を「次郎」にしました"),
+        (None, "花子", "名前の設定をキャンセルしました"),
+    ],
+)
+def test_windows_modal_settings(root, monkeypatch, answer, name, result):
+    ui, h = open_example(root, "screens/windows")
+    ui.cancel_all()
+    ui.set("name", "花子")
+    opened = []
+    monkeypatch.setattr(
+        ui, "open_modal", lambda layout, data=None: opened.append((layout, data)) or answer
+    )
+    h.on_sb2(ui)
+    assert opened == [("settings.json", {"name": "花子"})]  # 今の名前を渡して開く
+    assert ui.get("name") == name and ui.get("result") == result
+
+
+def test_windows_opens_about_without_waiting(root, monkeypatch):
+    ui, h = open_example(root, "screens/windows")
+    ui.cancel_all()
+    opened = []
+    monkeypatch.setattr(
+        ui, "open", lambda layout, data=None, done=None: opened.append((layout, done))
+    )
+    h.on_sb3(ui)
+    [(layout, done)] = opened
+    assert layout == "about.json"
+    done(ui, None)  # 閉じたら呼ばれる
+    assert ui.get("result") == "「この画面について」を閉じました"
+
+
+def test_windows_save_and_load_values(root, dialogs, monkeypatch, tmp_path):
+    ui, h = open_example(root, "screens/windows")
+    ui.cancel_all()
+    shown = dialogs(ui)
+    saved = tmp_path / "values.json"
+    ui.set("name", "花子")
+    ui.set("loud", True)
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(saved))
+    h.on_sb4(ui)
+    assert json.loads(saved.read_text(encoding="utf-8"))["name"] == "花子"
+    assert shown.alerts == [f"入力内容を保存しました:\n{saved}"]
+
+    ui.set("name", "")
+    ui.set("loud", False)
+    monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: str(saved))
+    h.on_sb5(ui)
+    assert ui.get("name") == "花子" and ui.get("loud") is True
+    assert ui.get("result") == "入力内容を読み込みました"
+
+
+def test_windows_save_and_load_cancelled(root, monkeypatch):
+    ui, h = open_example(root, "screens/windows")
+    ui.cancel_all()
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: None)
+    monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: None)
+    before = ui.values()
+    h.on_sb4(ui)
+    h.on_sb5(ui)
+    assert ui.values() == before
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_windows_shutdown_asks(root, dialogs, answer):
+    ui, h = open_example(root, "screens/windows")
+    ui.cancel_all()
+    shown = dialogs(ui)
+    shown.answer = answer
+    assert h.shutdown(ui) is answer  # False なら閉じない
+    assert shown.asked == ["閉じてもよいですか？"]
+
+
+# ---------------------------------------------------------------- メモ帳（apps/memo）
+# メニューと保存・閉じるときの確認は test_menu.py・test_confirm_close.py にある
+@pytest.fixture
+def memo(root, dialogs):
+    ui, h = open_example(root, "apps/memo", menubar=True)
+    return ui, h, dialogs(ui)
+
+
+def test_memo_open_file(memo, monkeypatch, tmp_path):
+    ui, h, shown = memo
+    note = tmp_path / "note.txt"
+    note.write_text("こんにちは\n", encoding="utf-8")
+    monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: str(note))
+    h.on_open(ui)
+    assert ui.get("body") == "こんにちは\n"
+    assert ui.get("status") == "note.txt / 6 文字 / 開きました"
+    assert not ui.is_confirm_close_on()  # 開いた直後は、保存していない変更は無い
+
+    bad = tmp_path / "bad.txt"
+    bad.write_bytes(b"\xff\xfe\xfa")  # UTF-8 として読めない
+    monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: str(bad))
+    h.on_open(ui)
+    assert shown.alerts[0].startswith("開けませんでした")
+    assert ui.get("body") == "こんにちは\n"  # 読めなければ、今のメモはそのまま
+
+    monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: None)
+    h.on_open(ui)  # キャンセル
+    assert ui.get("body") == "こんにちは\n"
+
+
+def test_memo_texts_and_change_mark(memo):
+    ui, h, _ = memo
+    h.on_greeting(ui)
+    h.on_thanks(ui)
+    assert ui.get("body") == h.TEXTS["greeting"] + h.TEXTS["thanks"]
+    assert ui.is_confirm_close_on()  # 書き足したら、閉じるときに聞く
+    assert ui.get("status") == f"（新しいメモ） / {len(ui.get('body'))} 文字"
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_memo_new_and_clear_ask_first(memo, answer):
+    ui, h, shown = memo
+    shown.answer = answer
+    h.on_greeting(ui)
+    text = ui.get("body")
+    h.on_new(ui)
+    assert ui.get("body") == ("" if answer else text)
+    assert ui.is_confirm_close_on() is (not answer)  # 新しくしたら、変更は無い
+    h.on_greeting(ui)
+    h.on_clear(ui)
+    assert (ui.get("body") == "") is answer
+    assert shown.asked == ["今のメモを消して、新しく書きますか？", "本文をすべて消しますか？"]
+
+
+def test_memo_new_does_not_ask_when_empty(memo):
+    ui, h, shown = memo
+    h.on_new(ui)
+    assert shown.asked == []
+
+
+def test_memo_help(memo):
+    ui, h, shown = memo
+    h.on_help(ui)
+    assert shown.alerts == [h.HELP]
