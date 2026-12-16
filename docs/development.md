@@ -17,7 +17,7 @@ examples/      サンプル。目的ごとの分類に分け、<分類>/<名前>
                （一覧と見る順は examples/README.md）
 docs/          ドキュメント
 tests/         テスト
-tools/         補助スクリプト（WSLg の日本語入力の設定、リリースページの本文づくり）
+tools/         補助スクリプト（WSLg の日本語入力の設定、リリースページの本文づくり、画面の画像を撮る）
 ```
 
 ## テストと静的チェック
@@ -48,6 +48,25 @@ sudo apt install xvfb
 ```bash
 UV_PROJECT_ENVIRONMENT=/tmp/venv311 uv run --managed-python --python 3.11 pytest
 ```
+
+## 画面の画像
+
+README・チュートリアル・サンプルの一覧に載せている画面の画像（`docs/images/`）は、`tools/screenshots.py` で撮ります。
+サンプルの画面やエディタの見た目を変えたら撮り直して、画像も一緒にコミットします。
+
+```bash
+sudo apt-get install -y xvfb fonts-noto-cjk    # 仮想の画面と日本語のフォント（Ubuntu・WSL2）
+xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" \
+    uv run --with pillow python tools/screenshots.py          # 全部撮る
+xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" \
+    uv run --with pillow python tools/screenshots.py calc todo  # 名前を並べると、それだけ
+```
+
+- 画面は仮想の画面（Xvfb）に出るので、手元の画面には何も出ません。Pillow は撮るときだけ使い、開発の依存には入れていません
+- サンプルは一時フォルダにコピーして開き、入力したりボタンを押したりして、見せたい様子にしてから撮ります。
+  どんな様子にするかは、`tools/screenshots.py` のサンプルの名前と同じ関数に書いてあります
+- 1 マスの倍率は 1、DPI は 96 に固めているので、同じ画面なら何度撮っても同じ画像になります
+- Xvfb にはウィンドウのタイトルバーが無いので、タイトルバーと枠は Pillow で描き足しています
 
 ## 変更履歴
 

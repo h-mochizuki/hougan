@@ -12,6 +12,7 @@
   `hougan examples copy <フォルダ> [名前 ...]` で手元にコピーする。サンプルを wheel にも入れたので、
   pip で入れた人も使える（[インストール](docs/install.md#自分のプロジェクトに入れる)）
 - `hougan new <フォルダ>`: 空の画面と handlers のファイルを作る。`--from <サンプル>` でサンプルを元にもできる
+- README・[チュートリアル](docs/tutorial.md)・[サンプルの一覧](examples/README.md) に、画面の画像を載せた
 
 ### 変更
 

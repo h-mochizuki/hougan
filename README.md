@@ -6,6 +6,10 @@
 - **エディタ**（`hougan edit`）: マス目の上にボタンや入力欄を置いて、画面のレイアウトを作る
 - **実行**（`hougan run`）: 作ったレイアウトを画面として表示し、Python で書いた動作（handlers）を動かす
 
+| エディタで画面を作る | 動かす |
+|---|---|
+| <img src="docs/images/tutorial/editor.png" alt="エディタで ToDo 帳の画面を開いたところ" width="480"> | <img src="docs/images/examples/todo.png" alt="ToDo 帳を動かしたところ" width="300"> |
+
 Python 3.11 以上の標準ライブラリ（tkinter）だけで動きます。Windows・macOS・Linux（WSL2 を含む）で使えます。
 
 ## はじめに

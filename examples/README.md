@@ -24,7 +24,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 
 | サンプル | 試せること |
 |---|---|
-| [todo](tutorial/todo/) | ToDo 帳。やることを追加し、完了にする・消す。リストの読み書き、ボタンを使える・使えないにする、JSON のファイルに保存して次に開いたときに読み込む。[チュートリアル](../docs/tutorial.md) の完成形 |
+| [todo](tutorial/todo/)<br><img src="../docs/images/examples/todo.png" alt="todo の画面" width="240"> | ToDo 帳。やることを追加し、完了にする・消す。リストの読み書き、ボタンを使える・使えないにする、JSON のファイルに保存して次に開いたときに読み込む。[チュートリアル](../docs/tutorial.md) の完成形 |
 
 ## apps: 小さなアプリ
 
@@ -32,18 +32,18 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 
 | サンプル | 試せること |
 |---|---|
-| [calc](apps/calc/) | 電卓。ボタンをたくさん並べて、押した順に計算する（小数は Decimal で計算する） |
-| [stopwatch](apps/stopwatch/) | ストップウォッチ。タイマー（`ui.every`）で表示を進め、動いているかどうかでボタンを切り替える。ラップ |
-| [memo](apps/memo/) | メモ帳。メニューバーとショートカットキー、ファイルを開く・保存するダイアログ、閉じるときの確認（保存していなければ聞く） |
-| [layout](apps/layout/) | hougan の部品と API だけで作った、小さなレイアウトエディタ。方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウト（JSON）として保存する。保存したファイルは `hougan run` で動かせる。キャンバスのマウス操作・右クリックメニュー・メニューバー・閉じるときの確認・別の画面を開く、をまとめて使う |
+| [calc](apps/calc/)<br><img src="../docs/images/examples/calc.png" alt="calc の画面" width="240"> | 電卓。ボタンをたくさん並べて、押した順に計算する（小数は Decimal で計算する） |
+| [stopwatch](apps/stopwatch/)<br><img src="../docs/images/examples/stopwatch.png" alt="stopwatch の画面" width="240"> | ストップウォッチ。タイマー（`ui.every`）で表示を進め、動いているかどうかでボタンを切り替える。ラップ |
+| [memo](apps/memo/)<br><img src="../docs/images/examples/memo.png" alt="memo の画面" width="240"> | メモ帳。メニューバーとショートカットキー、ファイルを開く・保存するダイアログ、閉じるときの確認（保存していなければ聞く） |
+| [layout](apps/layout/)<br><img src="../docs/images/examples/layout.png" alt="layout の画面" width="240"> | hougan の部品と API だけで作った、小さなレイアウトエディタ。方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウト（JSON）として保存する。保存したファイルは `hougan run` で動かせる。キャンバスのマウス操作・右クリックメニュー・メニューバー・閉じるときの確認・別の画面を開く、をまとめて使う |
 
 ## widgets: 部品の使い方
 
 | サンプル | 試せること |
 |---|---|
-| [inputs](widgets/inputs/) | 入力する部品。ラジオ・数値入力・スライダー・複数行の文字と、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
-| [image](widgets/image/) | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url`。画像は `images/` に置いてある |
-| [custom](widgets/custom/) | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
+| [inputs](widgets/inputs/)<br><img src="../docs/images/examples/inputs.png" alt="inputs の画面" width="240"> | 入力する部品。ラジオ・数値入力・スライダー・複数行の文字と、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
+| [image](widgets/image/)<br><img src="../docs/images/examples/image.png" alt="image の画面" width="240"> | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url`。画像は `images/` に置いてある |
+| [custom](widgets/custom/)<br><img src="../docs/images/examples/custom.png" alt="custom の画面" width="240"> | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
 
 表（テーブル）は [screens/resize](screens/resize/)、タブとパネルは [screens/windows](screens/windows/) にあります。
 
@@ -51,15 +51,15 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 
 | サンプル | 試せること |
 |---|---|
-| [paint](canvas/paint/) | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
-| [shapes](canvas/shapes/) | キャンバスの図形をマウスで扱う。押して選ぶ（Shift・Ctrl で足す）・範囲で選ぶ・ドラッグで動かす・右クリックメニュー（塗る・手前へ・消すなど）・ホイールで大きさを変える・ダブルクリックで文字を書き換える・Delete キーで消す |
+| [paint](canvas/paint/)<br><img src="../docs/images/examples/paint.png" alt="paint の画面" width="240"> | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
+| [shapes](canvas/shapes/)<br><img src="../docs/images/examples/shapes.png" alt="shapes の画面" width="240"> | キャンバスの図形をマウスで扱う。押して選ぶ（Shift・Ctrl で足す）・範囲で選ぶ・ドラッグで動かす・右クリックメニュー（塗る・手前へ・消すなど）・ホイールで大きさを変える・ダブルクリックで文字を書き換える・Delete キーで消す |
 
 ## screens: 画面の作り
 
 | サンプル | 試せること |
 |---|---|
-| [windows](screens/windows/) | 別の画面を開く（`settings.json` はモーダル、`about.json` は非モーダルで開かれる側。`settings.json` は入力チェックの例でもある）。重い処理を別スレッドで動かす・進捗バー・入力内容をまとめて保存して読み込む・閉じるときに確かめる（`shutdown`）。タブとパネルもある |
-| [resize](screens/resize/) | ウィンドウを広げると伸びる画面と、表（テーブル）の絞り込み |
+| [windows](screens/windows/)<br><img src="../docs/images/examples/windows.png" alt="windows の画面" width="240"> | 別の画面を開く（`settings.json` はモーダル、`about.json` は非モーダルで開かれる側。`settings.json` は入力チェックの例でもある）。重い処理を別スレッドで動かす・進捗バー・入力内容をまとめて保存して読み込む・閉じるときに確かめる（`shutdown`）。タブとパネルもある |
+| [resize](screens/resize/)<br><img src="../docs/images/examples/resize.png" alt="resize の画面" width="240"> | ウィンドウを広げると伸びる画面と、表（テーブル）の絞り込み |
 
 ## やりたいこと別
 
