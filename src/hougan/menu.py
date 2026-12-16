@@ -11,6 +11,17 @@
     ]
 項目を選ぶと on_<id>(ui) が呼ばれる。key を書くと、そのキーでも選べる。
 メニューに無いキーは、handlers に on_key_ctrl_s(ui) のような名前の関数を書けば呼ばれる。
+
+右クリックメニューは "popups" に、メニューの id ごとに項目を書く
+（エディタでは「設定 > 右クリックメニュー...」）。項目の書き方はメニューバーと同じ。
+handlers で ui.popup("<メニューの id>") と書くと、マウスの位置に出る:
+    "popups": {
+      "shape_menu": [
+        {"id": "paint", "label": "塗る"},
+        "-",
+        {"id": "remove", "label": "消す", "key": "Delete"}
+      ]
+    }
 """
 
 import re
@@ -164,8 +175,15 @@ def fires_on(key, widget_class):
 
 
 # ---------------------------------------------------------------- レイアウトの menu
+def popup_menus(doc):
+    """レイアウトの popups（{メニューの id: 項目のリスト}）。無いか、書き方が違えば {}"""
+    popups = doc.get("popups")
+    return popups if isinstance(popups, dict) else {}
+
+
 def menu_items(doc):
-    """レイアウトの menu にある項目（区切り線とサブメニュー以外）を、上から順に返す"""
+    """レイアウトの menu（メニューバー）と popups（右クリックメニュー）にある項目
+    （区切り線とサブメニュー以外）を、上から順に返す"""
 
     def walk(entries):
         for e in entries if isinstance(entries, list) else ():
@@ -174,17 +192,23 @@ def menu_items(doc):
             elif isinstance(e, dict):
                 yield e
 
-    return list(walk(doc.get("menu") or []))
+    found = list(walk(doc.get("menu") or []))
+    for entries in popup_menus(doc).values():
+        found.extend(walk(entries))
+    return found
 
 
 def validate_menu(doc, widget_ids):
-    """menu の書き方の問題を文章のリストで返す。widget_ids は部品の id（重なりを調べる）"""
-    menu = doc.get("menu")
-    if menu is None:
-        return []
-    if not isinstance(menu, list):
-        return ["menu はメニューのリストで書いてください"]
+    """menu と popups の書き方の問題を文章のリストで返す。
+    widget_ids は部品の id（重なりを調べる）"""
+    menu, popups = doc.get("menu"), doc.get("popups")
     problems, seen_ids, seen_keys = [], set(widget_ids), {}
+    if menu is not None and not isinstance(menu, list):
+        problems.append("menu はメニューのリストで書いてください")
+        menu = None
+    if popups is not None and not isinstance(popups, dict):
+        problems.append("popups は {メニューの id: 項目のリスト} の形で書いてください")
+        popups = None
 
     def walk(entries, where, top):
         for e in entries:
@@ -220,7 +244,21 @@ def validate_menu(doc, widget_ids):
                     )
                 seen_keys[key] = label
 
-    walk(menu, "メニューバー", True)
+    if menu is not None:
+        walk(menu, "メニューバー", True)
+    for pid, entries in (popups or {}).items():
+        where = f"右クリックメニュー「{pid}」"
+        if not pid.isidentifier():
+            problems.append(f"右クリックメニューの id '{pid}' が使えません（英字・数字・_ で書く）")
+        elif pid in seen_ids:
+            problems.append(f"id '{pid}' が重複しています（右クリックメニュー）")
+        seen_ids.add(pid)
+        if not isinstance(entries, list):
+            problems.append(f"{where}の項目がリストになっていません")
+        elif not entries:
+            problems.append(f"{where}に項目がありません")
+        else:
+            walk(entries, where, False)
     return problems
 
 
@@ -272,6 +310,36 @@ def menu_to_text(menu):
 
     walk(menu or [], 0)
     return "\n".join(lines)
+
+
+POPUP_HELP = """\
+1 行に 1 つ書きます。字下げ（スペース）で、どのメニューの中かを表します。
+  字下げの無い行 … 右クリックメニューの id（handlers で ui.popup("id") と書いて出す）
+  名前 = id [キー] … 項目（選ぶと on_<id>(ui) が呼ばれる。[キー] は省略できる）
+  [ ] 名前 = id … チェック付きの項目（[x] なら初めからチェックが付く）
+  -               … 区切り線
+  字下げした中身を持つ名前だけの行 … サブメニュー"""
+
+
+def popups_to_text(popups):
+    """popups（{メニューの id: 項目のリスト}）をエディタで書く形の文章にする"""
+    return menu_to_text([{"label": pid, "items": items} for pid, items in (popups or {}).items()])
+
+
+def text_to_popups(text):
+    """エディタで書いた文章を popups（{メニューの id: 項目のリスト}）にする。
+    書き方の誤りは ValueError"""
+    popups = {}
+    for e in text_to_menu(text):
+        pid = e["label"]
+        if not pid.isidentifier():
+            raise ValueError(
+                f"「{pid}」は右クリックメニューの id になりません（英字・数字・_ で書く）"
+            )
+        if pid in popups:
+            raise ValueError(f"右クリックメニュー '{pid}' が 2 つあります")
+        popups[pid] = e["items"]
+    return popups
 
 
 def text_to_menu(text):
@@ -372,6 +440,7 @@ def build_menubar(win, doc, ui, handlers):
                 _add_items(sub, top["items"], win, ui, handlers, aqua)
         win.configure(menu=bar)
         ui._menubar = bar
+    build_popups(win, doc, ui, handlers)
 
     if handlers is None:
         return
@@ -389,7 +458,20 @@ def build_menubar(win, doc, ui, handlers):
         _bind_key(win, key, aqua, lambda fn=fn: ui._call(fn), ui)
 
 
-def _add_items(menu, entries, win, ui, handlers, aqua):
+def build_popups(win, doc, ui, handlers, keys=True):
+    """レイアウトの popups から右クリックメニューを作って ui._popups に入れ、
+    項目を ui.items に入れる。keys が False なら（既存のアプリに埋め込んだ画面）、
+    項目のキーを結び付けず、表示もしない"""
+    aqua = is_aqua(win)
+    for pid, entries in popup_menus(doc).items():
+        if not isinstance(entries, list) or pid in ui.items or pid in ui._popups:
+            continue  # 書き方の誤りは、画面を開くときの警告で知らせる
+        popup = tk.Menu(win, tearoff=0)
+        _add_items(popup, entries, win, ui, handlers, aqua, keys)
+        ui._popups[pid] = popup
+
+
+def _add_items(menu, entries, win, ui, handlers, aqua, keys=True):
     for e in entries:
         if e == "-":
             menu.add_separator()
@@ -399,7 +481,7 @@ def _add_items(menu, entries, win, ui, handlers, aqua):
         if isinstance(e.get("items"), list):
             sub = tk.Menu(menu, tearoff=0)
             menu.add_cascade(label=e.get("label", ""), menu=sub)
-            _add_items(sub, e["items"], win, ui, handlers, aqua)
+            _add_items(sub, e["items"], win, ui, handlers, aqua, keys)
             continue
         wid = e.get("id")
         if not isinstance(wid, str) or not wid or wid in ui.items:
@@ -412,7 +494,7 @@ def _add_items(menu, entries, win, ui, handlers, aqua):
 
         opts = {"label": e.get("label", ""), "command": fire}
         key = None
-        if e.get("key"):
+        if e.get("key") and keys:
             try:
                 key = parse_key(e["key"])
                 opts["accelerator"] = key.label(aqua)

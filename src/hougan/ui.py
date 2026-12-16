@@ -56,6 +56,7 @@ class UI:
         self._builders = []  # 自由枠の (id, build_<id>)。画面の部品がそろってから呼ぶ
         self._menubar = None  # メニューバー（tk.Menu。レイアウトに menu が無ければ None）
         self._menu_keys = {}  # メニューの項目に付けたキー: menu.Key -> 項目の id
+        self._popups = {}  # 右クリックメニュー: id -> tk.Menu（レイアウトの popups）
         self._key_handlers = {}  # ショートカットキー: menu.Key -> 押したときの処理
         self.quiet = False  # ui.set で値を入れている間は True（その間は on_<id> を呼ばない）
         self.timers = {}  # 番号 -> [関数, tkのafter id]
@@ -329,6 +330,20 @@ class UI:
             chosen = [b for b in buttons if str(b.cget("value")) == var.get()]
             target = (chosen or buttons or [w])[0]
         target.focus_set()
+
+    def popup(self, wid):
+        """右クリックメニュー wid（レイアウトの popups に書いたもの）を、マウスの位置に出す。
+        項目を選ぶと on_<項目の id>(ui) が呼ばれる"""
+        if wid not in self._popups:
+            if wid in self.items:
+                raise TypeError(f"ui.popup は右クリックメニューだけで使えます（'{wid}' は部品）")
+            raise errors.UnknownIdError(wid, list(self._popups), what="右クリックメニュー")
+        popup = self._popups[wid]
+        x, y = self.root.winfo_pointerxy()
+        try:
+            popup.tk_popup(x, y)
+        finally:
+            popup.grab_release()
 
     def set_title(self, title):
         """ウィンドウのタイトルを変える（hougan.embed.frame で埋め込んだ画面では何もしない）"""

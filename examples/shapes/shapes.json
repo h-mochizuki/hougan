@@ -120,5 +120,27 @@
         "h": 1
       }
     ]
+  },
+  "popups": {
+    "shape_menu": [
+      {
+        "id": "menu_paint",
+        "label": "今の色で塗る"
+      },
+      "-",
+      {
+        "id": "menu_front",
+        "label": "手前へ"
+      },
+      {
+        "id": "menu_back",
+        "label": "奥へ"
+      },
+      "-",
+      {
+        "id": "menu_remove",
+        "label": "消す"
+      }
+    ]
   }
 }

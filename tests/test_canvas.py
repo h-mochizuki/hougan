@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, screen, widgets
+from hougan import core, menu, screen, widgets
 from hougan import errors as error_mod
 from hougan.ui import UI
 
@@ -361,6 +361,9 @@ def test_shapes_example(root, monkeypatch):
     doc = core.load(path)
     handlers = screen.load_handlers(path)
     ui = build(root, doc["panel"], handlers, layout_path=path)
+    menu.build_popups(root, doc, ui, handlers)  # 右クリックメニュー
+    shown = []
+    monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, x, y, entry="": shown.append(self))
     handlers.startup(ui)
     cv = ui.canvas("board")
     rect, oval, text = cv.items("shape")
@@ -396,10 +399,21 @@ def test_shapes_example(root, monkeypatch):
     assert cv.items("band") == []
     assert sorted(sel()) == sorted([rect, oval, text])
 
-    # 右クリックで塗る・ホイールで大きくする
+    # 右クリックでメニューを出し、「今の色で塗る」を選ぶ（選んでいる 3 つとも塗る）
     ui.set("color", "青")
     cv._on_mouse("right", *center)
-    assert cv.style(oval)["fill"] == "#69c"
+    assert shown == [ui._popups["shape_menu"]]
+    assert sorted(sel()) == sorted([rect, oval, text])  # 選んでいる図形なら、選択はそのまま
+    ui.items["menu_paint"][1].invoke()
+    assert cv.style(oval)["fill"] == "#69c" and cv.style(text)["color"] == "#69c"
+    # 選んでいない図形を右クリックすると、それだけを選ぶ
+    handlers.select(ui, [rect])
+    cv._on_mouse("right", *center)
+    assert sel() == [oval] and len(shown) == 2
+    cv._on_mouse("right", 400, 300)  # 何も無い所では出さない
+    assert len(shown) == 2
+
+    # ホイールで大きくする
     w = cv.bbox(oval)[2] - cv.bbox(oval)[0]
     cv.mouse = center
     assert cv._on_wheel(*center, 1) == "break"
@@ -417,7 +431,7 @@ def test_shapes_example(root, monkeypatch):
     cv._on_mouse("move", *center)
     assert ui.get("info").startswith("丸:")
 
-    # 選んだものを消す
-    handlers.on_remove(ui)
-    assert cv.items("shape") == [] and sel() == []
+    # 右クリックメニューの「消す」で、選んでいる丸を消す
+    ui.items["menu_remove"][1].invoke()
+    assert cv.items("shape") == [rect, text] and sel() == []
     assert cv.items("mark") == []

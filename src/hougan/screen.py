@@ -220,6 +220,8 @@ def open_window(
     build_panel(frame, p, cell, ui, handlers)
     if not isinstance(win, tk.Frame):  # 埋め込んだ画面には、メニューバーもショートカットキーも無い
         menu.build_menubar(win, doc, ui, handlers)
+    else:  # 右クリックメニューは出せる（項目のキーは無い）
+        menu.build_popups(win, doc, ui, handlers, keys=False)
     checks.setup(ui, doc)  # 入力チェックの決まりを付ける
     tips.setup(ui, doc)  # ツールチップ（説明と、入力チェックの理由）
     ui._run_builders()  # 自由枠の中身を作る

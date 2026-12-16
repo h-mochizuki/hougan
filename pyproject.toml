@@ -36,3 +36,5 @@ select = ["E", "W", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["examples/sample", "examples/grow"]  # sample_handlers などをテストから import するため
+# 1 つのテストが 60 秒を超えたら、各スレッドがどこを実行しているかを出す（止まったテストを CI のログで見つける）
+faulthandler_timeout = 60

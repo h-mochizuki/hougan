@@ -14,9 +14,9 @@ NO_VALUE_TYPES = ("panel", "tabs", "canvas")
 class UnknownIdError(KeyError):
     """ui.get / ui.set などで、レイアウトに無い id を指定したとき"""
 
-    def __init__(self, wid, known):
+    def __init__(self, wid, known, what="部品"):
         super().__init__(wid)
-        self.message = f"id '{wid}' の部品はレイアウトにありません" + did_you_mean(wid, known)
+        self.message = f"id '{wid}' の{what}はレイアウトにありません" + did_you_mean(wid, known)
 
     def __str__(self):
         return self.message

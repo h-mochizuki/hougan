@@ -5,7 +5,8 @@
 - on_board_drag: 押したまま動かした（選んだ図形を動かす。範囲で選んでいるときは、範囲を広げる）
 - on_board_release: 離した（範囲で選んでいたら、範囲の中の図形を選ぶ）
 - on_board_double: ダブルクリックした（文字を書き換える）
-- on_board_right: 右ボタンを押した（図形を今の色で塗る）
+- on_board_right: 右ボタンを押した（図形の右クリックメニュー shape_menu を ui.popup で出す。
+  メニューの項目を選ぶと on_menu_paint などが呼ばれる。メニューはレイアウトの popups に書いてある）
 - on_board_wheel: ホイールを回した（マウスの下の図形を大きく・小さくする）
 - on_board_move: ボタンを押さずに動かした（マウスの下の図形でできることを、下の欄に出す）
 
@@ -177,11 +178,34 @@ def on_board_right(ui):
     item = shape_at(cv, *cv.mouse)
     if item is None:
         return
+    if item not in state["selected"]:  # 選んでいない図形なら、それだけを選ぶ
+        select(ui, [item])
+    ui.popup("shape_menu")
+
+
+# --- 右クリックメニュー（選んでいる図形に対してする） ---------------------------------
+
+
+def on_menu_paint(ui):
+    cv = board(ui)
     color = COLORS[ui.get("color")]
-    if cv.kind(item) == "text":
-        cv.change(item, color=color)
-    else:
-        cv.change(item, fill=color)
+    for item in state["selected"]:
+        if cv.kind(item) == "text":
+            cv.change(item, color=color)
+        else:
+            cv.change(item, fill=color)
+
+
+def on_menu_front(ui):
+    on_front(ui)
+
+
+def on_menu_back(ui):
+    on_back(ui)
+
+
+def on_menu_remove(ui):
+    on_remove(ui)
 
 
 def on_board_wheel(ui):
@@ -211,5 +235,5 @@ def on_board_move(ui):
     more = "・ダブルクリックで書き換える" if kind == "text" else ""
     ui.set(
         "info",
-        f"{NAMES[kind]}: ドラッグで動かす・右クリックで色を塗る・ホイールで大きさを変える{more}",
+        f"{NAMES[kind]}: ドラッグで動かす・右クリックでメニュー・ホイールで大きさを変える{more}",
     )

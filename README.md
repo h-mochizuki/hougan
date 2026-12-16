@@ -42,7 +42,7 @@ uv run hougan edit examples/sample/sample.json    # サンプルをエディタ�
 | `examples/image/` | 画像の部品（差し替え・クリック）と、ブラウザでページを開く `ui.open_url` |
 | `examples/memo/` | メニューバーとショートカットキー、閉じるときの確認（メモ帳。開く・保存・日付の書き足しなど） |
 | `examples/paint/` | キャンバスにマウスで絵を描く（色・太さ・スタンプ） |
-| `examples/shapes/` | キャンバスの図形をマウスで選ぶ・動かす・塗る・大きさを変える |
+| `examples/shapes/` | キャンバスの図形をマウスで選ぶ・動かす・大きさを変える。右クリックメニュー |
 | `examples/custom/` | 自由枠（中身を tkinter で自由に作る部品）。時計と、星の評価の部品 |
 
 サンプルは 1 つずつフォルダに分かれていて、`examples/<名前>/<名前>.json` を開きます

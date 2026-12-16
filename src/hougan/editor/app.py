@@ -98,6 +98,7 @@ class Editor:
                 (
                     ("画面のタイトル...", self.set_title),
                     ("メニューバー...", self.edit_menu),
+                    ("右クリックメニュー...", self.edit_popups),
                     ("閉じるときの確認...", self.set_confirm_close),
                     ("1マスの大きさ(px)...", self.set_cell),
                 ),
@@ -843,6 +844,43 @@ class Editor:
         )
         return None
 
+    def edit_popups(self):
+        """右クリックメニューを、字下げした文章の形で編集するダイアログを開く"""
+        MenuDialog(
+            self.root,
+            menu.popups_to_text(menu.popup_menus(self.doc)),
+            self.apply_popups_text,
+            title="右クリックメニュー",
+            help_text=menu.POPUP_HELP,
+            example=POPUP_EXAMPLE,
+        )
+
+    def apply_popups_text(self, text):
+        """右クリックメニューを文章 text の内容にする。
+        書き方に誤りがあれば、変えずにその説明を返す"""
+        try:
+            popups = menu.text_to_popups(text)
+        except ValueError as e:
+            return str(e)
+        trial = {**self.doc, "popups": popups}
+        ids = [wd["id"] for wd in core.all_widgets(self.doc["panel"])]
+        problems = menu.validate_menu(trial, ids)
+        if problems:
+            return "\n".join(problems)
+        if popups == menu.popup_menus(self.doc):
+            return None
+        self.push_undo()
+        if popups:
+            self.doc["popups"] = popups
+        else:
+            self.doc.pop("popups", None)
+        self.refresh()
+        self.msg.set(
+            f"右クリックメニューを変えました（{len(popups)} 個）。"
+            'handlers で ui.popup("id") と書いて出します。動作は「動作をまとめて書く」で書けます'
+        )
+        return None
+
     def set_cell(self):
         n = simpledialog.askinteger(
             "1マスの大きさ",
@@ -979,20 +1017,27 @@ class Editor:
             self.root.destroy()
 
 
-class MenuDialog:
-    """メニューバーを文章で編集するダイアログ。OK で apply(text) を呼び、誤りの説明が返れば
-    知らせて開いたままにする"""
+MENU_EXAMPLE = (
+    "例:\nファイル\n  開く... = open [Ctrl+O]\n  -\n  終了 = quit [Ctrl+Q]\n"
+    "表示\n  [x] 折り返す = wrap"
+)
+POPUP_EXAMPLE = "例:\nshape_menu\n  塗る = paint\n  手前へ = front\n  -\n  消す = remove"
 
-    def __init__(self, root, text, apply):
-        self.apply = apply
+
+class MenuDialog:
+    """メニューバー・右クリックメニューを文章で編集するダイアログ。OK で apply(text) を呼び、
+    誤りの説明が返れば知らせて開いたままにする"""
+
+    def __init__(
+        self, root, text, apply, title="メニューバー", help_text=None, example=MENU_EXAMPLE
+    ):
+        self.apply, self.title = apply, title
         self.win = win = tk.Toplevel(root)
-        win.title("メニューバー")
+        win.title(title)
         win.transient(root)
-        tk.Label(win, text=menu.TEXT_HELP, justify="left", anchor="w").pack(
+        tk.Label(win, text=help_text or menu.TEXT_HELP, justify="left", anchor="w").pack(
             fill="x", padx=10, pady=(10, 4)
         )
-        example = "例:\nファイル\n  開く... = open [Ctrl+O]\n  -\n  終了 = quit [Ctrl+Q]\n"
-        example += "表示\n  [x] 折り返す = wrap"
         tk.Label(win, text=example, justify="left", anchor="w", fg="#555").pack(fill="x", padx=10)
         self.text = tk.Text(win, width=50, height=14, undo=True)
         self.text.pack(fill="both", expand=True, padx=10, pady=6)
@@ -1007,7 +1052,7 @@ class MenuDialog:
     def ok(self):
         problem = self.apply(self.text.get("1.0", "end-1c"))
         if problem:
-            messagebox.showwarning("メニューバー", problem, parent=self.win)
+            messagebox.showwarning(self.title, problem, parent=self.win)
             return
         self.win.destroy()
 

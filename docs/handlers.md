@@ -22,6 +22,7 @@
 | ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_yes_no_cancel(...)` / `ui.ask_text(...)` / `ui.ask_open_file()` / `ui.ask_save_file()` | [10](#10-ダイアログ) |
 | ブラウザでページを開く | `ui.open_url("https://...")` | [7](#7-その他) |
 | メニューバー・ショートカットキー | `def on_<項目id>(ui):` / `def on_key_ctrl_s(ui):` | [11](#11-メニューバーとショートカットキー) |
+| 右クリックメニューを出す | `ui.popup("メニューのid")` | [11](#右クリックメニュー) |
 
 handlers の中でエラーが起きたときや、id の書き間違い（`on_gret` など）は、ダイアログで知らせます（[8](#8-エラーと書き間違い)）。
 
@@ -682,6 +683,29 @@ def on_key_escape(ui):      # メニューに無いショートカットキー
 Linux（WSL を含む）では、メニューを開いてから同じメニューの名前をもう一度クリックして閉じても、
 ほかのメニューの名前にマウスを当てるとそのメニューが開きます。メニューの外をクリックするか Esc で終わります。
 これは tkinter（Tk）のメニューバーの動きで、エディタのメニューも同じです。
+
+### 右クリックメニュー
+
+右クリックメニューは、エディタの「設定 > 右クリックメニュー...」で作ります（[エディタの使い方](editor.md#右クリックメニュー)）。
+`ui.popup("メニューのid")` で、マウスの位置に出します。項目を選ぶと `on_<項目id>(ui)` が呼ばれます。
+
+```python
+def on_board_right(ui):         # キャンバス board で右ボタンを押した
+    cv = ui.canvas("board")
+    if cv.item_at(*cv.mouse) is not None:   # 図形の上なら
+        ui.popup("shape_menu")
+
+
+def on_paint(ui):               # 右クリックメニューの「塗る」
+    ...
+```
+
+- 項目は、メニューバーの項目と同じように扱える。`ui.get` / `ui.set`（チェック付きの項目）、
+  `ui.disable` / `ui.enable`（出す前に、今は使えない項目を灰色にする）が使える
+- 項目にキーを付けると、メニューバーと同じく、そのキーでも選べる（メニューを出していなくても）
+- `hougan.embed.frame` で既存のアプリに埋め込んだ画面でも出せる。ただし項目のキーは効かない（表示もしない）
+- レイアウトに無いメニューの id を書くとエラー（`UnknownIdError`）、部品の id を書くと `TypeError`
+- 例は examples/shapes/shapes_handlers.py の `on_board_right`（`uv run hougan run examples/shapes/shapes.json`）
 
 ### メニューに無いショートカットキー
 
