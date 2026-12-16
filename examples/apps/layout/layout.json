@@ -133,6 +133,26 @@
           "key": "Ctrl+Q"
         }
       ]
+    },
+    {
+      "label": "表示",
+      "items": [
+        {
+          "id": "zoom_in",
+          "label": "拡大",
+          "key": "Ctrl+Plus"
+        },
+        {
+          "id": "zoom_out",
+          "label": "縮小",
+          "key": "Ctrl+Minus"
+        },
+        {
+          "id": "zoom_reset",
+          "label": "等倍",
+          "key": "Ctrl+0"
+        }
+      ]
     }
   ],
   "popups": {

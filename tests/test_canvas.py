@@ -461,3 +461,111 @@ def test_shapes_example(root, monkeypatch):
     handlers.on_key_delete(ui)
     assert cv.items("shape") == [text] and sel() == []
     assert cv.items("mark") == []
+
+
+# --- スクロールと拡大・縮小 ---------------------------------------------------
+def test_scroll_area_shows_scrollbars(root):
+    ui = build(root, panel_of())
+    cv = ui.canvas("cv")
+    assert cv.scroll_area is None and cv.zoom == 1
+    vbar, hbar = cv._bars
+    assert vbar.winfo_manager() == "" and hbar.winfo_manager() == ""  # 決めるまで出さない
+    cv.set_scroll_area(1000, 800)
+    assert cv.scroll_area == (1000, 800)
+    assert [float(v) for v in str(cv.tk.cget("scrollregion")).split()] == [0, 0, 1000, 800]
+    assert vbar.winfo_manager() == "grid" and hbar.winfo_manager() == "grid"
+    assert isinstance(ui.outer["cv"], tk.Frame) and cv.tk.master is ui.outer["cv"]  # 枠ごと置く
+    cv.set_scroll_area(None)
+    assert cv.scroll_area is None and str(cv.tk.cget("scrollregion")) == ""
+    assert vbar.winfo_manager() == ""
+    with pytest.raises(ValueError, match="0 より大きい"):
+        cv.set_scroll_area(100)
+    with pytest.raises(ValueError, match="0 より大きい"):
+        cv.set_scroll_area(0, 100)
+
+
+def test_scrolled_mouse_and_view_use_drawing_coordinates(root):
+    got = []
+    h = types.SimpleNamespace(on_cv=lambda ui: got.append(ui.canvas("cv").mouse))
+    cv = build(root, panel_of(), h).canvas("cv")
+    cv.set_scroll_area(1000, 800)
+    cv.scroll_to(300, 200)
+    assert cv.view[:2] == (300, 200)
+    cv._on_mouse("", 10, 20)  # 画面の中の (10, 20) は、描いたときの (310, 220)
+    assert got == [(310, 220)]
+    cv.scroll_by(-100, 50)
+    assert cv.view[:2] == (200, 250)
+    cv.scroll_to(-50, -50)  # 端で止まる
+    assert cv.view[:2] == (0, 0)
+
+
+def test_zoom_scales_drawing_but_keeps_coordinates(root):
+    got = []
+    h = types.SimpleNamespace(on_cv=lambda ui: got.append(ui.canvas("cv").mouse))
+    cv = build(root, panel_of(), h).canvas("cv")
+    box = cv.rect(10, 10, 20, 20, fill="red", width=2)
+    label = cv.text(60, 60, "あ", size=10)  # 四角から離して置く
+    cv.set_zoom(2)
+    assert cv.zoom == 2
+    assert cv.tk.coords(box) == [20, 20, 40, 40]  # 画面では 2 倍
+    assert cv.coords(box) == [10, 10, 20, 20] and cv.bbox(box)[:2] == (9, 9)  # 描いた座標のまま
+    assert float(cv.tk.itemcget(box, "width")) == 4  # 線の太さも 2 倍
+    assert tk.font.Font(root=root, font=cv.tk.itemcget(label, "font")).actual("size") == 20
+    assert cv.style(box)["width"] == 2 and cv.style(label)["size"] == 10
+    cv._on_mouse("", 30, 30)
+    assert got == [(15, 15)]
+    assert cv.item_at(15, 15) == box and cv.items_in(0, 0, 30, 30) == [box]
+
+    later = cv.oval(30, 30, 40, 40, width=3)  # 拡大中に描いても、描いた座標で
+    assert cv.tk.coords(later) == [60, 60, 80, 80] and float(cv.tk.itemcget(later, "width")) == 6
+    cv.move(box, 5, 0)
+    assert cv.coords(box) == [15, 10, 25, 20]
+    cv.move_to(box, 0, 0)
+    assert cv.bbox(box)[:2] == (0, 0)
+    cv.change(box, width=1)
+    assert float(cv.tk.itemcget(box, "width")) == 2 and cv.style(box)["width"] == 1
+
+    cv.set_zoom(1)  # 戻すと元どおり
+    assert cv.tk.coords(later) == [30, 30, 40, 40] and float(cv.tk.itemcget(later, "width")) == 3
+    with pytest.raises(ValueError, match="倍率は 0.1 から 10"):
+        cv.set_zoom(20)
+
+
+def test_zoom_keeps_the_point_in_place(root):
+    cv = build(root, panel_of()).canvas("cv")
+    cv.set_scroll_area(1000, 1000)
+    cv.scroll_to(100, 100)
+    cv.set_zoom(2, 150, 150)  # (150, 150) は、見えている左上から 50px の所
+    assert cv.view[:2] == (125, 125)  # 拡大のあとも、左上から 50px（= 描いた座標で 25）
+    assert [float(v) for v in str(cv.tk.cget("scrollregion")).split()] == [0, 0, 2000, 2000]
+
+
+def test_zoom_moves_images_without_resizing(root):
+    cv = build(root, panel_of(), layout_path=str(EXAMPLES / "widgets" / "image" / "image.json"))
+    cv = cv.canvas("cv")
+    pic = cv.image(10, 10, "images/sun.png")
+    w = cv.bbox(pic)[2] - cv.bbox(pic)[0]
+    cv.set_zoom(2)
+    assert cv.tk.coords(pic) == [20, 20]
+    assert (
+        cv.bbox(pic)[2] - cv.bbox(pic)[0] == w / 2
+    )  # 画像の大きさは変わらない（描いた座標では半分）
+
+
+def test_wheel_scrolls_the_canvas_when_area_is_set(root):
+    cv = build(root, panel_of()).canvas("cv")
+    assert cv._on_wheel(5, 5, -1) is None  # 範囲を決めていなければ、画面のスクロールに任せる
+    cv.set_scroll_area(1000, 1000)
+    assert cv._on_wheel(5, 5, -1) == "break"  # 手前に回すと下へ
+    assert cv.view[1] > 0 and cv.view[0] == 0
+    assert cv._on_wheel(5, 5, -1, state=0x1) == "break"  # Shift で横へ
+    assert cv.view[0] > 0
+
+
+def test_wheel_handler_wins_over_scrolling(root):
+    got = []
+    h = types.SimpleNamespace(on_cv_wheel=lambda ui: got.append(ui.canvas("cv").wheel))
+    cv = build(root, panel_of(), h).canvas("cv")
+    cv.set_scroll_area(1000, 1000)
+    assert cv._on_wheel(5, 5, -1) == "break"
+    assert got == [-1] and cv.view[:2] == (0, 0)  # on_cv_wheel が呼ばれ、スクロールはしない

@@ -278,11 +278,17 @@ class CanvasArea:
     mouse: いちばん最近のマウスの位置 (x, y)
     prev_mouse: その 1 つ前の位置（押したときは mouse と同じ）
     shift / ctrl / alt: いちばん最近のマウスの操作のとき、そのキーを押していたか
-    wheel: いちばん最近のホイールの向き（奥へ回すと 1、手前へ回すと -1）"""
+    wheel: いちばん最近のホイールの向き（奥へ回すと 1、手前へ回すと -1）
+
+    描く範囲をキャンバスより広くしたり（set_scroll_area）、拡大・縮小したり（set_zoom）できる。
+    そのときも、座標はいつも「描いたときの座標」のまま（マウスの位置も、描いたものの位置も）。
+    スクロールや拡大の分は、ここで換算する"""
 
     KINDS = {"rectangle": "rect", "line": "line", "oval": "oval", "text": "text", "image": "image"}
 
-    def __init__(self, canvas, base_dir=None, fire=None, has=None):
+    ZOOM_RANGE = (0.1, 10.0)  # 拡大・縮小できる倍率
+
+    def __init__(self, canvas, base_dir=None, fire=None, has=None, bars=None):
         self.tk = canvas
         self.mouse = None
         self.prev_mouse = None
@@ -292,6 +298,31 @@ class CanvasArea:
         self._has = has  # has(event) で on_<id>_<event> が handlers にあるか
         self._base_dir = base_dir  # 画像のファイル名を、この場所からの相対パスとして読む
         self._images = {}  # 描いた画像の番号 -> PhotoImage（持っていないと画像が消える）
+        self._z = 1.0  # 拡大の倍率
+        self._area = None  # 描く範囲 (幅, 高さ)（描いたときの座標）。None ならキャンバスの大きさ
+        self._bars = bars  # (縦, 横) のスクロールバー。描く範囲を決めたときだけ出す
+        self._base = {}  # 描いたものの番号 -> 倍率 1 のときの太さ・文字の大きさ
+
+    # --- 座標の換算（描いたときの座標 <-> キャンバスの中の座標） ----------------------
+
+    def _out(self, v):
+        """キャンバスの中の座標を、描いたときの座標にする"""
+        if self._z == 1:
+            return v
+        r = v / self._z
+        return int(r) if r == int(r) else round(r, 2)
+
+    def _font(self, size):
+        """文字の大きさ size（None なら既定）の、今の倍率でのフォント"""
+        if size is None and self._z == 1:
+            return None
+        if size is None:
+            size = abs(tkfont.nametofont("TkDefaultFont", root=self.tk).actual("size"))
+        return ("", max(1, round(size * self._z)))
+
+    def _remember(self, item, **base):
+        self._base.setdefault(item, {}).update(base)
+        return item
 
     # --- マウス ------------------------------------------------------------
 
@@ -308,6 +339,9 @@ class CanvasArea:
             return
         if event in ("", "double", "right"):
             self.tk.focus_set()
+        # 画面の中の位置を、スクロールと拡大の分を戻して、描いたときの座標にする
+        x = round(self.tk.canvasx(x) / self._z)
+        y = round(self.tk.canvasy(y) / self._z)
         self.prev_mouse = self.mouse if event in ("drag", "release", "move") else (x, y)
         if self.prev_mouse is None:
             self.prev_mouse = (x, y)
@@ -318,17 +352,118 @@ class CanvasArea:
 
     def _on_wheel(self, x, y, step, state=0):
         """ホイールを回した（step: 奥へ 1、手前へ -1）。on_<id>_wheel(ui) があれば呼び、
-        ほかの部品（画面のスクロール）には渡さない。無ければ画面のスクロールに任せる"""
-        if not self._active() or not (self._has and self._has("wheel")):
+        ほかの部品（画面のスクロール）には渡さない。無ければ、描く範囲を決めていればキャンバスを
+        スクロールし（Shift を押していれば横）、決めていなければ画面のスクロールに任せる"""
+        if not self._active():
             return None
-        self.wheel = step
-        self._on_mouse("wheel", x, y, state)
-        return "break"
+        if self._has and self._has("wheel"):
+            self.wheel = step
+            self._on_mouse("wheel", x, y, state)
+            return "break"
+        if self._area is not None:
+            shift = _modifiers(self.tk, state)[0]
+            (self.tk.xview_scroll if shift else self.tk.yview_scroll)(-step, "units")
+            return "break"
+        return None
 
     @property
     def size(self):
-        """キャンバスの今の大きさ (幅, 高さ)（px）。ウィンドウを広げると変わる"""
+        """キャンバスの今の大きさ (幅, 高さ)（画面の px）。ウィンドウを広げると変わる"""
         return self.tk.winfo_width(), self.tk.winfo_height()
+
+    # --- スクロールと拡大・縮小 ------------------------------------------------
+
+    @property
+    def scroll_area(self):
+        """描く範囲 (幅, 高さ)。set_scroll_area で決めていなければ None"""
+        return self._area
+
+    def set_scroll_area(self, width, height=None):
+        """描く範囲を (0, 0)〜(width, height) にし、スクロールバーを出す
+        （キャンバスより広く描ける）。
+        width に None を書くと元に戻す（描く範囲はキャンバスの大きさ。スクロールバーも消す）"""
+        if width is None:
+            self._area = None
+            self.tk.xview_moveto(0)
+            self.tk.yview_moveto(0)
+        else:
+            if height is None or width <= 0 or height <= 0:
+                raise ValueError("描く範囲は、0 より大きい幅と高さで書いてください")
+            self._area = (width, height)
+        self._update_region()
+        if self._bars:
+            vbar, hbar = self._bars
+            if self._area is None:
+                vbar.grid_remove()
+                hbar.grid_remove()
+            else:
+                vbar.grid(row=0, column=1, sticky="ns")
+                hbar.grid(row=1, column=0, sticky="ew")
+
+    def _update_region(self):
+        if self._area is None:
+            self.tk.configure(scrollregion="")
+        else:
+            w, h = self._area
+            self.tk.configure(scrollregion=(0, 0, w * self._z, h * self._z))
+
+    @property
+    def view(self):
+        """いま見えている範囲 (x0, y0, x1, y1)（描いたときの座標）"""
+        x0, y0 = self.tk.canvasx(0), self.tk.canvasy(0)
+        w, h = self.size
+        return tuple(self._out(v) for v in (x0, y0, x0 + w, y0 + h))
+
+    def scroll_to(self, x, y):
+        """見えている範囲の左上が (x, y) になるようにスクロールする（描く範囲の端で止まる）。
+        描く範囲を決めていなければ何もしない"""
+        if self._area is None:
+            return
+        w, h = self._area
+        self.tk.xview_moveto(max(0.0, x / w))
+        self.tk.yview_moveto(max(0.0, y / h))
+
+    def scroll_by(self, dx, dy):
+        """見えている範囲を (dx, dy) だけずらす（描いたときの座標で）"""
+        x0, y0, _, _ = self.view
+        self.scroll_to(x0 + dx, y0 + dy)
+
+    @property
+    def zoom(self):
+        """拡大の倍率（1 なら等倍）"""
+        return self._z
+
+    def set_zoom(self, scale, x=None, y=None):
+        """拡大・縮小する（scale は 0.1〜10。2 なら 2 倍）。線の太さ・文字の大きさも変わる
+        （画像は、位置だけ変わり、大きさは変わらない）。
+        描く範囲を決めているときは、点 (x, y) が画面の同じ場所に残るようにスクロールする
+        （ホイールで拡大するときにマウスの位置を書く。書かなければ見えている範囲の真ん中）"""
+        lo, hi = self.ZOOM_RANGE
+        scale = float(scale)
+        if not lo <= scale <= hi:
+            raise ValueError(f"倍率は {lo} から {hi:g} までにしてください: {scale:g}")
+        old = self._z
+        if scale == old:
+            return
+        if x is None or y is None:
+            x0, y0, x1, y1 = self.view
+            x = (x0 + x1) / 2 if x is None else x
+            y = (y0 + y1) / 2 if y is None else y
+        # (x, y) の、見えている範囲の左上からの位置（画面の px）。拡大のあとも同じにする
+        px, py = x * old - self.tk.canvasx(0), y * old - self.tk.canvasy(0)
+        self.tk.scale("all", 0, 0, scale / old, scale / old)
+        self._z = scale
+        for item, base in self._base.items():
+            opts = {}
+            if "width" in base:
+                opts["width"] = base["width"] * scale
+            if "size" in base:
+                opts["font"] = self._font(base["size"])
+            if opts:
+                self.tk.itemconfigure(item, **opts)
+        self._update_region()
+        if self._area is not None:
+            self.scroll_to((x * scale - px) / scale, (y * scale - py) / scale)
 
     # --- 描く --------------------------------------------------------------
 
@@ -339,35 +474,50 @@ class CanvasArea:
 
     def line(self, *xy, color="black", width=2, tag=None):
         """線を引く。xy は x0, y0, x1, y1（さらに点を続けると折れ線）"""
-        return self.tk.create_line(
-            *xy, fill=color, width=width, capstyle="round", joinstyle="round", tags=self._tags(tag)
+        item = self.tk.create_line(
+            *(v * self._z for v in xy),
+            fill=color,
+            width=width * self._z,
+            capstyle="round",
+            joinstyle="round",
+            tags=self._tags(tag),
         )
+        return self._remember(item, width=width)
 
     def rect(self, x0, y0, x1, y1, color="black", fill="", width=1, tag=None):
         """四角を描く（fill に色を書くと中を塗る）"""
-        return self.tk.create_rectangle(
-            x0, y0, x1, y1, outline=color, fill=fill, width=width, tags=self._tags(tag)
-        )
+        z = self._z
+        item = self.tk.create_rectangle(
+            x0 * z, y0 * z, x1 * z, y1 * z, outline=color, fill=fill, width=width * z,
+            tags=self._tags(tag),
+        )  # fmt: skip
+        return self._remember(item, width=width)
 
     def oval(self, x0, y0, x1, y1, color="black", fill="", width=1, tag=None):
         """(x0, y0)〜(x1, y1) の四角に収まる丸を描く（fill に色を書くと中を塗る）"""
-        return self.tk.create_oval(
-            x0, y0, x1, y1, outline=color, fill=fill, width=width, tags=self._tags(tag)
-        )
+        z = self._z
+        item = self.tk.create_oval(
+            x0 * z, y0 * z, x1 * z, y1 * z, outline=color, fill=fill, width=width * z,
+            tags=self._tags(tag),
+        )  # fmt: skip
+        return self._remember(item, width=width)
 
     def text(self, x, y, text, color="black", size=None, anchor="nw", tag=None):
         """文字を書く。(x, y) は anchor の位置（"nw" なら左上、"center" なら真ん中）"""
-        font = ("", size) if size else None
-        return self.tk.create_text(
-            x, y, text=str(text), fill=color, font=font, anchor=anchor, tags=self._tags(tag)
-        )
+        item = self.tk.create_text(
+            x * self._z, y * self._z, text=str(text), fill=color, font=self._font(size),
+            anchor=anchor, tags=self._tags(tag),
+        )  # fmt: skip
+        return self._remember(item, size=size)
 
     def image(self, x, y, path, anchor="nw", tag=None):
         """画像（PNG・GIF）を置く。path はレイアウトのファイルからの相対パスでもよい"""
         if self._base_dir and not os.path.isabs(path):
             path = os.path.join(self._base_dir, path)
         img = tk.PhotoImage(master=self.tk, file=path)
-        item = self.tk.create_image(x, y, image=img, anchor=anchor, tags=self._tags(tag))
+        item = self.tk.create_image(
+            x * self._z, y * self._z, image=img, anchor=anchor, tags=self._tags(tag)
+        )
         self._images[item] = img
         return item
 
@@ -375,26 +525,26 @@ class CanvasArea:
 
     def move(self, item, dx, dy):
         """描いたもの item を (dx, dy) だけ動かす"""
-        self.tk.move(item, dx, dy)
+        self.tk.move(item, dx * self._z, dy * self._z)
 
     def move_to(self, item, x, y):
         """描いたもの item を、囲む四角（bbox）の左上が (x, y) になるように動かす"""
         box = self.tk.bbox(item)
         if box:
-            self.tk.move(item, x - box[0], y - box[1])
+            self.tk.move(item, x * self._z - box[0], y * self._z - box[1])
 
     def coords(self, item, *xy):
         """xy が無ければ、描いたもの item の位置（rect なら [x0, y0, x1, y1]）を返す。
         あれば位置をそれに変える（四角や丸の大きさを変える・線の点を変えるのに使う）"""
         if xy:
-            self.tk.coords(item, *xy)
+            self.tk.coords(item, *(v * self._z for v in xy))
             return None
-        return list(self.tk.coords(item))
+        return [self._out(v) for v in self.tk.coords(item)]
 
     def bbox(self, item):
         """描いたもの item を囲む四角 (x0, y0, x1, y1)。無ければ None"""
         box = self.tk.bbox(item)
-        return tuple(box) if box else None
+        return tuple(self._out(v) for v in box) if box else None
 
     def kind(self, item):
         """描いたもの item の種類（"line" "rect" "oval" "text" "image"）。無ければ None"""
@@ -413,11 +563,13 @@ class CanvasArea:
             if fill is not None and k in ("rect", "oval"):
                 opts["fill"] = fill
             if width is not None and k in ("line", "rect", "oval"):
-                opts["width"] = width
+                opts["width"] = width * self._z
+                self._remember(i, width=width)
             if text is not None and k == "text":
                 opts["text"] = str(text)
             if size is not None and k == "text":
-                opts["font"] = ("", size)
+                opts["font"] = self._font(size)
+                self._remember(i, size=size)
             if opts:
                 self.tk.itemconfigure(i, **opts)
 
@@ -425,13 +577,17 @@ class CanvasArea:
         """描いたもの item の色などを辞書で返す（change に書けるものと同じ名前）"""
         k = self.kind(item)
         get = lambda o: self.tk.itemcget(item, o)  # noqa: E731
+        base = self._base.get(self.tk.find_withtag(item)[0], {}) if self.items(item) else {}
+        width = base.get("width", float(get("width") or 0) / self._z) if k != "text" else None
         if k in ("rect", "oval"):
-            return {"color": get("outline"), "fill": get("fill"), "width": float(get("width"))}
+            return {"color": get("outline"), "fill": get("fill"), "width": float(width)}
         if k == "line":
-            return {"color": get("fill"), "width": float(get("width"))}
+            return {"color": get("fill"), "width": float(width)}
         if k == "text":
-            size = tkfont.Font(root=self.tk, font=get("font")).actual("size")
-            return {"color": get("fill"), "text": get("text"), "size": abs(size)}
+            size = base.get("size") or round(
+                abs(tkfont.Font(root=self.tk, font=get("font")).actual("size")) / self._z
+            )
+            return {"color": get("fill"), "text": get("text"), "size": size}
         return {}
 
     def to_front(self, item):
@@ -450,12 +606,13 @@ class CanvasArea:
 
     def items_at(self, x, y):
         """(x, y) にある描いたものの番号のリスト（手前のものから）"""
+        x, y = x * self._z, y * self._z
         return list(reversed(self.tk.find_overlapping(x, y, x, y)))
 
     def items_in(self, x0, y0, x1, y1):
         """四角 (x0, y0)〜(x1, y1) にすっぽり入っている描いたものの番号のリスト（描いた順）"""
-        x0, x1 = sorted((x0, x1))
-        y0, y1 = sorted((y0, y1))
+        x0, x1 = sorted((x0 * self._z, x1 * self._z))
+        y0, y1 = sorted((y0 * self._z, y1 * self._z))
         return list(self.tk.find_enclosed(x0, y0, x1, y1))
 
     def items(self, tag=None):
@@ -478,12 +635,14 @@ class CanvasArea:
         """描いたもの item を消す"""
         for i in self.tk.find_withtag(item):
             self._images.pop(i, None)
+            self._base.pop(i, None)
         self.tk.delete(item)
 
     def clear(self):
         """全部消す"""
         self.tk.delete("all")
         self._images.clear()
+        self._base.clear()
 
 
 def _is_int_input(text):
@@ -554,6 +713,7 @@ def make_widget(parent, wd, cell, ui, handlers):
         fire(event="change")
 
     var = None
+    outer = None  # 部品を包む枠（キャンバスだけ。スクロールバーを並べるため）
     if t == "label":
         w = tk.Label(parent, text=text, anchor="w")
     elif t == "button":
@@ -678,16 +838,24 @@ def make_widget(parent, wd, cell, ui, handlers):
         w = ImageView(parent, ui, fire)
         w.load(text.strip())
     elif t == "canvas":
+        # キャンバスとスクロールバーを枠に入れる（スクロールバーは、描く範囲を決めたときだけ出す）
+        outer = tk.Frame(parent)
+        outer.grid_rowconfigure(0, weight=1)
+        outer.grid_columnconfigure(0, weight=1)
         try:
-            w = tk.Canvas(parent, bg=text.strip() or "white", highlightthickness=0)
+            w = tk.Canvas(outer, bg=text.strip() or "white", highlightthickness=0)
         except tk.TclError:  # 色として読めない文字なら白
-            w = tk.Canvas(parent, bg="white", highlightthickness=0)
+            w = tk.Canvas(outer, bg="white", highlightthickness=0)
+        w.grid(row=0, column=0, sticky="nsew")
+        vbar = ttk.Scrollbar(outer, orient="vertical", command=w.yview)
+        hbar = ttk.Scrollbar(outer, orient="horizontal", command=w.xview)
+        w.configure(xscrollcommand=hbar.set, yscrollcommand=vbar.set)
         base = os.path.dirname(os.path.abspath(ui.layout_path)) if ui.layout_path else None
 
         def has(event):
             return bool(handlers) and callable(getattr(handlers, f"on_{wid}_{event}", None))
 
-        var = CanvasArea(w, base, fire, has)
+        var = CanvasArea(w, base, fire, has, bars=(vbar, hbar))
         right = (
             "<ButtonPress-2>" if w.tk.call("tk", "windowingsystem") == "aqua" else "<ButtonPress-3>"
         )
@@ -719,7 +887,8 @@ def make_widget(parent, wd, cell, ui, handlers):
 
     if t in ("label", "display") and wd.get("h", 1) >= 2:
         wrap_to_width(w, wd["w"] * cell - 2 * PAD)
+    box = outer if outer is not None else w  # 画面に置くもの（キャンバスは枠ごと）
     ui.items[wid] = (t, w, var)
-    ui.outer[wid] = w
-    _place(w, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
-    return w
+    ui.outer[wid] = box
+    _place(box, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
+    return box

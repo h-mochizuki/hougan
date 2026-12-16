@@ -199,3 +199,44 @@ def test_keys_delete_and_move(app):
     assert h.find("button1") is None and h.state["selected"] is None
     h.on_key_delete(ui)  # 何も選んでいなければ何もしない
     assert [wd["id"] for wd in h.state["widgets"]] == ["label1"]
+
+
+def test_wheel_scrolls_and_ctrl_wheel_zooms(app):
+    ui, h, _, _ = app
+    cv = ui.canvas("board")
+    assert cv.scroll_area == (h.OX * 2 + h.COLS * h.CELL, h.OY * 2 + h.ROWS * h.CELL)
+    cv._on_wheel(*at(h, 5, 5), -1)  # 何も無い所: 下へスクロール
+    assert cv.view[:2] == (0, h.CELL)
+    cv._on_wheel(*at(h, 5, 5), -1, state=0x1)  # Shift: 右へ
+    assert cv.view[:2] == (h.CELL, h.CELL)
+    cv.scroll_to(0, 0)
+    cv._on_wheel(*at(h, 5, 5), 1, state=0x4)  # Ctrl: マウスの所を中心に拡大
+    assert cv.zoom == 1.25 and ui.get("info") == "表示の倍率: 125%"
+    # 拡大・スクロール中も、マウスの位置は描いたときの座標で届く（マス (8, 6) をクリック）
+    x0, y0 = cv.view[:2]
+    x, y = at(h, 8, 6)
+    ui.set("tool", "ボタン")
+    cv._on_mouse("", (x - x0) * cv.zoom, (y - y0) * cv.zoom)
+    wd = h.find("button1")
+    assert (wd["x"], wd["y"]) == (8, 6)
+
+
+def test_zoom_menu(app):
+    ui, h, _, _ = app
+    cv = ui.canvas("board")
+    h.on_zoom_out(ui)
+    h.on_zoom_out(ui)
+    h.on_zoom_out(ui)  # いちばん小さい段階で止まる
+    assert cv.zoom == 0.5 and ui.get("info") == "表示の倍率: 50%"
+    h.on_zoom_in(ui)
+    assert cv.zoom == 0.75
+    h.on_zoom_reset(ui)
+    assert cv.zoom == 1
+
+
+def test_saved_window_fits_the_widgets(app):
+    ui, h, _, _ = app
+    assert h.layout_doc("t")["panel"]["cols"] == 1  # 部品が無ければ 1 マス
+    place(ui, h, "ボタン", 2, 3)  # ボタンは 3×1 マス
+    panel = h.layout_doc("t")["panel"]
+    assert (panel["cols"], panel["rows"]) == (6, 5)  # 右と下に 1 マスの余白

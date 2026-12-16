@@ -7,15 +7,19 @@ hougan のレイアウト（JSON）として保存する。
 - 置く: 左の「置く部品」で種類を選び、方眼の空いている所をクリック
 - 選ぶ・動かす: 部品をクリックして選び、ドラッグで動かす（マス目に吸い付く。重なる所には動かない）
 - 大きさ: 部品の上でホイールを回すと幅、Shift を押しながらだと高さが変わる
+- 方眼を見る: 部品の無い所でホイールを回すと上下に（Shift で左右に）スクロール。
+  Ctrl を押しながらホイールを回すと、マウスの所を中心に拡大・縮小する（メニューの「表示」でも）
 - 文字: ダブルクリックか、右クリックメニューの「文字を変える...」。
   左の欄の id・文字を直して「適用」でもよい
 - 右クリックメニュー（popups の widget_menu）: 文字を変える・複製・削除
 - キー: 方眼を押したあと（方眼にカーソルがあるとき）、Delete で削除、矢印キーで 1 マス動かす
-- メニューバー: 新規・開く・保存・試しに開く（F5。今の画面を ui.open で別の画面として開く）
+- メニューバー: 新規・開く・保存・試しに開く（F5。今の画面を ui.open で別の画面として開く）・
+  拡大・縮小・等倍
 
 使っている主なもの: キャンバスのマウスのイベント
 （on_board / _drag / _release / _double / _right / _wheel / _move）、
-cv.items_at・cv.tags_of（クリックした部品を探す）、名札（tag）、ui.popup、
+cv.items_at・cv.tags_of（クリックした部品を探す）、名札（tag）、
+cv.set_scroll_area・cv.scroll_by・cv.set_zoom（広い方眼のスクロールと拡大・縮小）、ui.popup、
 ui.confirm_close(save=...)、ui.open
 """
 
@@ -23,9 +27,10 @@ import json
 import os
 import tempfile
 
-COLS, ROWS = 20, 12  # 方眼の大きさ（マス）
+COLS, ROWS = 40, 30  # 方眼の大きさ（マス）。キャンバスより大きいので、スクロールして見る
 CELL = 26  # 方眼の 1 マス（px）
 OX, OY = 12, 12  # 方眼の左上の位置（px）
+ZOOMS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]  # 拡大・縮小の段階
 
 # 「置く部品」の名前 → (type, 置くときの幅, 高さ, 文字)
 KINDS = {
@@ -65,6 +70,8 @@ trial = {"folder": None}  # 「試しに開く」で書く一時フォルダ（�
 
 def startup(ui):
     state.update(widgets=[], selected=None, drag=None, path=None)
+    cv = ui.canvas("board")
+    cv.set_scroll_area(OX * 2 + COLS * CELL, OY * 2 + ROWS * CELL)  # 方眼全体をスクロールで見る
     ui.set("tool", "選ぶ")
     select(ui, None)
     ui.set("info", HELP)
@@ -215,10 +222,18 @@ def on_board_right(ui):
 
 
 def on_board_wheel(ui):
-    """ホイールで幅（Shift を押していれば高さ）を 1 マス変える"""
+    """ホイール: Ctrl を押していれば拡大・縮小。部品の上なら幅（Shift を押していれば高さ）を
+    1 マス変える。何も無い所なら方眼をスクロールする（Shift を押していれば左右に）"""
     cv = ui.canvas("board")
+    if cv.ctrl:
+        zoom_step(ui, cv.wheel, at=cv.mouse)
+        return
     wd = find(widget_at(cv, *cv.mouse))
     if wd is None:
+        if cv.shift:
+            cv.scroll_by(-cv.wheel * CELL, 0)
+        else:
+            cv.scroll_by(0, -cv.wheel * CELL)
         return
     w, h = wd["w"], wd["h"]
     if cv.shift:
@@ -248,6 +263,31 @@ def on_board_move(ui):
     else:
         x, y = to_cell(*cv.mouse)
         ui.set("info", f"({x}, {y})  {HELP}" if 0 <= x < COLS and 0 <= y < ROWS else HELP)
+
+
+# --- 拡大・縮小 ----------------------------------------------------------------
+
+
+def zoom_step(ui, step, at=None):
+    """ZOOMS の段階を step だけ進める（1 で拡大、-1 で縮小）。at はそこを中心にする位置"""
+    cv = ui.canvas("board")
+    now = min(range(len(ZOOMS)), key=lambda i: abs(ZOOMS[i] - cv.zoom))
+    i = max(0, min(len(ZOOMS) - 1, now + step))
+    cv.set_zoom(ZOOMS[i], *(at or (None, None)))
+    ui.set("info", f"表示の倍率: {round(cv.zoom * 100)}%")
+
+
+def on_zoom_in(ui):
+    zoom_step(ui, 1)
+
+
+def on_zoom_out(ui):
+    zoom_step(ui, -1)
+
+
+def on_zoom_reset(ui):
+    ui.canvas("board").set_zoom(1)
+    ui.set("info", "表示の倍率: 100%")
 
 
 # --- 左の欄と右クリックメニュー ------------------------------------------------------
@@ -350,11 +390,15 @@ def on_key_down(ui):
 
 
 def layout_doc(title):
-    """今の部品を、hougan のレイアウト（JSON にする辞書）にする"""
+    """今の部品を、hougan のレイアウト（JSON にする辞書）にする。
+    画面の大きさは、方眼全体ではなく、置いた部品が収まる大きさ（右と下に 1 マスの余白）"""
+    ws = state["widgets"]
+    cols = max([wd["x"] + wd["w"] for wd in ws], default=0) + 1
+    rows = max([wd["y"] + wd["h"] for wd in ws], default=0) + 1
     return {
         "title": title,
         "cell": 32,
-        "panel": {"cols": COLS, "rows": ROWS, "widgets": [dict(wd) for wd in state["widgets"]]},
+        "panel": {"cols": cols, "rows": rows, "widgets": [dict(wd) for wd in ws]},
     }
 
 
