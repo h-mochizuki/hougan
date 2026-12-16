@@ -1,5 +1,6 @@
 """レイアウトの部品を tkinter のウィジェットとして組み立てる"""
 
+import base64
 import math
 import os
 import tkinter as tk
@@ -223,8 +224,8 @@ class ImageView(tk.Label):
         img = None
         if path:
             try:
-                img = tk.PhotoImage(master=self, file=resolve_path(self.ui, path))
-            except tk.TclError as e:
+                img = load_photo(self, resolve_path(self.ui, path))
+            except (tk.TclError, OSError) as e:
                 if strict:
                     raise ValueError(
                         f"画像を読めません: {path}（読めるのは PNG・GIF）: {e}"
@@ -267,6 +268,16 @@ def _modifiers(widget, state):
     else:
         ctrl, alt = state & 0x4, state & 0x8
     return bool(state & 0x1), bool(ctrl), bool(alt)
+
+
+def load_photo(master, path):
+    """画像のファイル path（PNG・GIF）を読んで tk.PhotoImage にする。
+    ファイルは Python で読み、中身を Tk に渡す（Tk にファイル名を渡して読ませると、
+    Windows では中身の無い TclError で読めないことがあったため）。
+    ファイルが無い・読めないときは OSError、画像として読めないときは tk.TclError"""
+    with open(path, "rb") as f:
+        data = f.read()
+    return tk.PhotoImage(master=master, data=base64.b64encode(data).decode("ascii"))
 
 
 class CanvasArea:
@@ -514,7 +525,7 @@ class CanvasArea:
         """画像（PNG・GIF）を置く。path はレイアウトのファイルからの相対パスでもよい"""
         if self._base_dir and not os.path.isabs(path):
             path = os.path.join(self._base_dir, path)
-        img = tk.PhotoImage(master=self.tk, file=path)
+        img = load_photo(self.tk, path)
         item = self.tk.create_image(
             x * self._z, y * self._z, image=img, anchor=anchor, tags=self._tags(tag)
         )

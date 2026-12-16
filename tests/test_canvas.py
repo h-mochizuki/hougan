@@ -569,3 +569,28 @@ def test_wheel_handler_wins_over_scrolling(root):
     cv.set_scroll_area(1000, 1000)
     assert cv._on_wheel(5, 5, -1) == "break"
     assert got == [-1] and cv.view[:2] == (0, 0)  # on_cv_wheel が呼ばれ、スクロールはしない
+
+
+def test_image_errors(root, tmp_path):
+    cv = build(root, panel_of(), layout_path=str(tmp_path / "x.json")).canvas("cv")
+    with pytest.raises(FileNotFoundError):  # 無いファイル（入門向けのエラーの説明が付く）
+        cv.image(0, 0, "nothing.png")
+    (tmp_path / "notes.png").write_text("画像ではない", encoding="utf-8")
+    with pytest.raises(tk.TclError):  # 画像として読めない
+        cv.image(0, 0, "notes.png")
+    assert cv.items() == [] and cv._images == {}
+
+
+def test_load_photo_reads_the_file_in_python(root, monkeypatch):
+    """Tk にはファイル名でなく中身を渡す（Windows の Tk がファイルから読めないことがあるため）"""
+    made = []
+    real = tk.PhotoImage
+
+    def photo(*a, **kw):
+        made.append(sorted(kw))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(widgets.tk, "PhotoImage", photo)
+    img = widgets.load_photo(root, EXAMPLES / "widgets" / "image" / "images" / "sun.png")
+    assert (img.width(), img.height()) == (96, 96)
+    assert made == [["data", "master"]]
