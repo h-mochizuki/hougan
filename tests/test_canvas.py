@@ -254,14 +254,13 @@ def test_change_and_style(root):
     assert cv.style(line) == {"color": "red", "width": 2.0}
 
 
-def test_tags(root, tmp_path):
-    img = tk.PhotoImage(master=root, width=2, height=2)
-    img.write(str(tmp_path / "dot.png"), format="png")
-    ui = build(root, panel_of(), layout_path=str(tmp_path / "s.json"))
+def test_tags(root):
+    # 画像はサンプルのものを使う（Windows の Python 3.11 では、小さな PNG を書き出すと Tk が落ちる）
+    ui = build(root, panel_of(), layout_path=str(EXAMPLES / "image" / "image.json"))
     cv = ui.canvas("cv")
     a = cv.rect(0, 0, 10, 10, tag="box")
     b = cv.oval(0, 0, 10, 10, tag=["box", "round"])
-    pic = cv.image(0, 0, "dot.png", tag="box")
+    pic = cv.image(0, 0, "images/sun.png", tag="box")
     other = cv.line(0, 0, 5, 5)
     assert cv.items("box") == [a, b, pic]
     assert cv.tags_of(b) == ["box", "round"]
