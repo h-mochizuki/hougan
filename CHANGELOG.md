@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+## 0.5.0（2026-12-16）
+
 ### 追加
 
 - 入門向けのサンプル examples/tutorial/todo（ToDo 帳）・examples/apps/calc（電卓）・examples/apps/stopwatch（ストップウォッチ）
