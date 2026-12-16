@@ -14,12 +14,12 @@
   種類 `cv.kind`、色や文字を変える `cv.change` と読む `cv.style`、手前・奥 `cv.to_front` / `cv.to_back`、
   その位置にあるもの `cv.item_at` / `cv.items_at`、範囲の中のもの `cv.items_in`、`cv.items`。
   描くときに `tag=` で名札を付けると、番号の代わりに名札でまとめて扱える（`cv.tags_of` / `cv.add_tag` / `cv.remove_tag`）
-  （[handlers の書き方](docs/handlers.md#キャンバスに描く)）
+  （[handlers の書き方](docs/handlers-canvas.md#キャンバスに描く)）
 - サンプル examples/shapes（キャンバスの図形をマウスで選ぶ・動かす・塗る・大きさを変える）
 - 右クリックメニューを追加した。エディタの「設定 > 右クリックメニュー...」で、メニューバーと同じ書き方で作り
   （レイアウトの `popups`）、handlers で `ui.popup("メニューのid")` と書くとマウスの位置に出る。
   項目を選ぶと `on_<項目id>(ui)` が呼ばれ、`ui.get` / `ui.set` / `ui.disable` などもメニューバーの項目と同じに使える
-  （[handlers の書き方](docs/handlers.md#右クリックメニュー)。例は examples/shapes の右クリック）
+  （[handlers の書き方](docs/handlers-menus.md#右クリックメニュー)。例は examples/shapes の右クリック）
 - サンプル examples/layout（hougan の部品と API だけで作った、小さなレイアウトエディタ。
   方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウトとして保存する）
 - キャンバスをマウスで押すと、キャンバスにカーソルが移るようにした。押したあとは、Delete・矢印など
@@ -32,6 +32,8 @@
 
 ### その他
 
+- 長くなった [handlers の書き方](docs/handlers.md) を、基本（はじめての例・呼ばれる関数・エラーと書き間違い・早見表）と、
+  部品・キャンバスと自由枠・画面とダイアログ・メニューとキー・タイマーと重い処理のページに分けて書き直した
 - テストが 60 秒を超えたら、各スレッドがどこを実行しているかを出すようにした（pytest の `faulthandler_timeout`）。
   CI でテストが止まったときに、どのテストのどこかが分かる
 - CI のジョブに 10 分のタイムアウトを付けた。テストが止まったときに、6 時間待たずに失敗するようにした
@@ -55,10 +57,10 @@
   選んだ部品の順番を変える・位置の順に並べ直す（[エディタの使い方](docs/editor.md#tab-キーで移る順番)）
 - 「自由枠（custom）」部品を追加した。中身は handlers の `build_<id>(ui, frame)` で、tkinter の部品を自由に置いて作る。
   戻り値は `ui.custom(id)` で取り出せ、`get()` / `set(値)` があれば `ui.get` / `ui.set` で読み書きできる
-  （[handlers の書き方](docs/handlers.md#自由枠に好きな部品を置く)、例は examples/custom.json）
+  （[handlers の書き方](docs/handlers-canvas.md#自由枠に好きな部品を置く)、例は examples/custom.json）
 - 「キャンバス（canvas）」部品を追加した。`ui.canvas(id)` で線・四角・丸・文字・画像を描き、
   マウスで押す・動かす・離すと `on_<id>` / `on_<id>_drag` / `on_<id>_release` が呼ばれる
-  （[handlers の書き方](docs/handlers.md#キャンバスに描く)、例は examples/paint.json）
+  （[handlers の書き方](docs/handlers-canvas.md#キャンバスに描く)、例は examples/paint.json）
 - 「画像（image）」部品を追加した。「文字」に画像のファイル名（PNG・GIF）を書くと、枠に収まるように拡大・縮小して出す。
   `ui.set` で差し替え、クリックで `on_<id>` が呼ばれる（例は examples/image.json）
 - ブラウザでページを開く `ui.open_url(url)` を追加した（WSL では Windows 側のブラウザで開く）
@@ -67,24 +69,24 @@
   チェック付きの項目・区切り線・サブメニューと、項目のショートカットキー（`Ctrl+S` など）に対応
 - 閉じるときの確認を追加した。`ui.confirm_close()` で入れ、`ui.confirm_close(False)` で外す。
   `save=保存する関数` を渡すと「保存してから閉じますか？」と 3 択で聞く。いつも確認するなら、エディタの
-  「設定 > 閉じるときの確認...」で決める（[handlers の書き方](docs/handlers.md#閉じるときの確認)）
+  「設定 > 閉じるときの確認...」で決める（[handlers の書き方](docs/handlers-screens.md#閉じるときの確認)）
 - 「はい／いいえ／キャンセル」で聞くダイアログ `ui.ask_yes_no_cancel` を追加した
 - ツールチップを追加した。エディタの「選択中の部品」の「説明」に書くと、マウスを当てたときに出る。
-  入力チェックで赤くなった欄では、その理由も出す。`ui.set_tip(id, 文)` で変えられる（[handlers の書き方](docs/handlers.md#ツールチップ)）
+  入力チェックで赤くなった欄では、その理由も出す。`ui.set_tip(id, 文)` で変えられる（[handlers の書き方](docs/handlers-widgets.md#ツールチップ)）
 - 入力チェックを追加した。エディタで部品を選んで「入力チェック...」から、必須・種類（整数・数・英数字・メールアドレス）・
   範囲・文字数・形式（正規表現）の決まりを付け、handlers で `ui.check()` を呼んでまとめて確かめる。合わない欄は枠が赤くなる。
-  `ui.check_errors()` / `ui.set_check()` も使える（[handlers の書き方](docs/handlers.md#入力チェック)）
+  `ui.check_errors()` / `ui.set_check()` も使える（[handlers の書き方](docs/handlers-widgets.md#入力チェック)）
 - 閉じたときの後片付けを登録する `ui.on_close(関数)` / `ui.remove_on_close(関数)` を追加した。
-  `ui.close()` を通さずに画面が消えたときも呼ぶ（[handlers の書き方](docs/handlers.md#閉じたときの後片付け)）
+  `ui.close()` を通さずに画面が消えたときも呼ぶ（[handlers の書き方](docs/handlers-screens.md#閉じたときの後片付け)）
 - `ui.run_in_thread` の処理が動いているときに画面を閉じると、閉じる合図（`ui.is_closing()`）を出し、
   処理が終わるのを待ってから閉じるようにした（最長 `ui.thread_wait` 秒。初めは 10 秒）
 - メニューに無いショートカットキーを、handlers の `on_key_<キー>(ui)`（例: `on_key_ctrl_s`）で受け取れるようにした
-  （[handlers の書き方](docs/handlers.md#11-メニューバーとショートカットキー)）
+  （[handlers の書き方](docs/handlers-menus.md)）
 - エディタで部品の id を変えたとき、handlers の `ui.disable("id")`・`ui.focus("id")`・`ui.selected_index("id")` なども
   書き換えるようにした
 - handlers から部品を使えなくする・隠す・カーソルを移す `ui.disable` / `ui.enable` / `ui.hide` / `ui.show` / `ui.focus`
   （と `ui.is_enabled` / `ui.is_shown`）、ウィンドウのタイトルを変える `ui.set_title` を追加した
-  （[handlers の書き方](docs/handlers.md#使えなくする隠すカーソルを移す)）。
+  （[handlers の書き方](docs/handlers-widgets.md#使えなくする隠すカーソルを移す)）。
   サンプルの「重い処理」ボタンは、処理中は押せないようにした
 
 ### その他
