@@ -31,7 +31,8 @@ CLOSE_SAVE_MESSAGE = "保存していない変更があります。保存して�
 MENU_TYPES = ("menuitem", "menucheck")  # メニューの項目（hougan.menu が作る）
 
 INPUT_TYPES = (
-    "entry", "text", "checkbox", "combobox", "listbox", "table", "radio", "spinbox", "scale",
+    "entry", "text", "checkbox", "combobox", "listbox", "table", "tree", "radio", "spinbox",
+    "scale",
 )  # fmt: skip
 
 
@@ -126,6 +127,18 @@ class UI:
             raise TypeError(f"ui.canvas はキャンバスだけで使えます（'{wid}' は {t}）")
         return area
 
+    def tree(self, wid):
+        """ツリーの窓口（hougan.widgets.TreeView）。開く・閉じる・消す、選んだ項目の値を読むなど"""
+        t, w, _ = self._item(wid)
+        if t != "tree":
+            raise TypeError(f"ui.tree はツリーだけで使えます（'{wid}' は {t}）")
+        return w
+
+    def selected_path(self, wid):
+        """ツリーで選ばれている項目の、根元からの文字のリスト（["果物", "りんご"]）。
+        選ばれていなければ None"""
+        return self.tree(wid).selected_path
+
     def get(self, wid):
         t, w, var = self._valued_item(wid, "get")
         if t == "custom":
@@ -152,6 +165,8 @@ class UI:
         if t == "table":
             i = w.selected_index()
             return list(w.data[i]) if i is not None else []
+        if t == "tree":
+            return w.selected_text
         if t == "progress":
             return round(float(w["value"]))  # 0〜100 の整数
         if t == "image":
@@ -220,6 +235,9 @@ class UI:
             else:
                 row = [str(v) for v in value] if isinstance(value, list | tuple) else None
                 w.select(w.data.index(row) if row in w.data else None)
+        elif t == "tree":
+            # パス（["果物", "りんご"]）か、文字（上から探して最初の項目）。無ければ選択なし
+            w.select(list(value) if isinstance(value, list | tuple) else str(value))
         elif t == "progress":
             w["value"] = min(100, max(0, round(float(value))))  # 0〜100 に収める
         elif t == "image":
@@ -232,7 +250,7 @@ class UI:
             w.config(text=str(value))
 
     def set_items(self, wid, items):
-        """combobox / listbox / radio の選択肢、table の行を入れ替える"""
+        """combobox / listbox / radio の選択肢、table の行、tree の項目を入れ替える"""
         t, w, var = self._item(wid)
         if t == "radio":
             w.rebuild(items)
@@ -245,6 +263,8 @@ class UI:
                     w.listbox.insert("end", s)
         elif t == "table":
             w.set_rows(items)
+        elif t == "tree":
+            w.set_items(items)
 
     def items_of(self, wid):
         t, w, var = self._item(wid)
@@ -256,6 +276,8 @@ class UI:
             return list(w.items)
         if t == "table":
             return [list(row) for row in w.data]
+        if t == "tree":
+            return w.items()
         return []
 
     def selected_index(self, wid):
@@ -323,7 +345,7 @@ class UI:
             target = var if callable(getattr(var, "focus_set", None)) else w
         elif t == "listbox":
             target = w.listbox
-        elif t == "table":
+        elif t in ("table", "tree"):
             target = w.tree
         elif t == "radio":
             buttons = w.winfo_children()
@@ -378,7 +400,7 @@ class UI:
             w.configure(state="readonly" if on else "disabled")
         elif t == "listbox":
             w.listbox.configure(state=state)
-        elif t == "table":
+        elif t in ("table", "tree"):
             w.tree.state(["!disabled"] if on else ["disabled"])
             w.tree.configure(selectmode="browse" if on else "none")  # クリックで選べないように
         elif t == "radio":

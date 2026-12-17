@@ -17,6 +17,7 @@ COLORS = {
     "combobox": "#e9ddff",
     "listbox": "#ffe3d1",
     "table": "#ffd9c2",
+    "tree": "#f5dcc0",
     "text": "#ffffff",
     "progress": "#cdeeea",
     "radio": "#e8f5e1",

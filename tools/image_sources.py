@@ -38,6 +38,7 @@ SHOTS = {
     "stopwatch": ("examples/stopwatch", "stopwatch"),
     "memo": ("examples/memo", "memo"),
     "layout": ("examples/layout", "layout"),
+    "files": ("examples/files", "files"),
     "inputs": ("examples/inputs", "inputs"),
     "image": ("examples/image", "image"),
     "custom": ("examples/custom", "custom"),

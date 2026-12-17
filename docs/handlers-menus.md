@@ -46,6 +46,11 @@ def on_board_right(ui):         # キャンバス board で右ボタンを押し
         ui.popup("shape_menu")
 
 
+def on_files_right(ui):         # ツリー files で右ボタンを押した（押した項目が選ばれている）
+    if ui.tree("files").selected_value:
+        ui.popup("file_menu")
+
+
 def on_paint(ui):               # 右クリックメニューの「塗る」
     ...
 ```

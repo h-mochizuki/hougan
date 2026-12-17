@@ -1,0 +1,78 @@
+{
+  "title": "ファイルの一覧",
+  "cell": 32,
+  "menu": [
+    {
+      "label": "ファイル",
+      "items": [
+        {
+          "id": "reset",
+          "label": "練習用のフォルダを作り直す"
+        },
+        "-",
+        {
+          "id": "quit",
+          "label": "閉じる",
+          "key": "Ctrl+Q"
+        }
+      ]
+    }
+  ],
+  "popups": {
+    "file_menu": [
+      {
+        "id": "new_file",
+        "label": "新しいファイル..."
+      },
+      {
+        "id": "rename",
+        "label": "名前を変える..."
+      },
+      "-",
+      {
+        "id": "delete",
+        "label": "削除"
+      }
+    ]
+  },
+  "panel": {
+    "cols": 20,
+    "rows": 12,
+    "grow_cols": [
+      12
+    ],
+    "grow_rows": [
+      5
+    ],
+    "widgets": [
+      {
+        "id": "files",
+        "type": "tree",
+        "text": "",
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 11,
+        "tip": "右クリックで、新しいファイル・名前を変える・削除"
+      },
+      {
+        "id": "preview",
+        "type": "text",
+        "text": "",
+        "x": 8,
+        "y": 0,
+        "w": 12,
+        "h": 11
+      },
+      {
+        "id": "info",
+        "type": "display",
+        "text": "",
+        "x": 0,
+        "y": 11,
+        "w": 20,
+        "h": 1
+      }
+    ]
+  }
+}

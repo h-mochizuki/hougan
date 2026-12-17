@@ -7,6 +7,10 @@
     "example": "custom",
     "fingerprint": "fdf791241e07a3c4"
   },
+  "examples/files": {
+    "example": "files",
+    "fingerprint": "1569a4db98803d2c"
+  },
   "examples/image": {
     "example": "image",
     "fingerprint": "472f5dd664dd2a0a"

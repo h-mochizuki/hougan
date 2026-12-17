@@ -75,6 +75,7 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 | 選択肢（combobox） | 項目が選ばれたとき |
 | リスト（listbox） | 項目が選ばれたとき |
 | 表（table） | 行が選ばれたとき |
+| ツリー（tree） | 項目が選ばれたとき |
 | ラジオ（radio） | 項目が選ばれたとき |
 | 数値入力（spinbox） | 値が変わったとき（▲▼ を押した・Enter キーが押された） |
 | スライダー（scale） | 動かしたとき（動かしている間ずっと呼ばれる） |
@@ -91,10 +92,10 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 | 関数 | 部品 | 呼ばれるとき |
 |---|---|---|
 | `on_<部品id>_change(ui)` | 入力欄・複数行入力 | 文字が変わるたびに（Enter を待たない。入力中の絞り込みやチェックに） |
-| `on_<部品id>_double(ui)` | リスト・表・キャンバス | ダブルクリックされたとき（リストは項目、表は行。その前に、1 回目のクリックで `on_<部品id>` も呼ばれる） |
+| `on_<部品id>_double(ui)` | リスト・表・ツリー・キャンバス | ダブルクリックされたとき（リスト・ツリーは項目、表は行。その前に、1 回目のクリックで `on_<部品id>` も呼ばれる） |
 | `on_<部品id>_drag(ui)` | キャンバス | 左ボタンを押したまま動かしたとき（動かしている間ずっと） |
 | `on_<部品id>_release(ui)` | キャンバス | 左ボタンを離したとき |
-| `on_<部品id>_right(ui)` | キャンバス | 右ボタンが押されたとき |
+| `on_<部品id>_right(ui)` | ツリー・キャンバス | 右ボタンが押されたとき（ツリーは、押した項目を選んでから呼ばれる） |
 | `on_<部品id>_wheel(ui)` | キャンバス | ホイールが回されたとき |
 | `on_<部品id>_move(ui)` | キャンバス | ボタンを押さずにマウスを動かしたとき |
 
@@ -111,6 +112,7 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 |---|---|---|
 | 部品の値を読む・書く | `ui.get("id")` / `ui.set("id", 値)` | [部品](handlers-widgets.md#値を読み書きする) |
 | 項目・表の行を入れ替える | `ui.set_items("id", [...])` / `ui.items_of("id")` | [部品](handlers-widgets.md#項目のある部品選択肢リストラジオ表) |
+| ツリーの項目を入れる・開く・消す | `ui.set_items("id", [("親", ["子"])])` / `ui.tree("id").open([...])` / `.remove()` | [部品](handlers-widgets.md#ツリー) |
 | 入力内容をまとめて読む・書く | `ui.values()` → `{"name": "太郎", ...}` / `ui.set_values({...})` | [部品](handlers-widgets.md#まとめて読み書きする) |
 | 使えなくする・隠す・カーソルを移す | `ui.disable("id")` / `ui.enable("id")` / `ui.hide("id")` / `ui.show("id")` / `ui.focus("id")` | [部品](handlers-widgets.md#使えなくする隠すカーソルを移す) |
 | 入力チェック | `ui.check()` / `ui.check_errors()` / `ui.set_check("id", required=True)` | [部品](handlers-widgets.md#入力チェック) |

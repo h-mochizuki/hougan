@@ -83,7 +83,34 @@ class ScrollArea(tk.Frame):
             self.canvas.yview_scroll(d, "units")
 
 
-class Table(tk.Frame):
+class _QuietSelect:
+    """ttk.Treeview の選択が変わったときに on_select を呼ぶ（表・ツリー用）。
+    <<TreeviewSelect>> は、プログラムから選択を変えたときにも後から届く。
+    その分は on_<id> を呼ばないよう、届くはずの数を数えておく
+    （届いた分だけ減らし、アイドルになったら 0 に戻す）"""
+
+    def _watch_select(self, on_select):
+        self._pending = 0
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self._selected(on_select))
+
+    def _selected(self, on_select):
+        if self._pending:
+            self._pending -= 1
+            return
+        on_select()
+
+    def _quietly(self, change):
+        before = self.tree.selection()
+        change()
+        if before or self.tree.selection():  # 選択が空のまま変わらないときは、イベントが来ない
+            self._pending += 1
+            self.after_idle(self._forget)
+
+    def _forget(self):
+        self._pending = 0
+
+
+class Table(_QuietSelect, tk.Frame):
     """表（ttk.Treeview）。行は文字のリストで持つ
     （Treeview に入れると "001" が 1 になるなどするため、元の文字は self.data に取っておく）。
     列は表の幅に合わせて伸び縮みする"""
@@ -106,27 +133,7 @@ class Table(tk.Frame):
         self.grid_columnconfigure(0, weight=1)
         self.data = []  # 行（文字のリスト）
         self.iids = []  # 行ごとの Treeview の項目 id
-        # <<TreeviewSelect>> は、プログラムから選択を変えたときにも後から届く。
-        # その分は on_<id> を呼ばないよう、届くはずの数を数えておく
-        # （届いた分だけ減らし、アイドルになったら 0 に戻す）
-        self._pending = 0
-        self.tree.bind("<<TreeviewSelect>>", lambda e: self._selected(on_select))
-
-    def _selected(self, on_select):
-        if self._pending:
-            self._pending -= 1
-            return
-        on_select()
-
-    def _quietly(self, change):
-        before = self.tree.selection()
-        change()
-        if before or self.tree.selection():  # 選択が空のまま変わらないときは、イベントが来ない
-            self._pending += 1
-            self.after_idle(self._forget)
-
-    def _forget(self):
-        self._pending = 0
+        self._watch_select(on_select)
 
     def set_rows(self, rows):
         """行を入れ替える（選択は外れる）。1 行は値のリスト。文字 1 つなら 1 列だけの行"""
@@ -156,6 +163,260 @@ class Table(tk.Frame):
                 self.tree.selection_remove(*self.tree.selection())
 
         self._quietly(change)
+
+
+def tree_items_from_text(text):
+    """ツリーの初めの項目を、レイアウトの文字「親/子,親/子2,別の親」から作る（同じ親はまとめる）"""
+    items = []
+    for line in core.split_items(text):
+        level = items
+        for name in [n.strip() for n in line.split("/") if n.strip()]:
+            found = next((i for i, it in enumerate(level) if _item_text(it) == name), None)
+            if found is None:
+                level.append(name)
+                found = len(level) - 1
+            if not isinstance(level[found], tuple):
+                level[found] = (name, [])
+            level = level[found][1]
+    return [_drop_empty(it) for it in items]
+
+
+def _item_text(item):
+    return item if isinstance(item, str) else item[0]
+
+
+def _drop_empty(item):
+    """子の無い (文字, []) を文字だけにする"""
+    if isinstance(item, tuple):
+        return (item[0], [_drop_empty(c) for c in item[1]]) if item[1] else item[0]
+    return item
+
+
+class TreeView(_QuietSelect, tk.Frame):
+    """ツリー（ttk.Treeview）。ui.tree(id) で取り出し、開く・閉じる・消すなどをする。
+
+    項目の書き方（ui.set_items / ui.items_of）:
+    - 子の無い項目は文字だけ: "りんご"
+    - 子のある項目は (文字, [子の項目, ...]): ("果物", ["りんご", "みかん"])
+    - 値（プログラムで使う、見せる文字とは別のもの）を持たせるときは辞書:
+      {"text": "a.txt", "value": "C:/data/a.txt", "children": [...]}（value・children は省略可）
+    項目は、根元からたどる文字のリスト（パス。例: ["果物", "りんご"]）で指す。
+
+    selected_path: 選んでいる項目のパス（選んでいなければ None）
+    selected_value: 選んでいる項目の値（値の無い項目や、選んでいなければ None）
+    selected_text: 選んでいる項目の文字（選んでいなければ ""）"""
+
+    def __init__(self, parent, on_select):
+        super().__init__(parent)
+        self.tree = ttk.Treeview(self, show="tree", selectmode="browse")
+        vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vsb.grid(row=0, column=1, sticky="ns")
+        hsb.grid(row=1, column=0, sticky="ew")
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+        self.nodes = {}  # Treeview の項目 id -> {"text", "value", "dict"（辞書で書いたか）}
+        self._watch_select(on_select)
+
+    # --- 項目を入れる・読む --------------------------------------------------------
+
+    def set_items(self, items):
+        """項目を入れ替える。同じパスの項目は、開き具合と選択を保つ
+        （ファイルを消したあとに入れ直しても、開いていたフォルダは開いたまま）"""
+        opened = {self.path_of(i) for i in self._all() if self.tree.item(i, "open")}
+        chosen = self.selected_path
+        parsed = [self._parse(it) for it in items]
+
+        def change():
+            self.tree.delete(*self.tree.get_children(""))
+            self.nodes = {}
+            for it in parsed:
+                self._insert("", it)
+            for i in self._all():
+                if self.path_of(i) in opened:
+                    self.tree.item(i, open=True)
+            iid = self._find(chosen) if chosen else None
+            if iid:
+                self.tree.selection_set(iid)
+            elif self.tree.selection():
+                self.tree.selection_remove(*self.tree.selection())
+
+        self._quietly(change)
+
+    def items(self):
+        """項目を、set_items と同じ書き方のリストで返す"""
+        return [self._export(i) for i in self.tree.get_children("")]
+
+    def _parse(self, item):
+        """書き方を確かめて、(文字, 値, 辞書で書いたか, [子]) にする"""
+        if isinstance(item, str):
+            return (item, None, False, [])
+        if isinstance(item, dict):
+            if not isinstance(item.get("text"), str):
+                raise ValueError(f'ツリーの項目の辞書には、文字 "text" を書いてください: {item!r}')
+            children = item.get("children", [])
+            if not isinstance(children, list | tuple):
+                raise ValueError(
+                    f'ツリーの項目の "children" は、項目のリストにしてください: {item!r}'
+                )
+            return (item["text"], item.get("value"), True, [self._parse(c) for c in children])
+        if (
+            isinstance(item, list | tuple)
+            and len(item) == 2
+            and isinstance(item[0], str)
+            and isinstance(item[1], list | tuple)
+        ):
+            return (item[0], None, False, [self._parse(c) for c in item[1]])
+        raise ValueError(
+            'ツリーの項目は、文字（"りんご"）か、(文字, [子の項目]) か、'
+            f'辞書（{{"text": ..., "value": ..., "children": [...]}}）で書いてください: {item!r}'
+        )
+
+    def _insert(self, parent, parsed):
+        text, value, as_dict, children = parsed
+        iid = self.tree.insert(parent, "end", text=text)
+        self.nodes[iid] = {"text": text, "value": value, "dict": as_dict}
+        for c in children:
+            self._insert(iid, c)
+
+    def _export(self, iid):
+        node = self.nodes[iid]
+        children = [self._export(c) for c in self.tree.get_children(iid)]
+        if node["dict"]:
+            out = {"text": node["text"]}
+            if node["value"] is not None:
+                out["value"] = node["value"]
+            if children:
+                out["children"] = children
+            return out
+        return (node["text"], children) if children else node["text"]
+
+    # --- 項目を指す ----------------------------------------------------------------
+
+    def _all(self, parent=""):
+        """項目の id（上から順。子も）"""
+        for i in self.tree.get_children(parent):
+            yield i
+            yield from self._all(i)
+
+    def path_of(self, iid):
+        """項目の id → パス（文字のタプル）"""
+        path = []
+        while iid:
+            path.append(self.nodes[iid]["text"])
+            iid = self.tree.parent(iid)
+        return tuple(reversed(path))
+
+    def _find(self, path):
+        """パス（文字のリスト。文字 1 つなら、上から探して最初にその文字の項目）→ 項目の id"""
+        if isinstance(path, str):
+            return next((i for i in self._all() if self.nodes[i]["text"] == path), None)
+        iid = ""
+        for name in path:
+            iid = next(
+                (c for c in self.tree.get_children(iid) if self.nodes[c]["text"] == str(name)),
+                None,
+            )
+            if iid is None:
+                return None
+        return iid or None
+
+    def _need(self, path):
+        iid = self._find(path)
+        if iid is None:
+            raise ValueError(f"ツリーに、その項目がありません: {path!r}")
+        return iid
+
+    # --- 選ぶ ----------------------------------------------------------------------
+
+    def _chosen(self):
+        sel = self.tree.selection()
+        return sel[0] if sel else None
+
+    @property
+    def selected_path(self):
+        iid = self._chosen()
+        return list(self.path_of(iid)) if iid else None
+
+    @property
+    def selected_value(self):
+        iid = self._chosen()
+        return self.nodes[iid]["value"] if iid else None
+
+    @property
+    def selected_text(self):
+        iid = self._chosen()
+        return self.nodes[iid]["text"] if iid else ""
+
+    def select(self, path):
+        """項目を選ぶ（親を開いて見えるようにする）。None か、無い項目なら選択を外す。
+        path はパス（["果物", "りんご"]）か、文字 1 つ（上から探して最初の項目）"""
+        iid = self._find(path) if path is not None else None
+        self._select_iid(iid)
+
+    def _select_iid(self, iid):
+        def change():
+            if iid:
+                self._show(iid)
+                self.tree.selection_set(iid)
+                self.tree.focus(iid)
+            elif self.tree.selection():
+                self.tree.selection_remove(*self.tree.selection())
+
+        self._quietly(change)
+
+    def _show(self, iid):
+        parent = self.tree.parent(iid)
+        while parent:
+            self.tree.item(parent, open=True)
+            parent = self.tree.parent(parent)
+        self.tree.see(iid)
+
+    # --- 開く・閉じる・消す ----------------------------------------------------------
+
+    def open(self, path):
+        """項目を開く（親も開いて見えるようにする）"""
+        iid = self._need(path)
+        self._show(iid)
+        self.tree.item(iid, open=True)
+
+    def close(self, path):
+        """項目を閉じる"""
+        self.tree.item(self._need(path), open=False)
+
+    def is_open(self, path):
+        return bool(self.tree.item(self._need(path), "open"))
+
+    def open_all(self):
+        for i in self._all():
+            self.tree.item(i, open=True)
+
+    def close_all(self):
+        for i in self._all():
+            self.tree.item(i, open=False)
+
+    def remove(self, path=None):
+        """項目を消す（子も一緒に）。path を省くと、選んでいる項目
+        （同じ文字の項目が並んでいても、選んでいるものを消す）"""
+        iid = self._chosen() if path is None else self._need(path)
+        if iid is None:
+            return
+
+        def change():
+            for i in [iid, *self._all(iid)]:
+                self.nodes.pop(i, None)
+            self.tree.delete(iid)
+
+        self._quietly(change)
+
+    def _clicked(self, y):
+        """マウスの位置 y の項目を、選んだことにする（右クリック用。on_<id> は呼ばない）"""
+        self._select_iid(self.tree.identify_row(y) or None)
+
+    def _active(self):
+        return "disabled" not in self.tree.state()
 
 
 def resolve_path(ui, path):
@@ -782,6 +1043,26 @@ def make_widget(parent, wd, cell, ui, handlers):
             "<Double-Button-1>",
             lambda e: fire(event="double") if w.tree.identify_row(e.y) else None,
         )
+    elif t == "tree":
+        w = TreeView(parent, fire)
+        w.set_items(tree_items_from_text(text))
+
+        def on_double(e):  # 項目の上でダブルクリック: on_<id>_double
+            if w._active() and w.tree.identify_row(e.y):
+                fire(event="double")
+
+        def on_right(e):  # 右クリック: その項目を選んでから on_<id>_right を呼ぶ
+            if w._active():
+                w.tree.focus_set()
+                w._clicked(e.y)
+                fire(event="right")
+
+        w.on_double, w.on_right = on_double, on_right  # テストから呼べるように
+        right = (
+            "<ButtonPress-2>" if w.tk.call("tk", "windowingsystem") == "aqua" else "<ButtonPress-3>"
+        )
+        w.tree.bind("<Double-Button-1>", on_double)
+        w.tree.bind(right, on_right)
     elif t == "text":
         w = tk.Frame(parent)
         tx = tk.Text(w, wrap="word", width=1, height=1)

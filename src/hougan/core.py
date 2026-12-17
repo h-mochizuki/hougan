@@ -28,6 +28,7 @@ WIDGET_TYPES = {
     "combobox": ("選択肢", 3, 1, "A,B,C"),
     "listbox": ("リスト", 3, 3, "A,B,C"),
     "table": ("表", 4, 3, "列1,列2,列3"),
+    "tree": ("ツリー", 3, 3, "フォルダ/ファイル"),
     "text": ("複数行入力", 4, 3, ""),
     "progress": ("進捗バー", 3, 1, ""),
     "radio": ("ラジオ", 3, 1, "A,B,C"),
@@ -114,7 +115,7 @@ def fit_cell(panel, screen_w, screen_h):
 GROW_KEYS = {"cols": "grow_cols", "rows": "grow_rows"}
 
 # 縦に伸びる部品（ほかの部品は、伸びる行をまたいでも縦は元の高さのまま上に寄せる）
-GROW_TALL = {"listbox", "table", "text", "panel", "tabs", "image", "canvas", "custom"}
+GROW_TALL = {"listbox", "table", "tree", "text", "panel", "tabs", "image", "canvas", "custom"}
 
 
 def grow_list(panel, axis):
@@ -338,6 +339,7 @@ EVENTS = {
     "combobox": "項目が選ばれたとき",
     "listbox": "項目が選ばれたとき",
     "table": "行が選ばれたとき",
+    "tree": "項目が選ばれたとき",
     "radio": "項目が選ばれたとき",
     "spinbox": "値が変わったとき（矢印・Enter キー）",
     "scale": "動かしたとき（動かしている間ずっと）",
@@ -348,10 +350,16 @@ EVENTS = {
 # on_<id>_<名前>(ui) で呼ばれる追加のイベント: 名前 → (使える部品, 呼ばれるタイミング)
 EXTRA_EVENTS = {
     "change": (("entry", "text"), "文字が変わるたびに"),
-    "double": (("listbox", "table", "canvas"), "ダブルクリックされたとき（リストは項目、表は行）"),
+    "double": (
+        ("listbox", "table", "tree", "canvas"),
+        "ダブルクリックされたとき（リスト・ツリーは項目、表は行）",
+    ),
     "drag": (("canvas",), "ボタンを押したままマウスを動かしたとき"),
     "release": (("canvas",), "マウスのボタンを離したとき"),
-    "right": (("canvas",), "マウスの右ボタンが押されたとき"),
+    "right": (
+        ("tree", "canvas"),
+        "マウスの右ボタンが押されたとき（ツリーは、押した項目を選んでから）",
+    ),
     "wheel": (("canvas",), "マウスのホイールが回されたとき"),
     "move": (("canvas",), "ボタンを押さずにマウスを動かしたとき"),
 }
@@ -450,6 +458,10 @@ def handler_stub(wd):
         "image": "    pass",
         "checkbox": f'    checked = ui.get("{wid}")  # True / False\n    pass',
         "table": f'    row = ui.get("{wid}")  # 選ばれた行（文字のリスト）\n    pass',
+        "tree": (
+            f'    path = ui.selected_path("{wid}")  # 選ばれた項目の、根元からの文字のリスト\n'
+            "    pass"
+        ),
         "canvas": (
             f'    cv = ui.canvas("{wid}")\n'
             "    x, y = cv.mouse  # 押した位置（px。左上が 0, 0）\n"

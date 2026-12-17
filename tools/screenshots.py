@@ -166,6 +166,13 @@ def layout(ui, h):
     click(ui, "board", c + 6 * 26, c + 3 * 26)
 
 
+def files(ui, h):
+    t = ui.tree("files")
+    t.open(["写真", "2026"])
+    ui.set("files", ["メモ", "買い物.txt"])
+    h.on_files(ui)
+
+
 def inputs(ui, h):
     ui.set("size", "中")
     ui.set("count", 3)
@@ -229,6 +236,7 @@ EXAMPLES = {
     "stopwatch": stopwatch,
     "memo": memo,
     "layout": layout,
+    "files": files,
     "inputs": inputs,
     "image": nothing,
     "custom": nothing,

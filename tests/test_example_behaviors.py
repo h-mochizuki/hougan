@@ -1,4 +1,4 @@
-"""サンプルの動きのテスト（入力の見本・画像・画面を開く・メモ帳）。
+"""サンプルの動きのテスト（入力の見本・画像・画面を開く・メモ帳・ファイルの一覧）。
 画面は withdraw した root の上に組み立て（ウィンドウを出さない）、handlers の関数を直接呼ぶ。
 ダイアログ・別の画面・ブラウザは差し替える。
 
@@ -10,6 +10,7 @@ test_example_handlers.py（あいさつ・表）にある。
 import json
 import time
 import tkinter as tk
+import types
 from pathlib import Path
 
 import pytest
@@ -308,3 +309,93 @@ def test_memo_help(memo):
     ui, h, shown = memo
     h.on_help(ui)
     assert shown.alerts == [h.HELP]
+
+
+# ---------------------------------------------------------------- ファイルの一覧（apps/files）
+@pytest.fixture
+def files(root, monkeypatch):
+    """(ui, handlers, 出した右クリックメニュー, 練習用のフォルダ)。閉じるときに片付ける"""
+    shown = []
+    monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, x, y, entry="": shown.append(self))
+    path = str(EXAMPLES / "apps" / "files" / "files.json")
+    doc, h = core.load(path), screen.load_handlers(path)
+    ui = UI(root, layout_path=path)
+    widgets.build_panel(root, doc["panel"], doc["cell"], ui, h)
+    menu.build_popups(root, doc, ui, h)
+    h.startup(ui)
+    yield ui, h, shown, Path(h.state["root"])
+    h.shutdown(ui)
+
+
+def test_files_shows_practice_folder(files):
+    ui, h, _, folder = files
+    assert folder.is_dir() and (folder / "メモ" / "買い物.txt").exists()
+    items = ui.items_of("files")
+    assert [it["text"] for it in items] == ["メモ", "写真", "はじめに.txt"]  # フォルダが先
+    assert items[0]["value"] == str(folder / "メモ")
+    assert ui.tree("files").is_open(["メモ"])
+    assert ui.get("info").startswith("練習用のフォルダ")
+    assert not ui.is_enabled("preview")
+
+    ui.set("files", ["メモ", "買い物.txt"])
+    h.on_files(ui)  # 選ぶと中身を出す
+    assert ui.get("preview").startswith("牛乳")
+    assert ui.get("info") == "メモ / 買い物.txt"
+
+
+def test_files_right_click_menu_and_delete(files, monkeypatch):
+    ui, h, shown, folder = files
+    t = ui.tree("files")
+    monkeypatch.setattr(t.tree, "identify_row", lambda y: t._find(["メモ", "予定.txt"]))
+    t.on_right(types.SimpleNamespace(x=5, y=5))  # 右クリック: 項目を選んでからメニュー
+    assert len(shown) == 1 and ui.get("preview").startswith("月曜日")
+
+    asked = []
+    monkeypatch.setattr(ui, "confirm", lambda message, title="": asked.append(message) or True)
+    h.on_delete(ui)
+    assert asked == ["予定.txt を削除しますか？"]
+    assert not (folder / "メモ" / "予定.txt").exists()
+    assert ui.items_of("files")[0]["children"] == [
+        {"text": "買い物.txt", "value": str(folder / "メモ" / "買い物.txt")}
+    ]
+    assert ui.get("info") == "予定.txt を削除しました" and ui.get("preview") == ""
+
+    ui.set("files", ["写真"])  # フォルダは中身ごと
+    h.on_delete(ui)
+    assert "中のファイルごと" in asked[-1] and not (folder / "写真").exists()
+
+
+def test_files_new_and_rename_keep_open_folders(files, monkeypatch):
+    ui, h, _, folder = files
+    t = ui.tree("files")
+    t.open(["写真", "2026"])
+    ui.set("files", ["メモ", "買い物.txt"])
+    answers = iter(["夕飯.txt", "夕食.txt"])
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
+    h.on_new_file(ui)  # ファイルを選んでいれば、そのフォルダに作る
+    assert (folder / "メモ" / "夕飯.txt").exists()
+    assert ui.selected_path("files") == ["メモ", "夕飯.txt"]
+    assert t.is_open(["写真", "2026"])  # 入れ直しても、開いていたフォルダは開いたまま
+    h.on_rename(ui)
+    assert (folder / "メモ" / "夕食.txt").exists() and not (folder / "メモ" / "夕飯.txt").exists()
+    assert ui.selected_path("files") == ["メモ", "夕食.txt"]
+
+    alerts = []
+    monkeypatch.setattr(ui, "alert", lambda message, title="": alerts.append(message))
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: "../外.txt")
+    h.on_new_file(ui)
+    assert "使えません" in alerts[-1] and not (folder.parent / "外.txt").exists()
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: "買い物.txt")
+    h.on_new_file(ui)
+    assert alerts[-1] == "買い物.txt はもうあります"
+
+
+def test_files_reset_and_cleanup(files, monkeypatch):
+    ui, h, _, folder = files
+    (folder / "はじめに.txt").unlink()
+    monkeypatch.setattr(ui, "confirm", lambda message, title="": True)
+    h.on_reset(ui)
+    new = Path(h.state["root"])
+    assert new != folder and not folder.exists() and (new / "はじめに.txt").exists()
+    h.shutdown(ui)
+    assert not new.exists() and h.state["root"] is None

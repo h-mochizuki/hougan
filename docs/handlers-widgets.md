@@ -72,6 +72,57 @@ def on_rename(ui):                                                        # 表�
   ラジオは、選ばれていた項目が無くなれば先頭の項目を選ぶ
 - `ui.set_items` / `ui.items_of` は、ほかの部品では何もしない / `[]` を返す
 
+### ツリー
+
+ツリーは、フォルダの中身のような、階層のある項目を出す部品です。
+
+**項目の書き方**（`ui.set_items` で入れ、`ui.items_of` で同じ書き方で読む）
+
+- 子の無い項目は、文字だけ: `"りんご"`
+- 子のある項目は、`(文字, [子の項目, ...])`: `("果物", ["りんご", "みかん"])`
+- 見せる文字とは別に、プログラムで使う値（ファイルのフルパスや会員番号など）を持たせるときは、辞書で書く:
+  `{"text": "a.txt", "value": "C:/data/a.txt", "children": [...]}`（`value`・`children` は省略できる）
+
+項目は、根元からたどる文字のリスト（パス。例: `["果物", "りんご"]`）で指します。
+
+| 書き方 | すること |
+|---|---|
+| `ui.get(id)` | 選ばれている項目の文字（選ばれていなければ `""`） |
+| `ui.set(id, ["果物", "りんご"])` | その項目を選ぶ（親を開いて見せる）。文字 1 つなら、上から探して最初の項目。無ければ選択なし |
+| `ui.selected_path(id)` | 選ばれている項目のパス（選ばれていなければ `None`） |
+| `t = ui.tree(id)` | ツリーの窓口。下のことができる |
+| `t.selected_value` / `t.selected_text` / `t.selected_path` | 選ばれている項目の値（値の無い項目なら `None`）/ 文字 / パス |
+| `t.open(パス)` / `t.close(パス)` / `t.is_open(パス)` | 開く（親も開く）/ 閉じる / 開いているか |
+| `t.open_all()` / `t.close_all()` | 全部開く / 全部閉じる |
+| `t.remove()` / `t.remove(パス)` | 選んでいる項目 / その項目を消す（子も一緒に） |
+
+- `ui.set_items` で入れ直しても、同じパスの項目は開いたまま・選んだままになります
+  （ファイルを消したあとにフォルダを読み直して入れ直しても、開いていたフォルダは閉じない）
+- 右ボタンを押すと、押した項目を選んでから `on_<id>_right(ui)` が呼ばれます（項目の無い所なら選択を外して）。
+  そこで `ui.popup("メニューのid")` を呼べば、その項目の[右クリックメニュー](handlers-menus.md#右クリックメニュー)になります
+- 同じ親の下に同じ文字の項目が並ぶと、パスでは区別できません。値を持たせて、`t.selected_value` で区別します
+
+```python
+def startup(ui):
+    ui.set_items("files", [
+        {"text": "メモ", "value": "/home/me/メモ", "children": [
+            {"text": "買い物.txt", "value": "/home/me/メモ/買い物.txt"},
+        ]},
+    ])
+
+
+def on_files_right(ui):                 # 右クリック: 押した項目を選んでから呼ばれる
+    if ui.tree("files").selected_value:
+        ui.popup("file_menu")
+
+
+def on_delete(ui):                      # 右クリックメニューの「削除」
+    t = ui.tree("files")
+    if ui.confirm(f"{t.selected_text} を削除しますか？"):
+        os.remove(t.selected_value)
+        t.remove()                      # 選んでいる項目を消す
+```
+
 ### 画像
 
 - レイアウトの `text` に画像のファイル名を書く（レイアウトのファイルからの相対パスでもよい）。
@@ -191,4 +242,5 @@ def on_ok(ui):
 | examples/screens/windows/settings.json | 入力チェック |
 | examples/widgets/inputs | ラジオ・数値入力・スライダー、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
 | examples/screens/resize | 表（テーブル） |
+| examples/apps/files | ツリー。フォルダの中身を出し、右クリックでファイルを作る・名前を変える・消す |
 | examples/widgets/image | 画像の差し替えとクリック |

@@ -62,7 +62,8 @@ def build_props(parent, ed):
         box,
         "選択肢・リスト・ラジオ・タブの文字、\n表の列見出しは「A,B,C」のように\nカンマ区切り。\n"
         "数値入力・スライダーは「最小,最大」。\n"
-        "パネルの文字は見出し（空なら見出し無し）",
+        "パネルの文字は見出し（空なら見出し無し）。\n"
+        "ツリーは「親/子,親/子2」",
         len(PROP_FIELDS) + 1,
     )
     tk.Button(box, text="動作を書く (Ctrl+E)", command=ed.write_handlers).grid(

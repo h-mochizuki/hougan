@@ -317,8 +317,8 @@ def align(panel, ids, how):
 # ラベル・表示欄・進捗バーには止まらない。パネルは枠には止まらず、その順番の所で中の部品を回る
 # （自由枠も同じ。中に置いた tkinter の部品を回る）
 TAB_TYPES = (
-    "button", "entry", "checkbox", "combobox", "listbox", "table", "text", "radio", "spinbox",
-    "scale", "tabs", "panel", "custom",
+    "button", "entry", "checkbox", "combobox", "listbox", "table", "tree", "text", "radio",
+    "spinbox", "scale", "tabs", "panel", "custom",
 )  # fmt: skip
 TAB_MOVES = {
     "first": "最初にする",
