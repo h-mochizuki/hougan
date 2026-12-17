@@ -80,7 +80,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | 閉じるときに「保存しますか？」と聞く | [apps/memo](apps/memo/)・[apps/layout](apps/layout/) |
 | 入力が正しいか確かめる（必須・文字数） | [screens/windows](screens/windows/) の `settings.json` |
 | ウィンドウを広げたら、部品も大きくする | [screens/resize](screens/resize/)・[tutorial/todo](tutorial/todo/) |
-| 表に出して絞り込む | [screens/resize](screens/resize/) |
+| 表に出して絞り込む・列見出しを押して並べ替える | [screens/resize](screens/resize/) |
 | フォルダのような、階層のある項目を出す（ツリー） | [tutorial/notes](tutorial/notes/)・[apps/files](apps/files/) |
 | ある部品にカーソルがあるときのキー（Delete で消す、など） | [tutorial/notes](tutorial/notes/)・[apps/files](apps/files/) |
 | ほかのアプリとの間で、文字をコピー・貼り付けする | [apps/calc](apps/calc/)・[apps/layout](apps/layout/)（`ui.copy_text`・`ui.paste_text`） |

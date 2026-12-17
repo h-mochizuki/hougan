@@ -110,18 +110,46 @@ class _QuietSelect:
         self._pending = 0
 
 
+def sort_order(rows, column, descending=False):
+    """行 rows を column 列の値で並べた、行の番号の順。同じ値の行は、入れた順のまま。
+    空でない値がどれも数（"1,200" や "-3.5" も）なら数として、そうでなければ文字として比べる
+    （英字の大文字・小文字は区別しない）。空の値の行は、昇順でも降順でも最後"""
+    values = [row[column].strip() if column < len(row) else "" for row in rows]
+    filled = [i for i, v in enumerate(values) if v]
+    numbers = [_number(values[i]) for i in filled]
+    if all(n is not None for n in numbers):
+        keys = dict(zip(filled, numbers, strict=True))
+    else:
+        keys = {i: values[i].casefold() for i in filled}
+    ordered = sorted(filled, key=keys.__getitem__, reverse=descending)  # reverse でも安定
+    return ordered + [i for i, v in enumerate(values) if not v]
+
+
+def _number(text):
+    """数として読める文字なら数、読めなければ None（"1,200" の , は読み飛ばす）"""
+    try:
+        n = float(text.replace(",", ""))
+    except ValueError:
+        return None
+    return n if math.isfinite(n) else None
+
+
 class Table(_QuietSelect, tk.Frame):
     """表（ttk.Treeview）。行は文字のリストで持つ
     （Treeview に入れると "001" が 1 になるなどするため、元の文字は self.data に取っておく）。
-    列は表の幅に合わせて伸び縮みする"""
+    列は表の幅に合わせて伸び縮みする。
+    見出しを押すと、その列で並べ替える（押すたびに昇順 ▲・降順 ▼）。並べ替えは見た目だけで、
+    self.data・self.iids（ui.get・ui.selected_index・ui.items_of）は入れた順のまま"""
 
     def __init__(self, parent, headings, on_select):
         super().__init__(parent)
         self.ncols = len(headings)
+        self.titles = list(headings)
+        self.sorted_by = None  # 並べている (列番号, 降順か)。None なら入れた順
         cols = [str(i) for i in range(self.ncols)]
         self.tree = ttk.Treeview(self, columns=cols, show="headings", selectmode="browse")
-        for c, title in zip(cols, headings, strict=True):
-            self.tree.heading(c, text=title)
+        for i, (c, title) in enumerate(zip(cols, headings, strict=True)):
+            self.tree.heading(c, text=title, command=lambda i=i: self._heading_clicked(i))
             self.tree.column(c, width=40, minwidth=20, stretch=True)
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
@@ -143,8 +171,50 @@ class Table(_QuietSelect, tk.Frame):
             self.tree.delete(*self.iids)
             self.data = rows
             self.iids = [self.tree.insert("", "end", values=row) for row in rows]
+            self._arrange()  # 並べ替えていれば、入れ直した行も同じように並べる
 
         self._quietly(change)
+
+    def sort(self, column, descending=False):
+        """column 列（0 から）で並べ替える。None なら入れた順に戻す（見出しの ▲▼ も消す）"""
+        if column is None:
+            self.sorted_by = None
+        else:
+            if isinstance(column, bool) or not isinstance(column, int):
+                raise TypeError(
+                    f"表の列は、番号（0 から）か見出しの文字で指定してください: {column!r}"
+                )
+            if not 0 <= column < self.ncols:
+                raise ValueError(
+                    f"表の列の番号 {column} はありません（0〜{self.ncols - 1}。見出し: "
+                    + "・".join(self.titles)
+                    + "）"
+                )
+            self.sorted_by = (column, bool(descending))
+        self._arrange()
+
+    def _heading_clicked(self, column):
+        """見出しを押した: その列で昇順。もう昇順なら降順、降順なら昇順"""
+        if "disabled" in self.tree.state():
+            return
+        self.sort(column, self.sorted_by == (column, False))
+
+    def _arrange(self):
+        """画面の行を sorted_by の順に並べ、見出しに ▲▼ を付ける（選んだ行は見えるようにする）"""
+        if self.sorted_by is None:
+            order = range(len(self.iids))
+        else:
+            order = sort_order(self.data, *self.sorted_by)
+        for pos, i in enumerate(order):
+            self.tree.move(self.iids[i], "", pos)
+        for i, title in enumerate(self.titles):
+            mark = ""
+            if self.sorted_by is not None and self.sorted_by[0] == i:
+                mark = " ▼" if self.sorted_by[1] else " ▲"
+            self.tree.heading(str(i), text=title + mark)
+        sel = self.tree.selection()
+        if sel:
+            self.tree.see(sel[0])
 
     def selected_index(self):
         """選ばれている行の番号（0 始まり）。選ばれていなければ None"""

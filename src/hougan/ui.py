@@ -140,6 +140,31 @@ class UI:
             raise TypeError(f"ui.tree はツリーだけで使えます（'{wid}' は {t}）")
         return w
 
+    def sort(self, wid, column, descending=False):
+        """表を column 列で並べ替える（見出しを押したのと同じ）。column は列の番号（0 から）か
+        見出しの文字。None なら入れた順に戻す。並べ替えは見た目だけで、ui.get・ui.selected_index・
+        ui.items_of は入れた順のまま"""
+        w = self._table(wid, "sort")
+        if isinstance(column, str):
+            if column not in w.titles:
+                raise ValueError(
+                    f"表 '{wid}' に見出し '{column}' の列はありません（見出し: "
+                    + "・".join(w.titles)
+                    + "）"
+                )
+            column = w.titles.index(column)
+        w.sort(column, descending)
+
+    def sorted_by(self, wid):
+        """表を並べている (列の番号, 降順か)。並べていなければ None"""
+        return self._table(wid, "sorted_by").sorted_by
+
+    def _table(self, wid, method):
+        t, w, _ = self._item(wid)
+        if t != "table":
+            raise TypeError(f"ui.{method} は表だけで使えます（'{wid}' は {t}）")
+        return w
+
     def selected_path(self, wid):
         """ツリーで選ばれている項目の、根元からの文字のリスト（["果物", "りんご"]）。
         選ばれていなければ None"""

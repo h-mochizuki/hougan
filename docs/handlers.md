@@ -113,6 +113,7 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 |---|---|---|
 | 部品の値を読む・書く | `ui.get("id")` / `ui.set("id", 値)` | [部品](handlers-widgets.md#値を読み書きする) |
 | 項目・表の行を入れ替える | `ui.set_items("id", [...])` / `ui.items_of("id")` | [部品](handlers-widgets.md#項目のある部品選択肢リストラジオ表) |
+| 表を並べ替える（見出しを押したのと同じ） | `ui.sort("id", "値段")` / `ui.sort("id", None)` / `ui.sorted_by("id")` | [部品](handlers-widgets.md#表の並べ替え) |
 | ツリーの項目を入れる・開く・消す | `ui.set_items("id", [("親", ["子"])])` / `ui.tree("id").open([...])` / `.remove()` | [部品](handlers-widgets.md#ツリー) |
 | 入力内容をまとめて読む・書く | `ui.values()` → `{"name": "太郎", ...}` / `ui.set_values({...})` | [部品](handlers-widgets.md#まとめて読み書きする) |
 | 使えなくする・隠す・カーソルを移す | `ui.disable("id")` / `ui.enable("id")` / `ui.hide("id")` / `ui.show("id")` / `ui.focus("id")` | [部品](handlers-widgets.md#使えなくする隠すカーソルを移す) |

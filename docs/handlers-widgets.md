@@ -72,6 +72,30 @@ def on_rename(ui):                                                        # 表�
   ラジオは、選ばれていた項目が無くなれば先頭の項目を選ぶ
 - `ui.set_items` / `ui.items_of` は、ほかの部品では何もしない / `[]` を返す
 
+#### 表の並べ替え
+
+使う人が表の列見出しを押すと、その列で並べ替えます。押すたびに昇順（見出しに ▲）と降順（▼）が入れ替わります。
+
+- 並べ替えは**見た目だけ**です。`ui.get`・`ui.selected_index`・`ui.items_of`・`ui.set(id, 行番号)` は、
+  `ui.set_items` で入れた順のままです。プログラムが自分のリストを持ち、`ui.selected_index` の番号で読み書きしていても、ずれません
+- 値がどれも数（`1,200` や `-5` も）の列は数として、そうでなければ文字として比べます（英字の大文字・小文字は区別しない）。
+  空の値の行は、昇順でも降順でも最後です。同じ値の行は、入れた順のままです
+- 選んでいる行は、並べ替えても選んだままです。`on_<id>` は呼ばれません
+- `ui.set_items` で入れ直しても、同じ列・同じ向きで並べます
+- 使えなくした表（`ui.disable`）では、見出しを押しても並べ替えません
+
+| 書き方 | すること |
+|---|---|
+| `ui.sort(id, 列)` / `ui.sort(id, 列, descending=True)` | 列（番号（0 から）か見出しの文字）で並べ替える（降順） |
+| `ui.sort(id, None)` | 入れた順に戻す（見出しの ▲▼ も消す） |
+| `ui.sorted_by(id)` | 並べている `(列の番号, 降順か)`。並べていなければ `None`（閉じるときに覚えておき、次に開いたときに `ui.sort` で戻す、など） |
+
+```python
+def startup(ui):
+    ui.set_items("items", load_items())
+    ui.sort("items", "値段")              # 初めから値段の安い順に
+```
+
 ### ツリー
 
 ツリーは、フォルダの中身のような、階層のある項目を出す部品です。
@@ -284,6 +308,6 @@ def on_ok(ui):
 | examples/screens/windows | 値の読み書き、`ui.values` / `ui.set_values` での保存と読み込み、処理の間ボタンを使えなくする |
 | examples/screens/windows/settings.json | 入力チェック |
 | examples/widgets/inputs | ラジオ・数値入力・スライダー、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
-| examples/screens/resize | 表（テーブル） |
+| examples/screens/resize | 表（テーブル）。列見出しを押すと並べ替える |
 | examples/apps/files | ツリー。フォルダの中身を開いたときに読み（`_open`）、アイコンで見分け、右クリックでファイルを作る・名前を変える・消す |
 | examples/widgets/image | 画像の差し替えとクリック |
