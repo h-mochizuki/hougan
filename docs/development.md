@@ -95,6 +95,16 @@ main への push と pull request では、GitHub Actions（`.github/workflows/c
 - 静的チェックと整形の確認（Linux の Python 3.15 で 1 回）
 - テスト: Linux は Python 3.11〜3.15 のすべて（仮想の画面 Xvfb を使う）、Windows と macOS は 3.11 と 3.15
 
+手元に無い OS（Windows・macOS）で、main に入れる前に作業中のブランチを確かめたいときは、
+ブランチを push してから手動で動かします（終わったら、GitHub のブランチは消す）。
+
+```bash
+git push origin <ブランチ>
+gh workflow run ci.yml --ref <ブランチ>
+gh run list --workflow ci.yml --branch <ブランチ>   # 結果を見る
+git push origin --delete <ブランチ>                  # 終わったら
+```
+
 `v` で始まるタグを push したときは、`.github/workflows/release.yml` がリリースページを作ります（下の「リリース」）。
 
 ## 使っているものの更新（Dependabot）

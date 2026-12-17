@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 手動で動かす（作業中のブランチを、手元に無い OS で確かめるとき:
+  # gh workflow run ci.yml --ref <ブランチ>）
+  workflow_dispatch:
 
 jobs:
   check:
