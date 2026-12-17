@@ -58,7 +58,7 @@ def _code(text):
             value = body[0].value
             if isinstance(value, ast.Constant) and isinstance(value.value, str):
                 node.body = body[1:] or [ast.Pass()]
-    return ast.dump(tree)
+    return ast.unparse(tree)  # ast.dump は Python の版で形が変わるので、ソースの形に戻す
 
 
 def _content(path):
