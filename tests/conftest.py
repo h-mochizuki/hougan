@@ -38,6 +38,12 @@ def pytest_configure(config):
     global _xvfb, _display_note
     if not sys.platform.startswith("linux") or os.environ.get(SHOW_ENV) == "1":
         return
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        # 並べて流すとき（pytest-xdist）は、もとの pytest のプロセスが起動した Xvfb を、
+        # 環境変数 DISPLAY で引き継いで使う。作業用のプロセスでは、この関数がメインでない
+        # スレッドで呼ばれることがあり、そこで起動すると、そのスレッドが終わったときに
+        # Xvfb も止まってしまう（_stop_with_parent はスレッドの終わりを見るため）
+        return
     path = shutil.which("Xvfb")
     if path is None:
         if os.environ.get("DISPLAY"):

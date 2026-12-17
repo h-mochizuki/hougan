@@ -5,6 +5,8 @@
 
 import types
 
+import pytest
+
 from hougan import core, screen, widgets
 from hougan.ui import UI
 
@@ -111,6 +113,7 @@ def test_right_event_is_known_for_list_and_table():
     assert "on_lst_right(ui)" in stub
 
 
+@pytest.mark.window
 def test_real_right_clicks(root):
     """本物の右クリックでも、押した行を選んでから呼ぶ（表示していないと届かないので、画面に出す）"""
     got = []

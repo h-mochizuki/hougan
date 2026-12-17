@@ -224,6 +224,7 @@ def test_image_example(open_example, monkeypatch, opened):
     assert [args[-1] for args in opened] == ["https://docs.python.org/ja/3/library/tkinter.html"]
 
 
+@pytest.mark.window
 def test_image_grows_with_real_window(root, layout):
     """本物のウィンドウを広げると、画像も大きくなる（大きさが変わったことは、表示している画面に
     しか知らされないので、画面に出す）"""

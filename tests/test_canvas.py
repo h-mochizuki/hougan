@@ -202,6 +202,7 @@ def test_mouse_events_are_bound(root):
         assert c.bind(seq), seq
 
 
+@pytest.mark.window
 def test_real_mouse_events_reach_handlers(root):
     """本物のマウスのイベントでも呼ばれる（表示していないと届かないので、画面に出す）"""
     calls = []

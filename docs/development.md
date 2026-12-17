@@ -23,10 +23,16 @@ tools/         補助スクリプト（WSLg の日本語入力の設定、リリ
 ## テストと静的チェック
 
 ```bash
-uv run pytest          # テスト（画面が無い環境では、画面を使うテストはスキップ）
-uv run ruff check .    # 静的チェック
-uv run ruff format .   # コードの整形（README などの Markdown は対象外）
+uv run pytest -n auto -m "not window"  # テスト（ウィンドウを出さないもの。CPU の数だけ並べて流す）
+uv run pytest -m window                # ウィンドウを出すテスト（並べずに流す）
+uv run ruff check .                    # 静的チェック
+uv run ruff format .                   # コードの整形（README などの Markdown は対象外）
 ```
+
+- 画面が無い環境では、画面を使うテストはスキップする
+- 印 `window` は、ウィンドウを画面に出す・フォーカスを取る・本物のクリップボードを使うテストに付ける。
+  並べて流すと、ほかのテストとフォーカスやクリップボードを取り合うので、CI でも並べずに流している。
+  新しくそういうテストを足すときは `@pytest.mark.window` を付ける
 
 - テストでは 1 マスの倍率を 1 に固定している（`tests/conftest.py`）。画面の DPI によって結果が変わらないようにするため
 - 環境変数 `HOUGAN_TEST_NEED_DISPLAY=1` を付けると、画面を作れないテストをスキップせず失敗にする
@@ -46,7 +52,7 @@ sudo apt install xvfb
 手元で別の版のテストをするときは、いつもの `.venv` を変えないよう、別の場所に環境を作ります。
 
 ```bash
-UV_PROJECT_ENVIRONMENT=/tmp/venv311 uv run --managed-python --python 3.11 pytest
+UV_PROJECT_ENVIRONMENT=/tmp/venv311 uv run --managed-python --python 3.11 pytest -n auto -m "not window"
 ```
 
 ## 画面の画像
@@ -112,7 +118,7 @@ git push origin --delete <ブランチ>                  # 終わったら
 `.github/dependabot.yml` により、Dependabot が毎週月曜に次の新しい版を確かめ、あれば更新の pull request を出します。
 
 - GitHub Actions（`actions/checkout`・`astral-sh/setup-uv` など）
-- 開発用のパッケージ（pytest・ruff。`uv.lock` を書き換える）
+- 開発用のパッケージ（pytest・pytest-xdist・ruff。`uv.lock` を書き換える）
 
 pull request には CI が走るので、通っていれば中身（変更点のリンク）を見てマージします。
 ruff の新しい版で静的チェックや整形の決まりが変わり、CI が失敗したときは、手元で `uv run ruff check --fix .` と

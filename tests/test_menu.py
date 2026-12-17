@@ -438,6 +438,7 @@ def test_memo_example(root, open_example, tmp_path, monkeypatch):
     assert ui.get("status") == "memo.txt / 保存しました"
 
 
+@pytest.mark.window
 def test_real_key_presses_reach_handlers(made, root):
     """本物のキーのイベントで、メニューの項目と on_key_<キー> が呼ばれる
     （キーのイベントは表示している画面にしか届かないので、画面に出す。手元では流さず CI で）"""

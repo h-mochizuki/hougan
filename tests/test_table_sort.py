@@ -158,6 +158,7 @@ def test_sort_errors_are_friendly(root):
         ui.sorted_by("msg")
 
 
+@pytest.mark.window
 def test_real_heading_click(root):
     """本物のクリックで見出しを押しても並べ替える（表示していないと届かないので、画面に出す）"""
     ui = build(root)

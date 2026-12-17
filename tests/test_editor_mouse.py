@@ -507,6 +507,7 @@ def test_paste_text_that_is_not_a_widget(ed, editor_clipboard):
     assert [w["id"] for w in ed.cur_panel()["widgets"]] == ["button1"]
 
 
+@pytest.mark.window
 def test_real_clipboard_round_trip(ed, monkeypatch):
     """本物のクリップボードを使う（手元で流すと、クリップボードの中身が変わる）"""
     monkeypatch.setattr(app.Editor, "clip_put", REAL_CLIPBOARD[0])

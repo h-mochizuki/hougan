@@ -270,6 +270,7 @@ def test_auto_zoom_follows_env(ed, monkeypatch):
     assert ed.grid.find_auto_zoom() == 1.5
 
 
+@pytest.mark.window
 def test_ctrl_wheel_zooms(ed):
     ed.root.deiconify()  # 表示していない画面には、マウスのイベントが届かない
     ed.root.update()

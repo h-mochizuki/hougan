@@ -26,6 +26,7 @@ dev-mode-dirs = ["src"]
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.7",
 ]
 
@@ -46,3 +47,8 @@ testpaths = ["tests"]
 pythonpath = ["examples/screens/windows", "examples/screens/resize"]  # windows_handlers などをテストから import するため
 # 1 つのテストが 60 秒を超えたら、各スレッドがどこを実行しているかを出す（止まったテストを CI のログで見つける）
 faulthandler_timeout = 60
+markers = [
+    # 並べて流すと、ほかのテストのウィンドウとフォーカスやクリップボードを取り合うので、1 つずつ流す
+    # （手元では -m "not window" で外す: 画面にウィンドウが出るため）
+    "window: ウィンドウを画面に出す・フォーカスを取る・本物のクリップボードを使うテスト",
+]

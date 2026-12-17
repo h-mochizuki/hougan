@@ -57,7 +57,13 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Test
-        run: uv run pytest -v -rs
+        # ウィンドウを出さないテストは、CPU の数だけ並べて流す
+        run: uv run pytest -v -rs -n auto -m "not window"
+
+      - name: Test windows
+        # ウィンドウを出すテスト（印 window）は、フォーカスやクリップボードを取り合わないよう、1 つずつ流す
+        if: success() || failure()  # 上のテストが失敗しても流す
+        run: uv run pytest -v -rs -m window
 
       - name: Package
         # wheel を作って新しい環境に入れ、サンプルが入っているか確かめる（リリースの前に気づくため）。

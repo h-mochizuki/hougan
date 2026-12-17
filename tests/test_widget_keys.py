@@ -170,6 +170,7 @@ def show(root):
     root.update()
 
 
+@pytest.mark.window
 def test_real_keys_and_clicks(root):
     """本物のキー・クリックでも動く（表示していないと届かないので、画面に出す）"""
     got = []

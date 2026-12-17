@@ -433,6 +433,7 @@ def test_spinbox_accepts_only_integers(text, ok):
     assert widgets._is_int_input(text) is ok
 
 
+@pytest.mark.window
 def test_scale_value_and_event_only_on_user_move(root, ui):
     calls, rec = recorder()
     w = put(root, ui, handlers_module(on_vol=rec("on_vol")), "vol", "scale", "0,10")
@@ -492,6 +493,7 @@ def test_text_change_event(root, ui):
     assert calls == ["change", "change"]
 
 
+@pytest.mark.window
 def test_listbox_double_click_event(root, ui):
     calls, rec = recorder()
     mod = handlers_module(on_fruit=rec("select"), on_fruit_double=rec("double"))
@@ -520,6 +522,7 @@ def test_check_handlers_extra_events():
     ]
 
 
+@pytest.mark.window
 def test_tab_key_follows_layout_order(root, ui):
     """Tab キーで移る順番は、レイアウトの widgets の順（置いた位置ではない）"""
     panel = {
@@ -638,6 +641,7 @@ def test_table_event_only_on_user_selection(root, ui):
     assert calls == ["select"] and ui.get("tbl") == ["y"]
 
 
+@pytest.mark.window
 def test_table_double_click_event(root, ui):
     calls, rec = recorder()
     mod = handlers_module(on_tbl=rec("select"), on_tbl_double=rec("double"))
@@ -654,6 +658,7 @@ def test_table_double_click_event(root, ui):
     assert ui.get("tbl") == ["りんご"]
 
 
+@pytest.mark.window
 def test_table_columns_fill_width(root, ui):
     w = put(root, ui, None, "tbl", "table", "a,b,c", w=12, h=4)
     root.deiconify()
@@ -672,6 +677,7 @@ def test_selected_index_only_for_list_and_table(root, ui):
 
 
 # --- クリップボード ---------------------------------------------------------------
+@pytest.mark.window
 def test_copy_and_paste_text(root):
     """本物のクリップボードを使う（手元で流すと、クリップボードの中身が変わる）"""
     ui = UI(root)

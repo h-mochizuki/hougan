@@ -329,6 +329,7 @@ def test_settings_example_requires_name(root, dialogs):
     assert ui._closed and ui.result == {"name": "太郎"}
 
 
+@pytest.mark.window
 def test_real_focus_out_marks_field(ui, root):
     """欄から離れると確かめて、赤い枠を付ける（カーソルの移動は表示している画面でしか起きないので、
     画面に出す。手元では流さず CI で）"""
