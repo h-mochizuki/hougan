@@ -1238,273 +1238,360 @@ def wrap_to_width(w, width):
     w.hougan_rewrap = rewrap
 
 
-def make_widget(parent, wd, cell, ui, handlers):
-    """部品を作って設計どおりの位置に置き、いちばん外側のウィジェットを返す"""
-    t, wid, text = wd["type"], wd["id"], wd.get("text", "")
+class _Build:
+    """部品を 1 つ作るのに要るもの（_make_<種類> に渡す）"""
 
-    def fire(*_, event=""):
+    def __init__(self, parent, wd, cell, ui, handlers):
+        self.parent, self.wd, self.cell, self.ui, self.handlers = parent, wd, cell, ui, handlers
+        self.type, self.id, self.text = wd["type"], wd["id"], wd.get("text", "")
+
+    def fire(self, *_, event=""):
         """on_<id>(ui)（event があれば on_<id>_<event>(ui)）を呼ぶ。
         ui.set で値を入れている間は呼ばない（handlers の中で同じ部品を書き換えても繰り返さない）"""
-        if ui.quiet:
+        if self.ui.quiet:
             return
-        name = f"on_{wid}_{event}" if event else "on_" + wid
-        fn = getattr(handlers, name, None) if handlers else None
+        name = f"on_{self.id}_{event}" if event else "on_" + self.id
+        fn = getattr(self.handlers, name, None) if self.handlers else None
         if fn:
             try:
-                fn(ui)
+                fn(self.ui)
             except Exception as e:
-                errors.report_error(ui.root, name, e)
+                errors.report_error(self.ui.root, name, e)
 
-    def fire_change(*_):
-        fire(event="change")
+    def fire_change(self, *_):
+        self.fire(event="change")
 
-    var = None
-    outer = None  # 部品を包む枠（キャンバスだけ。スクロールバーを並べるため）
-    if t == "label":
-        w = tk.Label(parent, text=text, anchor="w")
-    elif t == "button":
-        w = tk.Button(parent, text=text, command=fire)
-    elif t == "entry":
-        var = tk.StringVar(parent, value=text)
-        w = tk.Entry(parent, textvariable=var)
-        w.bind("<Return>", fire)
-        var.trace_add("write", fire_change)
-    elif t == "display":
-        var = tk.StringVar(parent, value=text)
-        w = tk.Label(
-            parent, textvariable=var, anchor="w", bg="white", relief="sunken", borderwidth=1
-        )
-    elif t == "checkbox":
-        var = tk.BooleanVar(parent, value=False)
-        w = tk.Checkbutton(parent, text=text, variable=var, anchor="w", command=fire)
-    elif t == "combobox":
-        items = core.split_items(text)
-        var = tk.StringVar(parent, value=items[0] if items else "")
-        w = ttk.Combobox(parent, textvariable=var, values=items, state="readonly")
-        w.bind("<<ComboboxSelected>>", fire)
-    elif t == "listbox":
-        w = tk.Frame(parent)
-        lb = tk.Listbox(w, exportselection=False)
-        sb = ttk.Scrollbar(w, orient="vertical", command=lb.yview)
-        lb.configure(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        lb.pack(side="left", fill="both", expand=True)
-        for s in core.split_items(text):
-            lb.insert("end", s)
-        lb.bind("<<ListboxSelect>>", fire)
-        lb.bind("<Double-Button-1>", lambda _: fire(event="double"))
-        w.listbox = lb
+    def has_handler(self, name):
+        """handlers に、その名前の関数があるか"""
+        return bool(self.handlers) and callable(getattr(self.handlers, name, None))
 
-        def on_right(e):  # 右クリック: その行を選んでから on_<id>_right を呼ぶ
-            if str(lb.cget("state")) == "disabled":
-                return
-            lb.focus_set()
-            lb.selection_clear(0, "end")  # プログラムから選んでも <<ListboxSelect>> は起きない
-            i = lb.nearest(e.y)  # いちばん近い行（最後の行より下を押しても、最後の行になる）
-            box = lb.bbox(i) if lb.size() else None
-            if box and box[1] <= e.y < box[1] + box[3]:  # 本当に行の上なら
-                lb.selection_set(i)
-                lb.activate(i)
-            fire(event="right")
+    def base_dir(self):
+        """レイアウトのファイルのフォルダ（画像の場所の基準）。ファイルが無ければ None"""
+        path = self.ui.layout_path
+        return os.path.dirname(os.path.abspath(path)) if path else None
 
-        w.on_right = on_right  # テストから呼べるように
-        lb.bind(_right_button(lb), on_right)
-    elif t == "table":
-        w = Table(parent, core.split_items(text) or ["列1"], fire)
-        w.tree.bind(
-            "<Double-Button-1>",
-            lambda e: fire(event="double") if w.tree.identify_row(e.y) else None,
-        )
-
-        def on_right(e):  # 右クリック: その行を選んでから on_<id>_right を呼ぶ
-            if "disabled" in w.tree.state():
-                return
-            w.tree.focus_set()
-            row = w.tree.identify_row(e.y)
-
-            def change():
-                if row:
-                    w.tree.selection_set(row)
-                    w.tree.focus(row)
-                elif w.tree.selection():
-                    w.tree.selection_remove(*w.tree.selection())
-
-            w._quietly(change)  # 選んだことで on_<id> は呼ばない
-            fire(event="right")
-
-        w.on_right = on_right  # テストから呼べるように
-        w.tree.bind(_right_button(w.tree), on_right)
-    elif t == "tree":
-        open_name = f"on_{wid}_open"
-        has_open = bool(handlers) and callable(getattr(handlers, open_name, None))
-        base = os.path.dirname(os.path.abspath(ui.layout_path)) if ui.layout_path else None
-        on_open = (lambda: fire(event="open")) if has_open else None
-        w = TreeView(parent, fire, on_open, open_name, base_dir=base)
-        w.set_items(tree_items_from_text(text))
-
-        def on_double(e):  # 項目の上でダブルクリック: on_<id>_double
-            if w._active() and w.tree.identify_row(e.y):
-                fire(event="double")
-
-        def on_right(e):  # 右クリック: その項目を選んでから on_<id>_right を呼ぶ
-            if w._active():
-                w.tree.focus_set()
-                w._clicked(e.y)
-                fire(event="right")
-
-        w.on_double, w.on_right = on_double, on_right  # テストから呼べるように
-        w.tree.bind("<Double-Button-1>", on_double)
-        w.tree.bind(_right_button(w.tree), on_right)
-    elif t == "text":
-        w = tk.Frame(parent)
-        tx = tk.Text(w, wrap="word", width=1, height=1)
-        sb = ttk.Scrollbar(w, orient="vertical", command=tx.yview)
-        tx.configure(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        tx.pack(side="left", fill="both", expand=True)
-        tx.insert("1.0", text)
-        tx.edit_modified(False)
-
-        def on_modified(_):
-            if tx.edit_modified():  # False に戻したときにも来るので、変わったときだけ
-                tx.edit_modified(False)
-                fire_change()
-
-        tx.bind("<<Modified>>", on_modified)
-        ui.items[wid] = (t, tx, None)
-        ui.outer[wid] = w
-        _place(w, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
-        return w
-    elif t == "progress":
-        w = ttk.Progressbar(parent, maximum=100)
-    elif t == "radio":
-        var = tk.StringVar(parent)
-        w = tk.Frame(parent)
-        w.rows = wd["h"]
-        w.disabled = False
-
-        def rebuild(items):
-            """項目を並べ直す。縦に並べきれる高さ（マス）なら縦、そうでなければ横"""
-            for b in w.winfo_children():
-                b.destroy()
-            w.items = list(items)
-            side = "top" if 1 < len(w.items) <= w.rows else "left"
-            state = "disabled" if w.disabled else "normal"  # ui.disable 中は新しい項目も押せない
-            for s in w.items:
-                tk.Radiobutton(
-                    w, text=s, value=s, variable=var, anchor="w", command=fire, state=state
-                ).pack(side=side, anchor="w", padx=(0, 6))
-            if var.get() not in w.items:
-                var.set(w.items[0] if w.items else "")
-
-        w.rebuild = rebuild
-        rebuild(core.split_items(text))
-    elif t == "spinbox":
-        lo, hi = core.number_range(text)
-        var = tk.StringVar(parent, value=str(lo))
-        w = tk.Spinbox(parent, from_=lo, to=hi, increment=1, textvariable=var, command=fire)
-        w.configure(validate="key", validatecommand=(w.register(_is_int_input), "%P"))
-        w.range = (lo, hi)
-        w.bind("<Return>", fire)
-    elif t == "scale":
-        lo, hi = core.number_range(text)
-        var = tk.IntVar(parent, value=lo)
-        w = tk.Scale(
-            parent, from_=lo, to=hi, orient="horizontal", variable=var, showvalue=wd["h"] >= 2
-        )
-        w.range = (lo, hi)
-        w.last = lo  # ui.set で入れた値。スライダーの command は後から呼ばれるので、これで見分ける
-
-        def on_slide(_):
-            if var.get() != w.last:
-                w.last = var.get()
-                fire()
-
-        w.configure(command=on_slide)
-    elif t == "panel":
-        # 文字があれば、それを見出しにした枠（LabelFrame）。無ければ、見出しの無い枠
-        title = text.strip()
-        if title:
-            w = tk.LabelFrame(parent, text=title, relief="groove", borderwidth=2)
-        else:
-            w = tk.Frame(parent, relief="groove", borderwidth=2)
-        w.pack_propagate(False)
-        sub = wd["panel"]
+    def sub_area(self, master, sub):
+        """入れ子の方眼 sub（パネル・タブの中）を、スクロールできる場所に組み立てる"""
+        cell = self.cell
         sa = ScrollArea(
-            w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub), _reach(sub, cell), PAD
+            master,
+            sub["cols"] * cell,
+            sub["rows"] * cell,
+            *core.can_grow(sub),
+            _reach(sub, cell),
+            PAD,
         )
-        sa.pack(fill="both", expand=True)
-        build_panel(sa.inner, sub, cell, ui, handlers)
-    elif t == "tabs":
-        w = ttk.Notebook(parent, style=_notebook_style(parent))
-        for tab in wd["tabs"]:
-            sub = tab["panel"]
-            sa = ScrollArea(
-                w,
-                sub["cols"] * cell,
-                sub["rows"] * cell,
-                *core.can_grow(sub),
-                _reach(sub, cell),
-                PAD,
-            )
-            w.add(sa, text=tab["title"])
-            build_panel(sa.inner, sub, cell, ui, handlers)
-    elif t == "image":
-        w = ImageView(parent, ui, fire)
-        w.load(text.strip())
-    elif t == "canvas":
-        # キャンバスとスクロールバーを枠に入れる（スクロールバーは、描く範囲を決めたときだけ出す）
-        outer = tk.Frame(parent)
-        outer.grid_rowconfigure(0, weight=1)
-        outer.grid_columnconfigure(0, weight=1)
-        try:
-            w = tk.Canvas(outer, bg=text.strip() or "white", highlightthickness=0)
-        except tk.TclError:  # 色として読めない文字なら白
-            w = tk.Canvas(outer, bg="white", highlightthickness=0)
-        w.grid(row=0, column=0, sticky="nsew")
-        vbar = ttk.Scrollbar(outer, orient="vertical", command=w.yview)
-        hbar = ttk.Scrollbar(outer, orient="horizontal", command=w.xview)
-        w.configure(xscrollcommand=hbar.set, yscrollcommand=vbar.set)
-        base = os.path.dirname(os.path.abspath(ui.layout_path)) if ui.layout_path else None
+        build_panel(sa.inner, sub, cell, self.ui, self.handlers)
+        return sa
 
-        def has(event):
-            return bool(handlers) and callable(getattr(handlers, f"on_{wid}_{event}", None))
 
-        var = CanvasArea(w, base, fire, has, bars=(vbar, hbar))
-        right = (
-            "<ButtonPress-2>" if w.tk.call("tk", "windowingsystem") == "aqua" else "<ButtonPress-3>"
-        )
-        for seq, event in (
-            ("<ButtonPress-1>", ""),
-            ("<B1-Motion>", "drag"),
-            ("<ButtonRelease-1>", "release"),
-            ("<Double-Button-1>", "double"),
-            (right, "right"),
-            ("<Motion>", "move"),
-        ):
-            w.bind(seq, lambda e, event=event, area=var: area._on_mouse(event, e.x, e.y, e.state))
-        # ホイール（Windows・macOS・Tk 9 は MouseWheel、Tk 8.6 の Linux は Button-4/5）
-        w.bind(
-            "<MouseWheel>",
-            lambda e, a=var: a._on_wheel(e.x, e.y, 1 if e.delta > 0 else -1, e.state),
-        )
-        w.bind("<Button-4>", lambda e, a=var: a._on_wheel(e.x, e.y, 1, e.state))
-        w.bind("<Button-5>", lambda e, a=var: a._on_wheel(e.x, e.y, -1, e.state))
-    elif t == "custom":
-        # 中身は handlers の build_<id>(ui, frame) が作る。ほかの部品がそろってから呼ぶよう、
-        # ここでは覚えておくだけ（screen.open_window が ui._run_builders で呼ぶ）
-        w = tk.Frame(parent)
-        fn = getattr(handlers, f"build_{wid}", None) if handlers else None
-        if fn:
-            ui._builders.append((wid, fn))
+class _Made:
+    """_make_<種類> が作ったもの。
+    widget: ui.items に入れる部品。var: 値の変数（無ければ None）。
+    outer: 画面に置く外側の枠（部品そのものを置くなら None）"""
+
+    def __init__(self, widget, var=None, outer=None):
+        self.widget, self.var, self.outer = widget, var, outer
+
+
+def _make_label(b):
+    return _Made(tk.Label(b.parent, text=b.text, anchor="w"))
+
+
+def _make_button(b):
+    return _Made(tk.Button(b.parent, text=b.text, command=b.fire))
+
+
+def _make_entry(b):
+    var = tk.StringVar(b.parent, value=b.text)
+    w = tk.Entry(b.parent, textvariable=var)
+    w.bind("<Return>", b.fire)
+    var.trace_add("write", b.fire_change)
+    return _Made(w, var)
+
+
+def _make_display(b):
+    var = tk.StringVar(b.parent, value=b.text)
+    w = tk.Label(b.parent, textvariable=var, anchor="w", bg="white", relief="sunken", borderwidth=1)
+    return _Made(w, var)
+
+
+def _make_checkbox(b):
+    var = tk.BooleanVar(b.parent, value=False)
+    w = tk.Checkbutton(b.parent, text=b.text, variable=var, anchor="w", command=b.fire)
+    return _Made(w, var)
+
+
+def _make_combobox(b):
+    items = core.split_items(b.text)
+    var = tk.StringVar(b.parent, value=items[0] if items else "")
+    w = ttk.Combobox(b.parent, textvariable=var, values=items, state="readonly")
+    w.bind("<<ComboboxSelected>>", b.fire)
+    return _Made(w, var)
+
+
+def _make_listbox(b):
+    w = tk.Frame(b.parent)
+    lb = tk.Listbox(w, exportselection=False)
+    sb = ttk.Scrollbar(w, orient="vertical", command=lb.yview)
+    lb.configure(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    lb.pack(side="left", fill="both", expand=True)
+    for s in core.split_items(b.text):
+        lb.insert("end", s)
+    lb.bind("<<ListboxSelect>>", b.fire)
+    lb.bind("<Double-Button-1>", lambda _: b.fire(event="double"))
+    w.listbox = lb
+
+    def on_right(e):  # 右クリック: その行を選んでから on_<id>_right を呼ぶ
+        if str(lb.cget("state")) == "disabled":
+            return
+        lb.focus_set()
+        lb.selection_clear(0, "end")  # プログラムから選んでも <<ListboxSelect>> は起きない
+        i = lb.nearest(e.y)  # いちばん近い行（最後の行より下を押しても、最後の行になる）
+        box = lb.bbox(i) if lb.size() else None
+        if box and box[1] <= e.y < box[1] + box[3]:  # 本当に行の上なら
+            lb.selection_set(i)
+            lb.activate(i)
+        b.fire(event="right")
+
+    w.on_right = on_right  # テストから呼べるように
+    lb.bind(_right_button(lb), on_right)
+    return _Made(w)
+
+
+def _make_table(b):
+    w = Table(b.parent, core.split_items(b.text) or ["列1"], b.fire)
+    w.tree.bind(
+        "<Double-Button-1>",
+        lambda e: b.fire(event="double") if w.tree.identify_row(e.y) else None,
+    )
+
+    def on_right(e):  # 右クリック: その行を選んでから on_<id>_right を呼ぶ
+        if "disabled" in w.tree.state():
+            return
+        w.tree.focus_set()
+        row = w.tree.identify_row(e.y)
+
+        def change():
+            if row:
+                w.tree.selection_set(row)
+                w.tree.focus(row)
+            elif w.tree.selection():
+                w.tree.selection_remove(*w.tree.selection())
+
+        w._quietly(change)  # 選んだことで on_<id> は呼ばない
+        b.fire(event="right")
+
+    w.on_right = on_right  # テストから呼べるように
+    w.tree.bind(_right_button(w.tree), on_right)
+    return _Made(w)
+
+
+def _make_tree(b):
+    open_name = f"on_{b.id}_open"
+    on_open = (lambda: b.fire(event="open")) if b.has_handler(open_name) else None
+    w = TreeView(b.parent, b.fire, on_open, open_name, base_dir=b.base_dir())
+    w.set_items(tree_items_from_text(b.text))
+
+    def on_double(e):  # 項目の上でダブルクリック: on_<id>_double
+        if w._active() and w.tree.identify_row(e.y):
+            b.fire(event="double")
+
+    def on_right(e):  # 右クリック: その項目を選んでから on_<id>_right を呼ぶ
+        if w._active():
+            w.tree.focus_set()
+            w._clicked(e.y)
+            b.fire(event="right")
+
+    w.on_double, w.on_right = on_double, on_right  # テストから呼べるように
+    w.tree.bind("<Double-Button-1>", on_double)
+    w.tree.bind(_right_button(w.tree), on_right)
+    return _Made(w)
+
+
+def _make_text(b):
+    outer = tk.Frame(b.parent)
+    tx = tk.Text(outer, wrap="word", width=1, height=1)
+    sb = ttk.Scrollbar(outer, orient="vertical", command=tx.yview)
+    tx.configure(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    tx.pack(side="left", fill="both", expand=True)
+    tx.insert("1.0", b.text)
+    tx.edit_modified(False)
+
+    def on_modified(_):
+        if tx.edit_modified():  # False に戻したときにも来るので、変わったときだけ
+            tx.edit_modified(False)
+            b.fire_change()
+
+    tx.bind("<<Modified>>", on_modified)
+    return _Made(tx, outer=outer)
+
+
+def _make_progress(b):
+    return _Made(ttk.Progressbar(b.parent, maximum=100))
+
+
+def _make_radio(b):
+    var = tk.StringVar(b.parent)
+    w = tk.Frame(b.parent)
+    w.rows = b.wd["h"]
+    w.disabled = False
+
+    def rebuild(items):
+        """項目を並べ直す。縦に並べきれる高さ（マス）なら縦、そうでなければ横"""
+        for child in w.winfo_children():
+            child.destroy()
+        w.items = list(items)
+        side = "top" if 1 < len(w.items) <= w.rows else "left"
+        state = "disabled" if w.disabled else "normal"  # ui.disable 中は新しい項目も押せない
+        for s in w.items:
+            tk.Radiobutton(
+                w, text=s, value=s, variable=var, anchor="w", command=b.fire, state=state
+            ).pack(side=side, anchor="w", padx=(0, 6))
+        if var.get() not in w.items:
+            var.set(w.items[0] if w.items else "")
+
+    w.rebuild = rebuild
+    rebuild(core.split_items(b.text))
+    return _Made(w, var)
+
+
+def _make_spinbox(b):
+    lo, hi = core.number_range(b.text)
+    var = tk.StringVar(b.parent, value=str(lo))
+    w = tk.Spinbox(b.parent, from_=lo, to=hi, increment=1, textvariable=var, command=b.fire)
+    w.configure(validate="key", validatecommand=(w.register(_is_int_input), "%P"))
+    w.range = (lo, hi)
+    w.bind("<Return>", b.fire)
+    return _Made(w, var)
+
+
+def _make_scale(b):
+    lo, hi = core.number_range(b.text)
+    var = tk.IntVar(b.parent, value=lo)
+    w = tk.Scale(
+        b.parent, from_=lo, to=hi, orient="horizontal", variable=var, showvalue=b.wd["h"] >= 2
+    )
+    w.range = (lo, hi)
+    w.last = lo  # ui.set で入れた値。スライダーの command は後から呼ばれるので、これで見分ける
+
+    def on_slide(_):
+        if var.get() != w.last:
+            w.last = var.get()
+            b.fire()
+
+    w.configure(command=on_slide)
+    return _Made(w, var)
+
+
+def _make_panel(b):
+    # 文字があれば、それを見出しにした枠（LabelFrame）。無ければ、見出しの無い枠
+    title = b.text.strip()
+    if title:
+        w = tk.LabelFrame(b.parent, text=title, relief="groove", borderwidth=2)
     else:
-        raise ValueError(f"未対応の部品: {t}")
+        w = tk.Frame(b.parent, relief="groove", borderwidth=2)
+    w.pack_propagate(False)
+    b.sub_area(w, b.wd["panel"]).pack(fill="both", expand=True)
+    return _Made(w)
 
+
+def _make_tabs(b):
+    w = ttk.Notebook(b.parent, style=_notebook_style(b.parent))
+    for tab in b.wd["tabs"]:
+        w.add(b.sub_area(w, tab["panel"]), text=tab["title"])
+    return _Made(w)
+
+
+def _make_image(b):
+    w = ImageView(b.parent, b.ui, b.fire)
+    w.load(b.text.strip())
+    return _Made(w)
+
+
+def _make_canvas(b):
+    # キャンバスとスクロールバーを枠に入れる（スクロールバーは、描く範囲を決めたときだけ出す）
+    outer = tk.Frame(b.parent)
+    outer.grid_rowconfigure(0, weight=1)
+    outer.grid_columnconfigure(0, weight=1)
+    try:
+        w = tk.Canvas(outer, bg=b.text.strip() or "white", highlightthickness=0)
+    except tk.TclError:  # 色として読めない文字なら白
+        w = tk.Canvas(outer, bg="white", highlightthickness=0)
+    w.grid(row=0, column=0, sticky="nsew")
+    vbar = ttk.Scrollbar(outer, orient="vertical", command=w.yview)
+    hbar = ttk.Scrollbar(outer, orient="horizontal", command=w.xview)
+    w.configure(xscrollcommand=hbar.set, yscrollcommand=vbar.set)
+
+    def has(event):
+        return b.has_handler(f"on_{b.id}_{event}")
+
+    area = CanvasArea(w, b.base_dir(), b.fire, has, bars=(vbar, hbar))
+    for seq, event in (
+        ("<ButtonPress-1>", ""),
+        ("<B1-Motion>", "drag"),
+        ("<ButtonRelease-1>", "release"),
+        ("<Double-Button-1>", "double"),
+        (_right_button(w), "right"),
+        ("<Motion>", "move"),
+    ):
+        w.bind(seq, lambda e, event=event: area._on_mouse(event, e.x, e.y, e.state))
+    # ホイール（Windows・macOS・Tk 9 は MouseWheel、Tk 8.6 の Linux は Button-4/5）
+    w.bind("<MouseWheel>", lambda e: area._on_wheel(e.x, e.y, 1 if e.delta > 0 else -1, e.state))
+    w.bind("<Button-4>", lambda e: area._on_wheel(e.x, e.y, 1, e.state))
+    w.bind("<Button-5>", lambda e: area._on_wheel(e.x, e.y, -1, e.state))
+    return _Made(w, area, outer)  # ui.items の 3 つ目は、描くための CanvasArea
+
+
+def _make_custom(b):
+    # 中身は handlers の build_<id>(ui, frame) が作る。ほかの部品がそろってから呼ぶよう、
+    # ここでは覚えておくだけ（screen.open_window が ui._run_builders で呼ぶ）
+    w = tk.Frame(b.parent)
+    fn = getattr(b.handlers, f"build_{b.id}", None) if b.handlers else None
+    if fn:
+        b.ui._builders.append((b.id, fn))
+    return _Made(w)
+
+
+# 部品の種類 → それを作る関数（新しい部品は、_make_<種類> を書いてここに足す）
+_MAKERS = {
+    "label": _make_label,
+    "button": _make_button,
+    "entry": _make_entry,
+    "display": _make_display,
+    "checkbox": _make_checkbox,
+    "combobox": _make_combobox,
+    "listbox": _make_listbox,
+    "table": _make_table,
+    "tree": _make_tree,
+    "text": _make_text,
+    "progress": _make_progress,
+    "radio": _make_radio,
+    "spinbox": _make_spinbox,
+    "scale": _make_scale,
+    "panel": _make_panel,
+    "tabs": _make_tabs,
+    "image": _make_image,
+    "canvas": _make_canvas,
+    "custom": _make_custom,
+}
+
+
+def make_widget(parent, wd, cell, ui, handlers):
+    """部品を作って設計どおりの位置に置き、画面に置いたいちばん外側のウィジェットを返す"""
+    t, wid = wd["type"], wd["id"]
+    make = _MAKERS.get(t)
+    if make is None:
+        raise ValueError(f"未対応の部品: {t}")
+    made = make(_Build(parent, wd, cell, ui, handlers))
+    w = made.widget
     if t in ("label", "display") and wd.get("h", 1) >= 2:
         wrap_to_width(w, wd["w"] * cell - 2 * PAD)
-    box = outer if outer is not None else w  # 画面に置くもの（キャンバスは枠ごと）
+    box = made.outer if made.outer is not None else w  # 画面に置くもの（キャンバス・文章は枠ごと）
     box.hougan_flush = t in ("panel", "tabs")
-    ui.items[wid] = (t, w, var)
+    ui.items[wid] = (t, w, made.var)
     ui.outer[wid] = box
     _place(box, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
     return box

@@ -513,3 +513,10 @@ def test_table_widget_and_handler_stub():
     stub = core.handler_stub(wd)
     assert "行が選ばれたとき" in stub and "on_table1_double" in stub
     assert 'row = ui.get("table1")' in stub
+
+
+def test_every_widget_type_can_be_made():
+    """エディタで置ける部品の種類は、どれも実行のときに作れる（作る関数の表に漏れが無い）"""
+    from hougan import widgets
+
+    assert set(widgets._MAKERS) == set(core.WIDGET_TYPES)
