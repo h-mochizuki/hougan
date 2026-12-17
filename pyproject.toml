@@ -1,6 +1,6 @@
 [project]
 name = "hougan"
-version = "0.8.0"
+version = "0.9.0"
 description = "方眼紙に部品を置いてGUIを作るエディタと、作ったGUIを動かす実行側（tkinter のみ）"
 readme = "README.md"
 license = "MIT"
