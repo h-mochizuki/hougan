@@ -73,6 +73,11 @@ def build_props(parent, ed):
         row=len(PROP_FIELDS) + 3, column=0, columnspan=2, pady=2
     )
 
+    ed.colbox = tk.LabelFrame(frame, text="表の列の幅（マス）")
+    ed.colbox.pack(fill="x", pady=2)
+    ed.col_vars = []
+    show_columns(ed, None)
+
     ibox = tk.LabelFrame(frame, text="中身（パネル／タブ）")
     ibox.pack(fill="x", pady=2)
     tk.Label(ibox, text="タブ番号").grid(row=0, column=0, sticky="e")
@@ -105,6 +110,25 @@ def build_props(parent, ed):
         5,
     )
     return frame
+
+
+def show_columns(ed, wd):
+    """「表の列の幅」の枠に、表 wd の列ごとの幅の欄を並べる（表でなければ説明だけ）。
+    欄は ed.col_vars に [(見出し, StringVar), ...] で入れる"""
+    for child in ed.colbox.winfo_children():
+        child.destroy()
+    ed.col_vars = []
+    if not wd or wd["type"] != "table":
+        _hint(ed.colbox, "表を選ぶと、列ごとの幅を入れられます", 0)
+        return
+    for r, (title, width) in enumerate(core.table_columns(wd)):
+        var = tk.StringVar(value="" if width is None else f"{width:g}")
+        tk.Label(ed.colbox, text=title).grid(row=r, column=0, sticky="e")
+        entry = tk.Entry(ed.colbox, textvariable=var, width=6)
+        entry.grid(row=r, column=1, sticky="w")
+        _on_enter(entry, ed.apply_props)
+        ed.col_vars.append((title, var))
+    _hint(ed.colbox, "空の列は、残りの幅を分け合う。\n「選択中の部品」の適用で決まる", r + 1)
 
 
 def _fields(box, v, fields, apply, start=0, width=8):

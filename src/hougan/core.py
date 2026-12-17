@@ -223,6 +223,66 @@ def unique_id(doc, t):
     return f"{t}{n}"
 
 
+def table_columns(wd):
+    """表の列の一覧 [(見出し, 幅のマス), ...]。幅が決まっていなければ None（残りを分け合う）。
+    columns があればそれを、無ければ文字（「コード,名前」のカンマ区切り）を読む"""
+    cols = wd.get("columns")
+    if cols is None:
+        return [(title, None) for title in split_items(wd.get("text", "")) or ["列1"]]
+    out = []
+    for c in cols:
+        if isinstance(c, str):
+            out.append((c, None))
+        else:
+            out.append((c["title"], c.get("width")))
+    return out or [("列1", None)]
+
+
+def set_table_columns(wd, columns):
+    """表の列を [(見出し, 幅のマス or None), ...] にする。幅をどれも決めていなければ
+    columns を書かず、文字（カンマ区切り）だけにする（今までのレイアウトと同じ形）"""
+    wd["text"] = ",".join(title for title, _ in columns)
+    if all(width is None for _, width in columns):
+        wd.pop("columns", None)
+    else:
+        wd["columns"] = [
+            title if width is None else {"title": title, "width": width} for title, width in columns
+        ]
+
+
+def columns_problems(wd):
+    """columns の書き方の問題（文章のリスト）"""
+    if "columns" not in wd:
+        return []
+    wid, cols = wd["id"], wd["columns"]
+    if wd["type"] != "table":
+        return [f"'{wid}' の columns は、表にだけ書けます"]
+    how = '（列ごとに "見出し" か {"title": "見出し", "width": 幅のマス}）'
+    if not isinstance(cols, list) or not cols:
+        return [f"'{wid}' の columns は、列のリストで書いてください" + how]
+    errs = []
+    for i, c in enumerate(cols):
+        if isinstance(c, str):
+            continue
+        if not isinstance(c, dict) or not isinstance(c.get("title"), str):
+            errs.append(f"'{wid}' の columns の {i + 1} 列目の書き方が違います" + how)
+            continue
+        extra = sorted(set(c) - {"title", "width"})
+        if extra:
+            errs.append(
+                f"'{wid}' の columns の {i + 1} 列目に、使えない項目があります: {', '.join(extra)}"
+            )
+        width = c.get("width")
+        if width is not None and not (
+            isinstance(width, int | float) and not isinstance(width, bool) and width > 0
+        ):
+            errs.append(
+                f"'{wid}' の列「{c['title']}」の幅 {width!r} は、"
+                "0 より大きい数（マス）で書いてください"
+            )
+    return errs
+
+
 def fix_children(wd):
     """panel / tabs 部品の中身(子パネル)を、文字や大きさに合わせて整える"""
     t = wd["type"]
@@ -296,6 +356,7 @@ def validate(doc):
             if wd["w"] < mw or wd["h"] < mh:
                 errs.append(f"'{wid}' が最小サイズ {mw}x{mh} より小さいです")
             errs.extend(checks.rule_problems(wd))
+            errs.extend(columns_problems(wd))
             if tips.tip_problem(wd):
                 errs.append(tips.tip_problem(wd))
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):
@@ -311,6 +372,8 @@ def validate(doc):
 def _fix_all(panel):
     for wd in panel["widgets"]:
         wd.setdefault("text", "")
+        if wd["type"] == "table" and not columns_problems(wd) and "columns" in wd:
+            wd["text"] = ",".join(title for title, _ in table_columns(wd))
         fix_children(wd)
         for sub in child_panels(wd):
             _fix_all(sub)

@@ -137,20 +137,28 @@ def _number(text):
 class Table(_QuietSelect, tk.Frame):
     """表（ttk.Treeview）。行は文字のリストで持つ
     （Treeview に入れると "001" が 1 になるなどするため、元の文字は self.data に取っておく）。
-    列は表の幅に合わせて伸び縮みする。
+    列は [(見出し, 幅 px), ...]。幅が None の列は、表の幅の残りを分け合って伸び縮みする
+    （どの列も幅が決まっていれば、最後の列が残りを使う）。幅の合計が表より広ければ、横にスクロールする。
     見出しを押すと、その列で並べ替える（押すたびに昇順 ▲・降順 ▼）。並べ替えは見た目だけで、
     self.data・self.iids（ui.get・ui.selected_index・ui.items_of）は入れた順のまま"""
 
-    def __init__(self, parent, headings, on_select):
+    def __init__(self, parent, columns, on_select):
         super().__init__(parent)
-        self.ncols = len(headings)
-        self.titles = list(headings)
+        self.ncols = len(columns)
+        self.titles = [title for title, _ in columns]
         self.sorted_by = None  # 並べている (列番号, 降順か)。None なら入れた順
         cols = [str(i) for i in range(self.ncols)]
         self.tree = ttk.Treeview(self, columns=cols, show="headings", selectmode="browse")
-        for i, (c, title) in enumerate(zip(cols, headings, strict=True)):
+        free = [width is None for _, width in columns]
+        if not any(free):
+            free[-1] = True  # 右に隙間を残さないよう、最後の列が残りを使う
+        for i, (c, (title, width)) in enumerate(zip(cols, columns, strict=True)):
             self.tree.heading(c, text=title, command=lambda i=i: self._heading_clicked(i))
-            self.tree.column(c, width=40, minwidth=20, stretch=True)
+            px = 40 if width is None else max(20, round(width))
+            # 幅を決めた列が残りを使うとき（どの列も幅が決まっているときの最後の列）は、
+            # 表が狭くても決めた幅より縮めない（入りきらなければ横にスクロールする）
+            least = px if (width is not None and free[i]) else 20
+            self.tree.column(c, width=px, minwidth=least, stretch=free[i])
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
@@ -1361,7 +1369,11 @@ def _make_listbox(b):
 
 
 def _make_table(b):
-    w = Table(b.parent, core.split_items(b.text) or ["列1"], b.fire)
+    columns = [
+        (title, None if width is None else width * b.cell)  # 幅はマスで書く
+        for title, width in core.table_columns(b.wd)
+    ]
+    w = Table(b.parent, columns, b.fire)
     w.tree.bind(
         "<Double-Button-1>",
         lambda e: b.fire(event="double") if w.tree.identify_row(e.y) else None,
