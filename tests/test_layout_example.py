@@ -159,6 +159,8 @@ def test_save_open_and_try(app, tmp_path, monkeypatch):
     h.on_open_file(ui)
     assert [wd["id"] for wd in h.state["widgets"]] == ["label1", "entry1", "checkbox1"]
     assert "1 個は読みませんでした" in ui.get("info")
+    h.on_undo(ui)  # 開く前には戻れない
+    assert ui.get("info") == "これ以上戻せません" and len(h.state["widgets"]) == 3
 
     broken = tmp_path / "broken.json"
     broken.write_text("{", encoding="utf-8")
@@ -241,3 +243,104 @@ def test_saved_window_fits_the_widgets(app):
     place(ui, h, "ボタン", 2, 3)  # ボタンは 3×1 マス
     panel = h.layout_doc("t")["panel"]
     assert (panel["cols"], panel["rows"]) == (6, 5)  # 右と下に 1 マスの余白
+
+
+def test_undo_and_redo(app):
+    ui, h, _, _ = app
+    h.on_undo(ui)
+    assert ui.get("info") == "これ以上戻せません"
+    place(ui, h, "ボタン", 0, 0)
+    place(ui, h, "ラベル", 0, 2)
+    h.select(ui, "button1")
+    h.nudge(ui, 1, 0)
+    assert [(wd["id"], wd["x"]) for wd in h.state["widgets"]] == [("button1", 1), ("label1", 0)]
+
+    h.on_undo(ui)  # 動かす前に戻る
+    assert [(wd["id"], wd["x"]) for wd in h.state["widgets"]] == [("button1", 0), ("label1", 0)]
+    assert ui.get("info") == "元に戻しました" and ui.get("wid") == "button1"  # 選んだまま
+    h.on_undo(ui)  # ラベルを置く前に戻る
+    assert [wd["id"] for wd in h.state["widgets"]] == ["button1"]
+    h.on_redo(ui)
+    assert [wd["id"] for wd in h.state["widgets"]] == ["button1", "label1"]
+    h.on_undo(ui)
+    h.on_undo(ui)
+    assert h.state["widgets"] == [] and ui.get("wid") == ""  # 選んでいた部品が無くなった
+    h.on_undo(ui)
+    assert ui.get("info") == "これ以上戻せません"
+
+    place(ui, h, "入力欄", 0, 4)  # 新しく変えたら、やり直しはできなくなる
+    h.on_redo(ui)
+    assert ui.get("info") == "やり直すものがありません"
+    assert [wd["id"] for wd in h.state["widgets"]] == ["entry1"]
+
+
+def test_undo_after_drag_is_one_step(app):
+    ui, h, _, _ = app
+    place(ui, h, "ボタン", 0, 0)
+    cv = ui.canvas("board")
+    cv._on_mouse("", *at(h, 0, 0))
+    for col in (1, 2, 3):
+        cv._on_mouse("drag", *at(h, col, 0))
+    cv._on_mouse("release", *at(h, 3, 0))
+    assert h.find("button1")["x"] == 3
+    h.on_undo(ui)  # ドラッグ 1 回で 1 つ戻る
+    assert h.find("button1")["x"] == 0
+
+
+def test_copy_and_paste_widget(app, monkeypatch):
+    ui, h, _, _ = app
+    clipboard = [""]  # 本物のクリップボードは使わない
+    monkeypatch.setattr(ui, "copy_text", lambda text: clipboard.__setitem__(0, text))
+    monkeypatch.setattr(ui, "paste_text", lambda: clipboard[0])
+
+    h.on_copy_widget(ui)
+    assert ui.get("info") == "コピーする部品を選んでください"
+    h.on_paste_widget(ui)
+    assert "貼り付けられる部品がありません" in ui.get("info")
+
+    place(ui, h, "ボタン", 0, 0)
+    h.select(ui, "button1")
+    ui.set("text", "保存")
+    h.on_apply(ui)
+    h.on_copy_widget(ui)
+    assert '"text": "保存"' in clipboard[0]
+    h.on_paste_widget(ui)  # 元の位置はふさがっているので、その右に。id は新しく
+    wd = h.find("button2")
+    assert (wd["x"], wd["y"], wd["text"]) == (3, 0, "保存")
+    assert ui.get("info") == "'button2' を貼り付けました" and h.state["selected"] == "button2"
+
+    h.on_undo(ui)  # 貼り付けも元に戻せる
+    assert h.find("button2") is None
+
+    # 別のエディタでコピーしたもの（使っていない id）は、id も位置もそのまま
+    clipboard[0] = (
+        '{"id": "ok", "type": "checkbox", "text": "同意", "x": 5, "y": 6, "w": 4, "h": 1}'
+    )
+    h.on_paste_widget(ui)
+    assert h.find("ok") == {
+        "id": "ok", "type": "checkbox", "text": "同意", "x": 5, "y": 6, "w": 4, "h": 1,
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ただの文字",
+        "[1, 2]",
+        '{"type": "canvas", "x": 0, "y": 0, "w": 3, "h": 3}',  # このエディタで扱えない部品
+        '{"type": "button", "x": 0, "y": 0, "w": "3", "h": 1}',
+        '{"type": "button", "x": 0, "y": 0, "w": 1, "h": 1}',  # 最小の大きさより小さい
+    ],
+)
+def test_paste_ignores_what_is_not_a_widget(app, monkeypatch, text):
+    ui, h, _, _ = app
+    monkeypatch.setattr(ui, "paste_text", lambda: text)
+    h.on_paste_widget(ui)
+    assert h.state["widgets"] == [] and "貼り付けられる部品がありません" in ui.get("info")
+
+
+def test_left_side_is_grouped_in_titled_panels(app):
+    ui, h, _, _ = app
+    for wid, title in (("tools", "置く部品"), ("props", "選択中の部品")):
+        assert ui.outer[wid].winfo_class() == "Labelframe"
+        assert ui.outer[wid].cget("text") == title

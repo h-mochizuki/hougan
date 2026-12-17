@@ -12,15 +12,20 @@ hougan のレイアウト（JSON）として保存する。
 - 文字: ダブルクリックか、右クリックメニューの「文字を変える...」。
   左の欄の id・文字を直して「適用」でもよい
 - 右クリックメニュー（popups の widget_menu）: 文字を変える・複製・削除
+- 元に戻す・やり直す（Ctrl+Z / Ctrl+Y）: 変えるたびに部品のリストを覚えておき、戻す
+- コピー・貼り付け（Ctrl+C / Ctrl+V）: 部品を JSON の文字にしてクリップボードに入れる。
+  もう 1 つ開いたこのエディタや、テキストエディタにも貼り付けられる。
+  id・文字の欄にカーソルがあるときの Ctrl+C / Ctrl+V / Ctrl+Z は、ふつうの文字の編集になる
 - キー: 方眼を押したあと（方眼にカーソルがあるとき）、Delete で削除、矢印キーで 1 マス動かす
 - メニューバー: 新規・開く・保存・試しに開く（F5。今の画面を ui.open で別の画面として開く）・
-  拡大・縮小・等倍
+  元に戻す・やり直す・コピー・貼り付け・拡大・縮小・等倍
+- 左の欄は、見出し付きのパネル（「置く部品」「選択中の部品」）でまとめている
 
 使っている主なもの: キャンバスのマウスのイベント
 （on_board / _drag / _release / _double / _right / _wheel / _move）、
 cv.items_at・cv.tags_of（クリックした部品を探す）、名札（tag）、
 cv.set_scroll_area・cv.scroll_by・cv.set_zoom（広い方眼のスクロールと拡大・縮小）、ui.popup、
-ui.confirm_close(save=...)、ui.open
+ui.copy_text・ui.paste_text（クリップボード）、ui.confirm_close(save=...)、ui.open
 """
 
 import json
@@ -65,11 +70,15 @@ HOVER = (
 # 置いた部品（hougan のレイアウトの widgets と同じ形）・選んでいる部品の id・
 # ドラッグの様子・開いているファイル
 state = {"widgets": [], "selected": None, "drag": None, "path": None}
+# 元に戻す・やり直すための記録。last は最後に覚えた部品のリスト（変える前の形を undo に積む）
+history = {"undo": [], "redo": [], "last": []}
+MAX_HISTORY = 100  # 戻せる回数
 trial = {"folder": None}  # 「試しに開く」で書く一時フォルダ（一度作ったら使い回す）
 
 
 def startup(ui):
     state.update(widgets=[], selected=None, drag=None, path=None)
+    reset_history()
     cv = ui.canvas("board")
     cv.set_scroll_area(OX * 2 + COLS * CELL, OY * 2 + ROWS * CELL)  # 方眼全体をスクロールで見る
     ui.set("tool", "選ぶ")
@@ -151,9 +160,50 @@ def select(ui, wid):
 
 
 def changed(ui, message):
-    """部品を変えた。閉じるときに保存するか聞くようにする"""
+    """部品を変えた。元に戻せるように覚え、閉じるときに保存するか聞くようにする"""
+    history["undo"].append(history["last"])
+    del history["undo"][:-MAX_HISTORY]
+    history["redo"].clear()
+    history["last"] = snapshot()
     ui.confirm_close(save=save)
     ui.set("info", message)
+
+
+# --- 元に戻す・やり直す ------------------------------------------------------------
+
+
+def snapshot():
+    """今の部品のリストの写し（あとで部品を変えても、写しは変わらない）"""
+    return [dict(wd) for wd in state["widgets"]]
+
+
+def reset_history():
+    """新規・開いたとき: 今の形を出発点にし、それより前には戻れないようにする"""
+    history.update(undo=[], redo=[], last=snapshot())
+
+
+def restore(ui, widgets, message):
+    state["widgets"] = [dict(wd) for wd in widgets]
+    history["last"] = snapshot()
+    select(ui, state["selected"] if find(state["selected"]) else None)
+    ui.confirm_close(save=save)
+    ui.set("info", message)
+
+
+def on_undo(ui):
+    if not history["undo"]:
+        ui.set("info", "これ以上戻せません")
+        return
+    history["redo"].append(history["last"])
+    restore(ui, history["undo"].pop(), "元に戻しました")
+
+
+def on_redo(ui):
+    if not history["redo"]:
+        ui.set("info", "やり直すものがありません")
+        return
+    history["undo"].append(history["last"])
+    restore(ui, history["redo"].pop(), "やり直しました")
 
 
 # --- 方眼のマウス --------------------------------------------------------------
@@ -328,20 +378,71 @@ def on_edit_text(ui):
         changed(ui, f"'{wd['id']}' の文字を変えました")
 
 
+def put_copy(ui, wd, spots, message):
+    """部品 wd の写しを、spots（(x, y) のリスト）のうち最初に置ける所に置く。
+    置けなければ、方眼の空いている所。id は、使っていなければそのまま、使っていれば新しくする。
+    置いた写しの id を message.format(new=...) で知らせる"""
+    spots = list(spots) + [(x, y) for y in range(ROWS) for x in range(COLS)]
+    for x, y in spots:
+        if fits(x, y, wd["w"], wd["h"]):
+            wid = wd["id"] if not find(wd["id"]) else new_id(wd["type"])
+            copy = {**wd, "id": wid, "x": x, "y": y}
+            state["widgets"].append(copy)
+            select(ui, wid)
+            changed(ui, message.format(new=wid))
+            return
+    ui.alert("空いている所がありません")
+
+
 def on_duplicate(ui):
     """選んでいる部品を複製して、すぐ下（入らなければ空いている所）に置く"""
     wd = find(state["selected"])
     if wd is None:
         return
-    spots = [(wd["x"], wd["y"] + wd["h"])] + [(x, y) for y in range(ROWS) for x in range(COLS)]
-    for x, y in spots:
-        if fits(x, y, wd["w"], wd["h"]):
-            copy = {**wd, "id": new_id(wd["type"]), "x": x, "y": y}
-            state["widgets"].append(copy)
-            select(ui, copy["id"])
-            changed(ui, f"'{wd['id']}' を複製して '{copy['id']}' を置きました")
-            return
-    ui.alert("空いている所がありません")
+    below = (wd["x"], wd["y"] + wd["h"])
+    put_copy(ui, wd, [below], f"'{wd['id']}' を複製して '{{new}}' を置きました")
+
+
+def on_copy_widget(ui):
+    """選んでいる部品を、JSON の文字にしてクリップボードに入れる"""
+    wd = find(state["selected"])
+    if wd is None:
+        ui.set("info", "コピーする部品を選んでください")
+        return
+    ui.copy_text(json.dumps(wd, ensure_ascii=False))
+    ui.set("info", f"'{wd['id']}' をコピーしました（Ctrl+V で貼り付け）")
+
+
+def copied_widget(text):
+    """クリップボードの文字が、このエディタの部品なら、その辞書。違えば None"""
+    try:
+        wd = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(wd, dict) or wd.get("type") not in MIN_SIZE:
+        return None
+    if not all(isinstance(wd.get(k), int) for k in "xywh"):
+        return None
+    min_w, min_h = MIN_SIZE[wd["type"]]
+    if wd["w"] < min_w or wd["h"] < min_h or wd["w"] > COLS or wd["h"] > ROWS:
+        return None
+    wid = wd.get("id")
+    return {
+        "id": wid if isinstance(wid, str) and wid.isidentifier() else new_id(wd["type"]),
+        "type": wd["type"],
+        "text": str(wd.get("text", "")),
+        **{k: wd[k] for k in "xywh"},
+    }
+
+
+def on_paste_widget(ui):
+    """クリップボードの部品を、元の位置（ふさがっていれば、その右・下）に置く"""
+    wd = copied_widget(ui.paste_text())
+    if wd is None:
+        ui.set("info", "貼り付けられる部品がありません（部品を選んで Ctrl+C でコピーします）")
+        return
+    x, y, w, h = wd["x"], wd["y"], wd["w"], wd["h"]
+    put_copy(ui, wd, [(x, y), (x + w, y), (x, y + h)], "'{new}' を貼り付けました")
 
 
 def on_delete_widget(ui):
@@ -471,6 +572,7 @@ def on_open_file(ui):
             skipped += 1
     state["path"] = path
     select(ui, None)
+    reset_history()  # 開く前には戻れない
     ui.confirm_close(False)
     ui.set_title(f"{os.path.basename(path)} - 小さなレイアウトエディタ")
     more = (

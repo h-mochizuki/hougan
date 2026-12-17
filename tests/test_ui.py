@@ -689,3 +689,29 @@ def test_paste_text_without_text(root, monkeypatch):
 
     monkeypatch.setattr(root, "clipboard_get", no_text)
     assert ui.paste_text() == ""
+
+
+# --- パネルの見出し ---------------------------------------------------------------
+def test_panel_text_becomes_a_heading(root):
+    inner = {"cols": 3, "rows": 2, "widgets": []}
+    panel = {
+        "cols": 8,
+        "rows": 4,
+        "widgets": [
+            {"id": "plain", "type": "panel", "text": "", "x": 0, "y": 0, "w": 4, "h": 3,
+             "panel": dict(inner)},
+            {"id": "titled", "type": "panel", "text": " 設定 ", "x": 4, "y": 0, "w": 4, "h": 3,
+             "panel": dict(inner, widgets=[
+                 {"id": "name", "type": "entry", "text": "", "x": 0, "y": 0, "w": 3, "h": 1}
+             ])},
+        ],
+    }  # fmt: skip
+    ui = UI(root)
+    widgets.build_panel(root, panel, 32, ui, None)
+    assert ui.outer["plain"].winfo_class() == "Frame"
+    titled = ui.outer["titled"]
+    assert titled.winfo_class() == "Labelframe" and titled.cget("text") == "設定"
+    ui.set("name", "太郎")  # 中の部品は、見出しの無いパネルと同じに使える
+    assert ui.get("name") == "太郎"
+    ui.hide("titled")
+    assert not ui.is_shown("titled")

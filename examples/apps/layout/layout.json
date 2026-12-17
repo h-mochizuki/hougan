@@ -3,7 +3,7 @@
   "cell": 32,
   "panel": {
     "cols": 26,
-    "rows": 15,
+    "rows": 16,
     "grow_cols": [
       15
     ],
@@ -12,70 +12,91 @@
     ],
     "widgets": [
       {
-        "id": "tool_label",
-        "type": "label",
+        "id": "tools",
+        "type": "panel",
         "text": "置く部品",
         "x": 0,
         "y": 0,
         "w": 5,
-        "h": 1
+        "h": 8,
+        "panel": {
+          "cols": 4,
+          "rows": 6,
+          "widgets": [
+            {
+              "id": "tool",
+              "type": "radio",
+              "text": "選ぶ,ボタン,ラベル,入力欄,表示欄,チェック",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 6,
+              "tip": "選んでから方眼をクリックすると、そこに置く"
+            }
+          ]
+        }
       },
       {
-        "id": "tool",
-        "type": "radio",
-        "text": "選ぶ,ボタン,ラベル,入力欄,表示欄,チェック",
-        "x": 0,
-        "y": 1,
-        "w": 5,
-        "h": 6,
-        "tip": "選んでから方眼をクリックすると、そこに置く"
-      },
-      {
-        "id": "wid_label",
-        "type": "label",
-        "text": "id",
-        "x": 0,
-        "y": 7,
-        "w": 5,
-        "h": 1
-      },
-      {
-        "id": "wid",
-        "type": "entry",
-        "text": "",
+        "id": "props",
+        "type": "panel",
+        "text": "選択中の部品",
         "x": 0,
         "y": 8,
         "w": 5,
-        "h": 1,
-        "tip": "動作から部品を呼ぶ名前（英字・数字・_）。Enter でも適用"
-      },
-      {
-        "id": "text_label",
-        "type": "label",
-        "text": "文字",
-        "x": 0,
-        "y": 9,
-        "w": 5,
-        "h": 1
-      },
-      {
-        "id": "text",
-        "type": "entry",
-        "text": "",
-        "x": 0,
-        "y": 10,
-        "w": 5,
-        "h": 1,
-        "tip": "部品に出す文字。Enter でも適用"
-      },
-      {
-        "id": "apply",
-        "type": "button",
-        "text": "適用",
-        "x": 0,
-        "y": 11,
-        "w": 5,
-        "h": 1
+        "h": 7,
+        "panel": {
+          "cols": 4,
+          "rows": 5,
+          "widgets": [
+            {
+              "id": "wid_label",
+              "type": "label",
+              "text": "id",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 1
+            },
+            {
+              "id": "wid",
+              "type": "entry",
+              "text": "",
+              "x": 0,
+              "y": 1,
+              "w": 4,
+              "h": 1,
+              "tip": "動作から部品を呼ぶ名前（英字・数字・_）。Enter でも適用"
+            },
+            {
+              "id": "text_label",
+              "type": "label",
+              "text": "文字",
+              "x": 0,
+              "y": 2,
+              "w": 4,
+              "h": 1
+            },
+            {
+              "id": "text",
+              "type": "entry",
+              "text": "",
+              "x": 0,
+              "y": 3,
+              "w": 4,
+              "h": 1,
+              "tip": "部品に出す文字。Enter でも適用"
+            },
+            {
+              "id": "apply",
+              "type": "button",
+              "text": "適用",
+              "x": 0,
+              "y": 4,
+              "w": 4,
+              "h": 1
+            }
+          ]
+        }
       },
       {
         "id": "board",
@@ -84,14 +105,14 @@
         "x": 6,
         "y": 0,
         "w": 20,
-        "h": 14
+        "h": 15
       },
       {
         "id": "info",
         "type": "display",
         "text": "",
         "x": 0,
-        "y": 14,
+        "y": 15,
         "w": 26,
         "h": 1
       }
@@ -131,6 +152,32 @@
           "id": "quit",
           "label": "閉じる",
           "key": "Ctrl+Q"
+        }
+      ]
+    },
+    {
+      "label": "編集",
+      "items": [
+        {
+          "id": "undo",
+          "label": "元に戻す",
+          "key": "Ctrl+Z"
+        },
+        {
+          "id": "redo",
+          "label": "やり直す",
+          "key": "Ctrl+Y"
+        },
+        "-",
+        {
+          "id": "copy_widget",
+          "label": "コピー",
+          "key": "Ctrl+C"
+        },
+        {
+          "id": "paste_widget",
+          "label": "貼り付け",
+          "key": "Ctrl+V"
         }
       ]
     },

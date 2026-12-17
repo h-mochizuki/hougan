@@ -35,6 +35,13 @@ GROW_BOTH_BG = "#cfe6e6"  # 伸びる列と行が重なるところ
 LINE = "#e2e2e2"  # 方眼の線
 TAB_NUMBER = "#6a3d9a"  # Tab キーで移る順番の番号の地の色
 SELECTED = "#d22"  # 選択中の部品の枠とつまみ
+SHOW_TEXT = (
+    "label",
+    "button",
+    "checkbox",
+    "image",
+    "panel",
+)  # 方眼に、種類の名前でなく文字を出す部品
 BAND = "#1a5fb4"  # ドラッグで範囲を選ぶときの枠
 
 
@@ -151,7 +158,7 @@ class GridView:
         )
         label = core.WIDGET_TYPES[wd["type"]][0]
         text = wd.get("text", "")
-        shown = text if wd["type"] in ("label", "button", "checkbox", "image") and text else label
+        shown = text if wd["type"] in SHOW_TEXT and text else label
         c.create_text(
             x0 + 5,
             y0 + 3,

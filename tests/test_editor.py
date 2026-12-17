@@ -441,3 +441,15 @@ def test_write_handlers_for_custom_and_save_warns_missing_build(ed, tmp_path):
     ed.save()
     assert ed.warnings == []
     assert ed.msg.get().startswith("保存しました: ")
+
+
+def test_panel_title_is_shown_on_the_grid(ed):
+    ed.new()
+    p = ed.cur_panel()
+    box = core.make_widget(ed.doc, "panel", 0, 0, 4, 3)
+    p["widgets"].append(box)
+    ed.redraw()
+    assert "パネル\n[panel1]" in canvas_texts(ed)  # 見出しが無ければ、種類の名前
+    box["text"] = "選択中の部品"
+    ed.redraw()
+    assert "選択中の部品\n[panel1]" in canvas_texts(ed)

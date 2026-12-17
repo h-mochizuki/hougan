@@ -832,7 +832,12 @@ def make_widget(parent, wd, cell, ui, handlers):
 
         w.configure(command=on_slide)
     elif t == "panel":
-        w = tk.Frame(parent, relief="groove", borderwidth=2)
+        # 文字があれば、それを見出しにした枠（LabelFrame）。無ければ、見出しの無い枠
+        title = text.strip()
+        if title:
+            w = tk.LabelFrame(parent, text=title, relief="groove", borderwidth=2)
+        else:
+            w = tk.Frame(parent, relief="groove", borderwidth=2)
         w.pack_propagate(False)
         sub = wd["panel"]
         sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))

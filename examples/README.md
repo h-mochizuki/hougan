@@ -35,7 +35,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | [calc](apps/calc/)<br><img src="../docs/images/examples/calc.png" alt="calc の画面" width="240"> | 電卓。ボタンをたくさん並べて、押した順に計算する（小数は Decimal で計算する）。Ctrl+C / Ctrl+V で数をコピー・貼り付け |
 | [stopwatch](apps/stopwatch/)<br><img src="../docs/images/examples/stopwatch.png" alt="stopwatch の画面" width="240"> | ストップウォッチ。タイマー（`ui.every`）で表示を進め、動いているかどうかでボタンを切り替える。ラップ |
 | [memo](apps/memo/)<br><img src="../docs/images/examples/memo.png" alt="memo の画面" width="240"> | メモ帳。メニューバーとショートカットキー、ファイルを開く・保存するダイアログ、閉じるときの確認（保存していなければ聞く） |
-| [layout](apps/layout/)<br><img src="../docs/images/examples/layout.png" alt="layout の画面" width="240"> | hougan の部品と API だけで作った、小さなレイアウトエディタ。方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウト（JSON）として保存する。保存したファイルは `hougan run` で動かせる。キャンバスのマウス操作・右クリックメニュー・メニューバー・閉じるときの確認・別の画面を開く、をまとめて使う |
+| [layout](apps/layout/)<br><img src="../docs/images/examples/layout.png" alt="layout の画面" width="240"> | hougan の部品と API だけで作った、小さなレイアウトエディタ。方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウト（JSON）として保存する。保存したファイルは `hougan run` で動かせる。キャンバスのマウス操作・右クリックメニュー・メニューバー・閉じるときの確認・別の画面を開く、をまとめて使う。元に戻す・やり直す、部品のコピー・貼り付け（クリップボード）、見出し付きのパネルもある |
 
 ## widgets: 部品の使い方
 
@@ -78,7 +78,9 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | 入力が正しいか確かめる（必須・文字数） | [screens/windows](screens/windows/) の `settings.json` |
 | ウィンドウを広げたら、部品も大きくする | [screens/resize](screens/resize/)・[tutorial/todo](tutorial/todo/) |
 | 表に出して絞り込む | [screens/resize](screens/resize/) |
-| ほかのアプリとの間で、文字をコピー・貼り付けする | [apps/calc](apps/calc/)（`ui.copy_text`・`ui.paste_text`） |
+| ほかのアプリとの間で、文字をコピー・貼り付けする | [apps/calc](apps/calc/)・[apps/layout](apps/layout/)（`ui.copy_text`・`ui.paste_text`） |
+| 元に戻す（Ctrl+Z）・やり直す（Ctrl+Y） | [apps/layout](apps/layout/) |
+| 部品を見出し付きの枠でまとめる | [apps/layout](apps/layout/)（パネルの文字が見出しになる） |
 | 画像を出す・差し替える | [widgets/image](widgets/image/) |
 | マウスで描く・図形を動かす | [canvas/paint](canvas/paint/)・[canvas/shapes](canvas/shapes/)・[apps/layout](apps/layout/) |
 | hougan に無い部品を tkinter で作る | [widgets/custom](widgets/custom/) |
