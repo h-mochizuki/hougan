@@ -378,6 +378,43 @@ def tab_editor(ed):
     return p
 
 
+def test_grid_lines_are_drawn_over_widgets(ed):
+    """部品の上にも、部品の色を少し暗くした方眼の線を、枠の内側にだけ描く（文字はその上）"""
+    from hougan.editor import grid
+
+    assert grid.shade("#ffffff") == grid.LINE  # 白い部品の上は、外の方眼と同じ色
+    assert grid.shade("#cfe3ff") == "#b7c9e2"
+    p = ed.cur_panel()
+    p["widgets"] = [core.make_widget(ed.doc, "listbox", 1, 1, 4, 3)]
+    wd = p["widgets"][0]
+    assert (wd["w"], wd["h"]) == (4, 3)
+    ed.selection = []
+    ed.refresh()
+    c, s = ed.grid.canvas, ed.grid.cell()
+    lines = c.find_withtag("cell_line")
+    assert len(lines) == 3 + 2  # 4 マス × 3 マスの部品の中の、縦 3 本・横 2 本
+    assert {c.itemcget(i, "fill") for i in lines} == {grid.shade(grid.COLORS["listbox"])}
+    x0, y0, x1, y1 = wd["x"] * s, wd["y"] * s, (wd["x"] + 4) * s, (wd["y"] + 3) * s
+    for i in lines:
+        lx0, ly0, lx1, ly1 = c.coords(i)
+        assert x0 < lx0 <= lx1 < x1 and y0 < ly0 <= ly1 < y1  # 部品の枠の内側だけ
+    items = c.find_all()
+    rect = next(
+        i
+        for i in items
+        if c.type(i) == "rectangle" and c.itemcget(i, "fill") == grid.COLORS["listbox"]
+    )
+    text = next(i for i in items if c.type(i) == "text" and wd["id"] in c.itemcget(i, "text"))
+    assert items.index(rect) < min(items.index(i) for i in lines) and max(
+        items.index(i) for i in lines
+    ) < items.index(text)  # 部品の四角 → 方眼の線 → 文字 の順に重ねる
+
+    ed.selection = [wd["id"]]  # 選ぶと枠が太くなるので、線はその分だけ内側から
+    ed.refresh()
+    lx0, ly0, lx1, ly1 = c.coords(ed.grid.canvas.find_withtag("cell_line")[0])
+    assert ly0 == y0 + 3 and ly1 == y1 - 3
+
+
 def canvas_texts(ed):
     c = ed.grid.canvas
     return [c.itemcget(i, "text") for i in c.find_all() if c.type(i) == "text"]

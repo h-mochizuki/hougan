@@ -34,6 +34,9 @@ GROW_COL_BG = "#dcecff"  # 伸びる列の背景
 GROW_ROW_BG = "#dcf5dc"  # 伸びる行の背景
 GROW_BOTH_BG = "#cfe6e6"  # 伸びる列と行が重なるところ
 LINE = "#e2e2e2"  # 方眼の線
+LINE_SHADE = (
+    0xE2 / 0xFF
+)  # 部品の上の方眼の線は、部品の色をこの割合に暗くする（白地なら LINE と同じ）
 TAB_NUMBER = "#6a3d9a"  # Tab キーで移る順番の番号の地の色
 SELECTED = "#d22"  # 選択中の部品の枠とつまみ
 SHOW_TEXT = (
@@ -44,6 +47,12 @@ SHOW_TEXT = (
     "panel",
 )  # 方眼に、種類の名前でなく文字を出す部品
 BAND = "#1a5fb4"  # ドラッグで範囲を選ぶときの枠
+
+
+def shade(color):
+    """ "#rrggbb" の色を LINE_SHADE の割合に暗くする（部品の上の方眼の線の色）"""
+    r, g, b = (int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(v * LINE_SHADE):02x}" for v in (r, g, b))
 
 
 class GridView:
@@ -157,6 +166,15 @@ class GridView:
             outline=SELECTED if sel else "#555",
             width=3 if sel else 1,
         )
+        # 部品の上にも方眼を薄く描く（部品の色を少し暗くした線。枠には重ねない）
+        line = shade(COLORS[wd["type"]])
+        edge = 3 if sel else 1  # 枠の太さの分だけ内側から
+        for i in range(1, wd["w"]):
+            x = x0 + i * s
+            c.create_line(x, y0 + edge, x, y1 - edge, fill=line, tags="cell_line")
+        for j in range(1, wd["h"]):
+            y = y0 + j * s
+            c.create_line(x0 + edge, y, x1 - edge, y, fill=line, tags="cell_line")
         label = core.WIDGET_TYPES[wd["type"]][0]
         text = wd.get("text", "")
         shown = text if wd["type"] in SHOW_TEXT and text else label
