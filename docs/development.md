@@ -32,7 +32,8 @@ uv run ruff format .                   # コードの整形（README などの M
 - 画面が無い環境では、画面を使うテストはスキップする
 - 印 `window` は、ウィンドウを画面に出す・フォーカスを取る・本物のクリップボードを使うテストに付ける。
   並べて流すと、ほかのテストとフォーカスやクリップボードを取り合うので、CI でも並べずに流している。
-  新しくそういうテストを足すときは `@pytest.mark.window` を付ける
+  新しくそういうテストを足すときは `@pytest.mark.window` を付ける。付け忘れ・付けすぎは
+  `tests/test_window_marks.py` が見つける（`deiconify`・`focus_force`・`copy_text` などを呼ぶかで見分ける）
 
 - テストでは 1 マスの倍率を 1 に固定している（`tests/conftest.py`）。画面の DPI によって結果が変わらないようにするため
 - 環境変数 `HOUGAN_TEST_NEED_DISPLAY=1` を付けると、画面を作れないテストをスキップせず失敗にする
