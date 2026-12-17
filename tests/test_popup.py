@@ -46,17 +46,6 @@ def doc_with(popups=None, widgets=None, **more):
 
 
 @pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
-@pytest.fixture
 def shown(monkeypatch):
     """tk_popup を差し替え、出したメニューと位置を記録する（画面には出さない）"""
     calls = []

@@ -69,17 +69,6 @@ ALL_IDS = [
 
 
 @pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
-@pytest.fixture
 def ui(root):
     u = UI(root)
     widgets.build_panel(root, LAYOUT, CELL, u, types.SimpleNamespace())

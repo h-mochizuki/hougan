@@ -1,7 +1,6 @@
 """ツリー（tree）のテスト。画面は withdraw したまま（ウィンドウを出さない）。
 マウスの操作は、表示していない画面には届かないので、バインドした処理を直接呼ぶ。"""
 
-import tkinter as tk
 import types
 from pathlib import Path
 from tkinter import ttk
@@ -16,17 +15,6 @@ FRUITS = [
     ("野菜", [("葉物", ["レタス"]), "にんじん"]),
     "その他",
 ]
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
 
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"

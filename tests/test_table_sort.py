@@ -2,7 +2,6 @@
 画面は withdraw した root の上に組み立てる（ウィンドウを出さない）。
 見出しを押したことは、見出しに Tk が結び付けたコマンドを呼んで確かめる"""
 
-import tkinter as tk
 import types
 
 import pytest
@@ -17,17 +16,6 @@ ROWS = [
     ["002", "apple", "-5"],
     ["004", "ぶどう", "98.5"],
 ]
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
 
 
 def build(root, got=None):

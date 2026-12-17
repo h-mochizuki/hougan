@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen, widgets
+from hougan import core, menu, screen
 from hougan.editor import app as editor
 from hougan.ui import UI
 
@@ -273,17 +273,6 @@ def test_handler_stubs_for_menu(tmp_path):
 
 # ---------------------------------------------------------------- 画面
 @pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
-@pytest.fixture
 def made(root):
     log = []
     handlers = types.SimpleNamespace(
@@ -431,13 +420,8 @@ def test_editor_write_all_handlers_includes_menu(ed):
 
 
 # ------------------------------------- サンプル（examples/apps/memo/memo.json）
-def test_memo_example(root, tmp_path, monkeypatch):
-    path = str(EXAMPLES / "apps" / "memo" / "memo.json")
-    doc, handlers = core.load(path), screen.load_handlers(path)
-    ui = UI(root, layout_path=path)
-    widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
-    menu.build_menubar(root, doc, ui, handlers)
-    handlers.startup(ui)
+def test_memo_example(root, open_example, tmp_path, monkeypatch):
+    ui, handlers = open_example("apps/memo", menubar=True)
     assert ui.get("status") == "（新しいメモ） / 0 文字"
 
     press(ui, "F5")  # 今日の日付を書き足す

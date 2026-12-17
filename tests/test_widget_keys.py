@@ -3,24 +3,12 @@
 キーのイベントを送っても部品に届かないので、登録した処理（ui._widget_keys）を直接呼び、
 部品の元の動きより先に来るように結び付いていること（bindtags の順）を確かめる"""
 
-import tkinter as tk
 import types
 
 import pytest
 
 from hougan import menu, widgets
 from hougan.ui import UI
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
 
 
 def build(root, handlers=None):

@@ -7,23 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen, widgets
+from hougan import core, menu, screen
 from hougan import ui as ui_module
 from hougan.editor import app as editor
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
 
 
 @pytest.fixture
@@ -229,13 +218,8 @@ def test_editor_sets_confirm_close(ed):
 
 
 # ------------------------------------- サンプル（examples/apps/memo/memo.json）
-def test_memo_asks_only_when_changed(root, asked, tmp_path, monkeypatch):
-    path = str(EXAMPLES / "apps" / "memo" / "memo.json")
-    doc, handlers = core.load(path), screen.load_handlers(path)
-    ui = UI(root, layout_path=path)
-    widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
-    menu.build_menubar(root, doc, ui, handlers)
-    handlers.startup(ui)
+def test_memo_asks_only_when_changed(root, open_example, asked, tmp_path, monkeypatch):
+    ui, handlers = open_example("apps/memo", menubar=True)
     assert not ui.is_confirm_close_on()  # まだ何も書いていない
 
     ui._key_handlers[menu.parse_key("F5")]()  # 日付を書き足す

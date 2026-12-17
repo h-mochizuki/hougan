@@ -15,34 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen, widgets
-from hougan.ui import UI
+from hougan import menu
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
-def open_example(root, folder, menubar=False):
-    """examples/<folder>/<名前>.json を組み立て、startup を呼んで (ui, handlers) を返す"""
-    name = folder.rsplit("/", 1)[-1]
-    path = str(EXAMPLES / folder / f"{name}.json")
-    doc, handlers = core.load(path), screen.load_handlers(path)
-    ui = UI(root, layout_path=path)
-    widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
-    if menubar:
-        menu.build_menubar(root, doc, ui, handlers)
-    handlers.startup(ui)
-    return ui, handlers
 
 
 @pytest.fixture
@@ -73,8 +48,8 @@ def wait_until(root, condition, seconds=5):
 
 
 # ---------------------------------------------------------------- 入力の見本（widgets/inputs）
-def test_inputs_order_follows_the_choices(root):
-    ui, h = open_example(root, "widgets/inputs")
+def test_inputs_order_follows_the_choices(open_example):
+    ui, h = open_example("widgets/inputs")
     assert ui.get("order") == "サイズ 小 を 1 個（音量 0）"
     ui.set("size", "大")
     h.on_size(ui)
@@ -85,8 +60,8 @@ def test_inputs_order_follows_the_choices(root):
     assert ui.get("order") == "サイズ 大 を 4 個（音量 30）"
 
 
-def test_inputs_filter_select_and_memo(root):
-    ui, h = open_example(root, "widgets/inputs")
+def test_inputs_filter_select_and_memo(open_example):
+    ui, h = open_example("widgets/inputs")
     everything = ui.items_of("fruits")
     ui.items["query"][1].insert("end", "ご")  # 打ち込むと on_query_change が呼ばれる
     hits = [f for f in everything if "ご" in f]
@@ -105,8 +80,8 @@ def test_inputs_filter_select_and_memo(root):
 
 
 # ---------------------------------------------------------------- 画像（widgets/image）
-def test_image_switches_pictures(root):
-    ui, h = open_example(root, "widgets/image")
+def test_image_switches_pictures(open_example):
+    ui, h = open_example("widgets/image")
     assert ui.get("pic") == "images/sun.png"
     assert ui.get("info") == "いまの画像: 太陽（images/sun.png）"
     h.on_moon(ui)
@@ -120,8 +95,8 @@ def test_image_switches_pictures(root):
 
 
 @pytest.mark.parametrize("opened", [True, False])
-def test_image_opens_docs(root, dialogs, monkeypatch, opened):
-    ui, h = open_example(root, "widgets/image")
+def test_image_opens_docs(open_example, dialogs, monkeypatch, opened):
+    ui, h = open_example("widgets/image")
     shown = dialogs(ui)
     urls = []
     monkeypatch.setattr(ui, "open_url", lambda url: urls.append(url) or opened)
@@ -131,8 +106,8 @@ def test_image_opens_docs(root, dialogs, monkeypatch, opened):
 
 
 # ---------------------------------------------------------------- 画面を開く（screens/windows）
-def test_windows_startup_loads_with_a_timer(root):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_startup_loads_with_a_timer(open_example):
+    ui, h = open_example("screens/windows")
     assert ui.items_of("items")[-1] == "もも"
     assert ui.get("result") == "読み込み中…"
     assert any(fn is h.loading for fn, _ in ui.timers.values())
@@ -142,8 +117,8 @@ def test_windows_startup_loads_with_a_timer(root):
     assert ui.get("result") == "名前を入れて「あいさつ」を押してください"
 
 
-def test_windows_list_add_and_select(root):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_list_add_and_select(open_example):
+    ui, h = open_example("screens/windows")
     ui.cancel_all()
     before = ui.items_of("items")
     ui.set("newitem", "  なし  ")
@@ -157,8 +132,8 @@ def test_windows_list_add_and_select(root):
     assert ui.get("memo").startswith("選択: なし")
 
 
-def test_windows_heavy_work_runs_in_a_thread(root, monkeypatch):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_heavy_work_runs_in_a_thread(open_example, root, monkeypatch):
+    ui, h = open_example("screens/windows")
     ui.cancel_all()
     monkeypatch.setattr(h.time, "sleep", lambda s: None)  # 3 秒かかる処理を、すぐ終わらせる
     ui.set("name", "花子")
@@ -177,8 +152,8 @@ def test_windows_heavy_work_runs_in_a_thread(root, monkeypatch):
         (None, "花子", "名前の設定をキャンセルしました"),
     ],
 )
-def test_windows_modal_settings(root, monkeypatch, answer, name, result):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_modal_settings(open_example, monkeypatch, answer, name, result):
+    ui, h = open_example("screens/windows")
     ui.cancel_all()
     ui.set("name", "花子")
     opened = []
@@ -190,8 +165,8 @@ def test_windows_modal_settings(root, monkeypatch, answer, name, result):
     assert ui.get("name") == name and ui.get("result") == result
 
 
-def test_windows_opens_about_without_waiting(root, monkeypatch):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_opens_about_without_waiting(open_example, monkeypatch):
+    ui, h = open_example("screens/windows")
     ui.cancel_all()
     opened = []
     monkeypatch.setattr(
@@ -204,8 +179,8 @@ def test_windows_opens_about_without_waiting(root, monkeypatch):
     assert ui.get("result") == "「この画面について」を閉じました"
 
 
-def test_windows_save_and_load_values(root, dialogs, monkeypatch, tmp_path):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_save_and_load_values(open_example, dialogs, monkeypatch, tmp_path):
+    ui, h = open_example("screens/windows")
     ui.cancel_all()
     shown = dialogs(ui)
     saved = tmp_path / "values.json"
@@ -224,8 +199,8 @@ def test_windows_save_and_load_values(root, dialogs, monkeypatch, tmp_path):
     assert ui.get("result") == "入力内容を読み込みました"
 
 
-def test_windows_save_and_load_cancelled(root, monkeypatch):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_save_and_load_cancelled(open_example, monkeypatch):
+    ui, h = open_example("screens/windows")
     ui.cancel_all()
     monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: None)
     monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: None)
@@ -236,8 +211,8 @@ def test_windows_save_and_load_cancelled(root, monkeypatch):
 
 
 @pytest.mark.parametrize("answer", [True, False])
-def test_windows_shutdown_asks(root, dialogs, answer):
-    ui, h = open_example(root, "screens/windows")
+def test_windows_shutdown_asks(open_example, dialogs, answer):
+    ui, h = open_example("screens/windows")
     ui.cancel_all()
     shown = dialogs(ui)
     shown.answer = answer
@@ -248,8 +223,8 @@ def test_windows_shutdown_asks(root, dialogs, answer):
 # ---------------------------------------------------------------- メモ帳（apps/memo）
 # メニューと保存・閉じるときの確認は test_menu.py・test_confirm_close.py にある
 @pytest.fixture
-def memo(root, dialogs):
-    ui, h = open_example(root, "apps/memo", menubar=True)
+def memo(open_example, dialogs):
+    ui, h = open_example("apps/memo", menubar=True)
     return ui, h, dialogs(ui)
 
 
@@ -313,16 +288,11 @@ def test_memo_help(memo):
 
 # ---------------------------------------------------------------- ファイルの一覧（apps/files）
 @pytest.fixture
-def files(root, monkeypatch):
+def files(open_example, monkeypatch):
     """(ui, handlers, 出した右クリックメニュー, 練習用のフォルダ)。閉じるときに片付ける"""
     shown = []
     monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, x, y, entry="": shown.append(self))
-    path = str(EXAMPLES / "apps" / "files" / "files.json")
-    doc, h = core.load(path), screen.load_handlers(path)
-    ui = UI(root, layout_path=path)
-    widgets.build_panel(root, doc["panel"], doc["cell"], ui, h)
-    menu.build_popups(root, doc, ui, h)
-    h.startup(ui)
+    ui, h = open_example("apps/files", popups=True)
     yield ui, h, shown, Path(h.state["root"])
     h.shutdown(ui)
 

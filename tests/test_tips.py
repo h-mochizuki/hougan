@@ -2,7 +2,6 @@
 ツールチップのウィンドウを作る所は差し替える（画面に出さない）。最後のテストだけ、本物のウィンドウを出す。"""
 
 import shutil
-import tkinter as tk
 from pathlib import Path
 
 import pytest
@@ -26,17 +25,6 @@ def test_tip_problem():
     doc = core.new_doc()
     doc["panel"]["widgets"] = [wd("button", "b", tip=3)]
     assert any("tip（説明）" in p for p in core.validate(doc))
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
 
 
 @pytest.fixture

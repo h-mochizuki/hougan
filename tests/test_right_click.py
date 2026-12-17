@@ -3,24 +3,10 @@
 隠した画面では行の位置が決まらないので、押した位置の行を調べる関数（nearest・bbox・identify_row）を差し替えて、右クリックの処理（w.on_right）を呼ぶ。
 本物の右クリックは、画面に出す test_real_right_clicks で確かめる（手元では飛ばし、CI で流す）"""
 
-import tkinter as tk
 import types
-
-import pytest
 
 from hougan import core, screen, widgets
 from hougan.ui import UI
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
 
 
 def build(root, got):

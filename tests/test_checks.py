@@ -2,7 +2,6 @@
 ダイアログはすべて差し替える。画面は withdraw したまま（ウィンドウを出さない）。"""
 
 import shutil
-import tkinter as tk
 from pathlib import Path
 
 import pytest
@@ -147,17 +146,6 @@ def test_rules_from_form(t, form, expected):
 
 
 # ---------------------------------------------------------------- 画面
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
 @pytest.fixture
 def dialogs(monkeypatch):
     shown = []

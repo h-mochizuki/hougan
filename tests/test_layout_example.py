@@ -7,33 +7,19 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen, widgets
-from hougan.ui import UI
+from hougan import core
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 LAYOUT = EXAMPLES / "apps" / "layout" / "layout.json"
 
 
 @pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
-@pytest.fixture
-def app(root, monkeypatch):
+def app(open_example, monkeypatch):
     """(ui, handlers, 出した右クリックメニューの記録, ダイアログの記録)"""
     shown, dialogs = [], []
     monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, x, y, entry="": shown.append(self))
-    doc, handlers = core.load(str(LAYOUT)), screen.load_handlers(str(LAYOUT))
-    ui = UI(root, layout_path=str(LAYOUT))
-    widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
-    menu.build_popups(root, doc, ui, handlers)  # 右クリックメニュー（項目のキーも結び付く）
+    # 右クリックメニューも作る（項目のキーも結び付く）
+    ui, handlers = open_example("apps/layout", startup=False, popups=True)
     monkeypatch.setattr(ui, "alert", lambda message, title="": dialogs.append(message))
     handlers.startup(ui)
     return ui, handlers, shown, dialogs

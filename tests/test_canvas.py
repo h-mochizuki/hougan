@@ -23,17 +23,6 @@ def panel_of(text="", cols=8, rows=6):
     }
 
 
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
 def build(root, panel, handlers=None, layout_path=None):
     ui = UI(root, layout_path=layout_path)
     widgets.build_panel(root, panel, 32, ui, handlers)
@@ -345,12 +334,9 @@ def test_handler_stub_and_check():
 # --- サンプル -------------------------------------------------------------
 
 
-def test_paint_example(root, monkeypatch):
-    path = str(EXAMPLES / "canvas" / "paint" / "paint.json")
-    doc = core.load(path)
-    handlers = screen.load_handlers(path)
-    ui = build(root, doc["panel"], handlers, layout_path=path)
-    handlers.startup(ui)
+def test_paint_example(root, open_example, monkeypatch):
+    ui, handlers = open_example("canvas/paint")
+    root.update_idletasks()
     cv = ui.canvas("paper")
     cv._on_mouse("", 10, 10)  # 点
     cv._on_mouse("drag", 20, 10)  # 線
@@ -377,15 +363,11 @@ def test_closing_window_with_canvas_has_no_error(make_root):
     assert errors_seen == []
 
 
-def test_shapes_example(root, monkeypatch):
-    path = str(EXAMPLES / "canvas" / "shapes" / "shapes.json")
-    doc = core.load(path)
-    handlers = screen.load_handlers(path)
-    ui = build(root, doc["panel"], handlers, layout_path=path)
-    menu.build_popups(root, doc, ui, handlers)  # 右クリックメニュー
+def test_shapes_example(root, open_example, monkeypatch):
     shown = []
     monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, x, y, entry="": shown.append(self))
-    handlers.startup(ui)
+    ui, handlers = open_example("canvas/shapes", popups=True)  # 右クリックメニューも作る
+    root.update_idletasks()
     cv = ui.canvas("board")
     rect, oval, text = cv.items("shape")
     assert [cv.kind(i) for i in (rect, oval, text)] == ["rect", "oval", "text"]

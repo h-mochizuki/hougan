@@ -11,10 +11,14 @@ import sys
 import time
 import tkinter as tk
 import warnings
+from pathlib import Path
 
 import pytest
 
-from hougan import core
+from hougan import core, menu, screen, widgets
+from hougan.ui import UI
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 # CI のように画面があるはずの環境では 1 にして、Tk を作れないときにスキップせず失敗にする
 NEED_DISPLAY_ENV = "HOUGAN_TEST_NEED_DISPLAY"
@@ -211,6 +215,43 @@ def new_root():
 def make_root():
     """new_root を使うための fixture（テストのファイルから conftest を import しないため）"""
     return new_root
+
+
+@pytest.fixture
+def root(make_root):
+    """隠した（withdraw した）tk.Tk。テストが終わったら壊す（テストの中で閉じていてもよい）。
+    画面を出すテストは、テストの中で root.deiconify() する"""
+    r = make_root()
+    r.withdraw()
+    yield r
+    try:
+        r.destroy()
+    except tk.TclError:
+        pass
+
+
+@pytest.fixture
+def open_example(root):
+    """examples のサンプルを、隠した root の上に組み立てる関数。
+    open_example("apps/calc") → (ui, handlers)。folder は examples からのフォルダ。
+    menubar / popups: メニューバー・右クリックメニューも作る。
+    startup=False なら startup を呼ばない（呼ぶ前に、ダイアログなどを差し替えるとき）"""
+
+    def open_(folder, *, startup=True, menubar=False, popups=False):
+        name = folder.rsplit("/", 1)[-1]
+        path = str(EXAMPLES / folder / f"{name}.json")
+        doc, handlers = core.load(path), screen.load_handlers(path)
+        ui = UI(root, layout_path=path)
+        widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
+        if menubar:
+            menu.build_menubar(root, doc, ui, handlers)
+        if popups:
+            menu.build_popups(root, doc, ui, handlers)
+        if startup and hasattr(handlers, "startup"):
+            handlers.startup(ui)
+        return ui, handlers
+
+    return open_
 
 
 @pytest.fixture

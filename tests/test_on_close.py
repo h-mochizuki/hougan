@@ -12,17 +12,6 @@ from hougan import ui as ui_module
 from hougan.ui import UI
 
 
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
 def hidden_toplevel(root):
     win = tk.Toplevel(root)
     win.withdraw()  # 画面に出さない

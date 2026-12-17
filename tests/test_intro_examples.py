@@ -2,44 +2,20 @@
 画面は withdraw した root の上に組み立て（ウィンドウを出さない）、handlers の関数を直接呼ぶ。"""
 
 import json
-import tkinter as tk
 import types
 from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen, widgets
-from hougan.ui import UI
+from hougan import menu
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
-def open_example(root, folder):
-    """examples/<分類>/<名前>/<名前>.json を組み立てて (ui, handlers) を返す。
-    startup はまだ呼ばない。folder は "apps/calc" のように、examples からのフォルダ"""
-    name = folder.rsplit("/", 1)[-1]
-    path = str(EXAMPLES / folder / f"{name}.json")
-    doc, handlers = core.load(path), screen.load_handlers(path)
-    ui = UI(root, layout_path=path)
-    widgets.build_panel(root, doc["panel"], doc["cell"], ui, handlers)
-    return ui, handlers
-
-
 # ---------------------------------------------------------------- ToDo 帳
 @pytest.fixture
-def todo(root, tmp_path, monkeypatch):
-    ui, h = open_example(root, "tutorial/todo")
+def todo(open_example, tmp_path, monkeypatch):
+    ui, h = open_example("tutorial/todo", startup=False)
     monkeypatch.setattr(h, "DATA_FILE", str(tmp_path / "todo_data.json"))
     alerts = []
     monkeypatch.setattr(ui, "alert", lambda message, title="": alerts.append(message))
@@ -100,10 +76,10 @@ def test_todo_saves_and_loads(todo, root, tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- ノート
 @pytest.fixture
-def notes(root, tmp_path, monkeypatch):
+def notes(open_example, tmp_path, monkeypatch):
     """(ui, handlers, 知らせた文, 出した右クリックメニュー, 保存のファイル)。
     名前を聞かれたら answers の先頭から答える（空なら「やめた」）"""
-    ui, h = open_example(root, "tutorial/notes")
+    ui, h = open_example("tutorial/notes", startup=False)
     data = tmp_path / "notes_data.json"
     monkeypatch.setattr(h, "DATA_FILE", str(data))
     alerts, popups, answers = [], [], []
@@ -215,8 +191,8 @@ CALC_KEYS = {
 
 
 @pytest.fixture
-def calc(root):
-    ui, h = open_example(root, "apps/calc")
+def calc(open_example):
+    ui, h = open_example("apps/calc", startup=False)
     h.startup(ui)
 
     def press(keys):
@@ -260,8 +236,8 @@ def test_calc(calc, keys, shown):
         ("", "12", "13"),  # クリップボードが空
     ],
 )
-def test_calc_copy_and_paste(root, monkeypatch, copied, shown, plus_one):
-    ui, h = open_example(root, "apps/calc")
+def test_calc_copy_and_paste(open_example, monkeypatch, copied, shown, plus_one):
+    ui, h = open_example("apps/calc", startup=False)
     clipboard = []  # 本物のクリップボードは使わない
     monkeypatch.setattr(ui, "copy_text", clipboard.append)
     monkeypatch.setattr(ui, "paste_text", lambda: copied)
@@ -279,8 +255,8 @@ def test_calc_copy_and_paste(root, monkeypatch, copied, shown, plus_one):
 
 
 # ---------------------------------------------------------------- ストップウォッチ
-def test_stopwatch(root, monkeypatch):
-    ui, h = open_example(root, "apps/stopwatch")
+def test_stopwatch(open_example, monkeypatch):
+    ui, h = open_example("apps/stopwatch", startup=False)
     now = [100.0]
     monkeypatch.setattr(h, "clock", lambda: now[0])
     h.startup(ui)

@@ -10,23 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, screen, widgets
+from hougan import core, widgets
 from hougan import ui as ui_mod
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 SUN = EXAMPLES / "widgets" / "image" / "images" / "sun.png"  # 96×96
-
-
-@pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
 
 
 @pytest.fixture
@@ -224,14 +213,8 @@ def test_is_wsl(monkeypatch):
 # --- サンプル -------------------------------------------------------------
 
 
-def test_image_example(root, monkeypatch, opened):
-    path = str(EXAMPLES / "widgets" / "image" / "image.json")
-    doc = core.load(path)
-    handlers = screen.load_handlers(path)
-    assert screen.check_handlers(handlers, doc) == []
-    ui = UI(root, layout_path=path)
-    widgets.build_panel(root, doc["panel"], 32, ui, handlers)
-    handlers.startup(ui)
+def test_image_example(open_example, monkeypatch, opened):
+    ui, handlers = open_example("widgets/image")
     assert ui.get("info") == "いまの画像: 太陽（images/sun.png）"
     handlers.on_moon(ui)
     assert ui.get("pic") == "images/moon.png"

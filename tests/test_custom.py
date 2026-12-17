@@ -26,17 +26,6 @@ def doc_of(*items):
 
 
 @pytest.fixture
-def root(make_root):
-    r = make_root()
-    r.withdraw()
-    yield r
-    try:
-        r.destroy()
-    except tk.TclError:
-        pass
-
-
-@pytest.fixture
 def reported(monkeypatch):
     got = []
     monkeypatch.setattr(
@@ -185,11 +174,9 @@ def test_focus_goes_to_returned_object(root, monkeypatch):
 # --- サンプル -------------------------------------------------------------
 
 
-def test_custom_example(root):
-    path = str(EXAMPLES / "widgets" / "custom" / "custom.json")
-    doc = core.load(path)
-    handlers = screen.load_handlers(path)
-    ui = build(root, doc["panel"], handlers)
+def test_custom_example(root, open_example):
+    ui, handlers = open_example("widgets/custom", startup=False)
+    ui._run_builders()
     root.update_idletasks()
     stars = ui.custom("stars")
     assert ui.get("stars") == 0
