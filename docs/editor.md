@@ -180,7 +180,7 @@ shape_menu
   消す = remove
 ```
 
-handlers で `ui.popup("shape_menu")` と書くと、マウスの位置に出ます。ふつうはキャンバスやツリーの `on_<id>_right`
+handlers で `ui.popup("shape_menu")` と書くと、マウスの位置に出ます。ふつうはキャンバス・リスト・表・ツリーの `on_<id>_right`
 （右ボタンを押した）の中で呼びます。項目を選ぶと、メニューバーと同じく `on_<項目の id>(ui)` が呼ばれます。
 くわしくは [handlers の書き方](handlers-menus.md#右クリックメニュー) を見てください。
 

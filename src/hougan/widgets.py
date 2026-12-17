@@ -584,6 +584,12 @@ class TreeView(_QuietSelect, tk.Frame):
         return "disabled" not in self.tree.state()
 
 
+def _right_button(widget):
+    """右ボタンを押したイベントの書き方（macOS は 2 番、ほかは 3 番のボタン）"""
+    aqua = widget.tk.call("tk", "windowingsystem") == "aqua"
+    return "<ButtonPress-2>" if aqua else "<ButtonPress-3>"
+
+
 def resolve_path(ui, path):
     """path がレイアウトのファイルからの相対パスなら、レイアウトのフォルダからのパスにする"""
     if ui.layout_path and path and not os.path.isabs(path):
@@ -1202,12 +1208,46 @@ def make_widget(parent, wd, cell, ui, handlers):
         lb.bind("<<ListboxSelect>>", fire)
         lb.bind("<Double-Button-1>", lambda _: fire(event="double"))
         w.listbox = lb
+
+        def on_right(e):  # 右クリック: その行を選んでから on_<id>_right を呼ぶ
+            if str(lb.cget("state")) == "disabled":
+                return
+            lb.focus_set()
+            lb.selection_clear(0, "end")  # プログラムから選んでも <<ListboxSelect>> は起きない
+            i = lb.nearest(e.y)  # いちばん近い行（最後の行より下を押しても、最後の行になる）
+            box = lb.bbox(i) if lb.size() else None
+            if box and box[1] <= e.y < box[1] + box[3]:  # 本当に行の上なら
+                lb.selection_set(i)
+                lb.activate(i)
+            fire(event="right")
+
+        w.on_right = on_right  # テストから呼べるように
+        lb.bind(_right_button(lb), on_right)
     elif t == "table":
         w = Table(parent, core.split_items(text) or ["列1"], fire)
         w.tree.bind(
             "<Double-Button-1>",
             lambda e: fire(event="double") if w.tree.identify_row(e.y) else None,
         )
+
+        def on_right(e):  # 右クリック: その行を選んでから on_<id>_right を呼ぶ
+            if "disabled" in w.tree.state():
+                return
+            w.tree.focus_set()
+            row = w.tree.identify_row(e.y)
+
+            def change():
+                if row:
+                    w.tree.selection_set(row)
+                    w.tree.focus(row)
+                elif w.tree.selection():
+                    w.tree.selection_remove(*w.tree.selection())
+
+            w._quietly(change)  # 選んだことで on_<id> は呼ばない
+            fire(event="right")
+
+        w.on_right = on_right  # テストから呼べるように
+        w.tree.bind(_right_button(w.tree), on_right)
     elif t == "tree":
         open_name = f"on_{wid}_open"
         has_open = bool(handlers) and callable(getattr(handlers, open_name, None))
@@ -1227,11 +1267,8 @@ def make_widget(parent, wd, cell, ui, handlers):
                 fire(event="right")
 
         w.on_double, w.on_right = on_double, on_right  # テストから呼べるように
-        right = (
-            "<ButtonPress-2>" if w.tk.call("tk", "windowingsystem") == "aqua" else "<ButtonPress-3>"
-        )
         w.tree.bind("<Double-Button-1>", on_double)
-        w.tree.bind(right, on_right)
+        w.tree.bind(_right_button(w.tree), on_right)
     elif t == "text":
         w = tk.Frame(parent)
         tx = tk.Text(w, wrap="word", width=1, height=1)

@@ -51,10 +51,17 @@ def on_files_right(ui):         # ツリー files で右ボタンを押した（
         ui.popup("file_menu")
 
 
+def on_tasks_right(ui):         # リスト tasks で右ボタンを押した（押した行が選ばれている）
+    if ui.selected_index("tasks") is not None:   # 行の無い所なら、何も選ばれていない
+        ui.popup("task_menu")
+
+
 def on_paint(ui):               # 右クリックメニューの「塗る」
     ...
 ```
 
+- リスト・表・ツリーでは、押した行・項目を選んでから `on_<id>_right` が呼ばれる（行の無い所なら選択を外して）。
+  右クリックで選んだときは、`on_<id>`（選んだとき）は呼ばれない
 - 項目は、メニューバーの項目と同じように扱える。`ui.get` / `ui.set`（チェック付きの項目）、
   `ui.disable` / `ui.enable`（出す前に、今は使えない項目を灰色にする）が使える
 - 項目にキーを付けると、メニューバーと同じく、そのキーでも選べる（メニューを出していなくても）
