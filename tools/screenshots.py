@@ -9,6 +9,8 @@
 名前（todo・calc・editor など）を並べると、それだけを撮る。省くと全部。
 サンプルは一時フォルダにコピーして開く（ToDo 帳がデータを保存するため）。
 画面を直したら撮り直して、画像も一緒にコミットする。
+撮るたびに、どのサンプルの中身から撮ったかを docs/images/sources.json に書く
+（tools/image_sources.py。撮り直し忘れは tests/test_docs.py が知らせる）。
 """
 
 import os
@@ -18,6 +20,7 @@ import time
 import tkinter as tk
 from pathlib import Path
 
+import image_sources  # このスクリプトと同じフォルダ
 from PIL import Image, ImageDraw, ImageFont, ImageGrab
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -242,6 +245,7 @@ def shoot_example(name, tmp):
     try:
         EXAMPLES[name](ui, h)
         save(grab(ui.root, ui.root.title()), f"examples/{name}")
+        image_sources.record(name)
         AFTER.get(name, nothing)(ui, h)
     finally:
         ui.root.destroy()
@@ -259,6 +263,7 @@ def shoot_editor(tmp):
         e.refresh()
         e.update_props()
         save(grab(root, root.title()), "tutorial/editor")
+        image_sources.record("editor")
     finally:
         root.destroy()
 

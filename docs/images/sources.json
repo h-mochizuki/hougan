@@ -1,0 +1,54 @@
+{
+  "examples/calc": {
+    "example": "calc",
+    "fingerprint": "78ec9973448da312"
+  },
+  "examples/custom": {
+    "example": "custom",
+    "fingerprint": "bd87d35ddbb73c11"
+  },
+  "examples/image": {
+    "example": "image",
+    "fingerprint": "8a0afef419927541"
+  },
+  "examples/inputs": {
+    "example": "inputs",
+    "fingerprint": "aee66ebd3c1e4cb6"
+  },
+  "examples/layout": {
+    "example": "layout",
+    "fingerprint": "14d98bf4d20147ef"
+  },
+  "examples/memo": {
+    "example": "memo",
+    "fingerprint": "b6c3a7bc12bcadfb"
+  },
+  "examples/paint": {
+    "example": "paint",
+    "fingerprint": "a1f5e4b413b46bc9"
+  },
+  "examples/resize": {
+    "example": "resize",
+    "fingerprint": "6a5e8bd3a05af243"
+  },
+  "examples/shapes": {
+    "example": "shapes",
+    "fingerprint": "14c2e9777a0eefc6"
+  },
+  "examples/stopwatch": {
+    "example": "stopwatch",
+    "fingerprint": "942210d68fb2408e"
+  },
+  "examples/todo": {
+    "example": "todo",
+    "fingerprint": "a36f032ade1c771f"
+  },
+  "examples/windows": {
+    "example": "windows",
+    "fingerprint": "dc10b04d9c65e3fb"
+  },
+  "tutorial/editor": {
+    "example": "todo",
+    "fingerprint": "a36f032ade1c771f"
+  }
+}

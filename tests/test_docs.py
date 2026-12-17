@@ -7,6 +7,7 @@
 """
 
 import ast
+import importlib.util
 import re
 import unicodedata
 from pathlib import Path
@@ -130,6 +131,78 @@ def test_screenshot_tool_knows_every_sample():
         if isinstance(node, ast.Assign) and [t.id for t in node.targets] == ["EXAMPLES"]
     ]
     assert {k.value for k in table.keys} == NAMES
+
+
+# --- 画面の画像と、今のサンプルのずれ ----------------------------------------------------
+def image_sources():
+    spec = importlib.util.spec_from_file_location("image_sources", ROOT / "tools/image_sources.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_every_image_has_a_record():
+    src = image_sources()
+    images = {
+        p.relative_to(ROOT / "docs" / "images").with_suffix("").as_posix()
+        for p in (ROOT / "docs" / "images").rglob("*.png")
+    }
+    assert images == {image for image, _ in src.SHOTS.values()}  # 撮る名前の一覧と、画像がそろう
+    assert set(src.load()) == images  # どの画像にも記録がある
+    assert set(src.SHOTS) == NAMES | {"editor"}
+
+
+@pytest.mark.parametrize("name", sorted(NAMES | {"editor"}))
+def test_images_are_taken_from_the_current_examples(name):
+    """サンプルを変えたのに、画面の画像を撮り直していない（画像が古いかもしれない）"""
+    src = image_sources()
+    image, example = src.SHOTS[name]
+    recorded = src.load().get(image, {})
+    assert recorded.get("fingerprint") == src.fingerprint(example), (
+        f"docs/images/{image}.png を撮ったあとに、サンプル {example} が変わっています。\n"
+        "画面の見た目が変わるなら撮り直してください（docs/development.md の「画面の画像」）:\n"
+        f'  xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" '
+        f"uv run --with pillow python tools/screenshots.py {name}\n"
+        "見た目が変わらないなら、記録だけ直してください:\n"
+        f"  uv run python tools/image_sources.py {name}"
+    )
+
+
+def test_fingerprint_ignores_comments_and_formatting(tmp_path, monkeypatch):
+    src = image_sources()
+    folder = tmp_path / "apps" / "demo"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(src.samples, "find_example", lambda name: ("apps/demo", folder))
+    layout, handlers = folder / "demo.json", folder / "demo_handlers.py"
+
+    layout.write_text('{"title": "a", "cell": 32}', encoding="utf-8")
+    handlers.write_text('"""説明"""\n\ndef on_ok(ui):\n    ui.set("x", 1)\n', encoding="utf-8")
+    (folder / "todo_data.json").write_text("[]", encoding="utf-8")  # 動かすとできるデータ
+    first = src.fingerprint("demo")
+
+    layout.write_text('{\n  "cell": 32,\n  "title": "a"\n}\n', encoding="utf-8")  # 書式と並び
+    handlers.write_text(
+        '"""別の説明"""\n\n\ndef on_ok(ui):  # コメント\n    """押した"""\n    ui.set( "x", 1 )\n',
+        encoding="utf-8",
+    )
+    (folder / "todo_data.json").write_text('["買い物"]', encoding="utf-8")
+    assert src.fingerprint("demo") == first
+
+    handlers.write_text('def on_ok(ui):\n    ui.set("x", 2)\n', encoding="utf-8")  # 処理
+    assert src.fingerprint("demo") != first
+    handlers.write_text('def on_ok(ui):\n    ui.set("x", 1)\n', encoding="utf-8")
+    assert src.fingerprint("demo") == first
+    layout.write_text('{"title": "b", "cell": 32}', encoding="utf-8")  # レイアウト
+    assert src.fingerprint("demo") != first
+    layout.write_text('{"title": "a", "cell": 32}', encoding="utf-8")
+    (folder / "images").mkdir()
+    (folder / "images" / "a.png").write_bytes(b"png")  # 画像などのファイル
+    second = src.fingerprint("demo")
+    assert second != first
+    (folder / "words.txt").write_bytes(b"a\nb\n")
+    third = src.fingerprint("demo")
+    (folder / "words.txt").write_bytes(b"a\r\nb\r\n")  # Windows の改行でも同じ
+    assert src.fingerprint("demo") == third != second
 
 
 @pytest.mark.parametrize(
