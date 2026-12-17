@@ -411,6 +411,19 @@ def test_files_new_and_rename_keep_open_folders(files, monkeypatch):
     assert alerts[-1] == "買い物.txt はもうあります"
 
 
+def test_files_keys(files, monkeypatch):
+    """ツリーで Delete キーを押すと削除、F2 キーで名前を変える"""
+    ui, h, _, folder = files
+    ui.set("files", ["はじめに.txt"])
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: "読んでね.txt")
+    ui._widget_keys[("files", menu.parse_key("F2"))]()
+    assert (folder / "読んでね.txt").exists() and ui.selected_path("files") == ["読んでね.txt"]
+    monkeypatch.setattr(ui, "confirm", lambda message, title="": True)
+    ui._widget_keys[("files", menu.parse_key("Delete"))]()
+    assert not (folder / "読んでね.txt").exists()
+    assert "読んでね.txt" not in [it["text"] for it in ui.items_of("files")]
+
+
 def test_files_reset_and_cleanup(files, monkeypatch):
     ui, h, _, folder = files
     (folder / "はじめに.txt").unlink()

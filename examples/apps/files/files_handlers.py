@@ -6,6 +6,8 @@
 
 - ファイルを選ぶと、右に中身を出す（on_files）
 - 右クリック（on_files_right）: 押した項目を選んでから呼ばれるので、ui.popup でメニューを出す
+- ツリーで Delete キーを押すと削除、F2 キーで名前を変える（startup で ui.bind_key で登録する。
+  右クリックメニューと同じ関数を使い回す）
 - 項目には、見せる文字（ファイル名）とは別に、値（フルパス）を持たせる。
   ui.tree("files").selected_value で、選んだ項目のフルパスを読む
 - フォルダとファイルは、アイコン（icon）で見分けられるようにする
@@ -15,7 +17,7 @@
 - 変えたあとは、変えたフォルダだけ読み直す（load_folder。同じパスの項目は、開いたまま・選んだまま）
 
 使っている主なもの: ツリー（ui.set_items・ui.tree・set_children・on_files_open・
-selected_value・open）、右クリックメニュー（popups・ui.popup）、ui.confirm・ui.ask_text
+selected_value・open）、右クリックメニュー（popups・ui.popup）、部品ごとのキー（ui.bind_key）、ui.confirm・ui.ask_text
 """
 
 import os
@@ -38,6 +40,9 @@ state = {"root": None}  # 練習用のフォルダ
 
 def startup(ui):
     ui.disable("preview")  # 中身を見るだけ（書き換えない）
+    # ツリーにカーソルがあるときのキー（右クリックメニューと同じ関数を呼ぶ）
+    ui.bind_key("files", "Delete", on_delete)
+    ui.bind_key("files", "F2", on_rename)
     make_practice_folder()
     load_folder(ui, state["root"])
     load_folder(ui, os.path.join(state["root"], "メモ"))  # プログラムから開くときは、先に読んでおく

@@ -36,7 +36,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | [stopwatch](apps/stopwatch/)<br><img src="../docs/images/examples/stopwatch.png" alt="stopwatch の画面" width="240"> | ストップウォッチ。タイマー（`ui.every`）で表示を進め、動いているかどうかでボタンを切り替える。ラップ |
 | [memo](apps/memo/)<br><img src="../docs/images/examples/memo.png" alt="memo の画面" width="240"> | メモ帳。メニューバーとショートカットキー、ファイルを開く・保存するダイアログ、閉じるときの確認（保存していなければ聞く） |
 | [layout](apps/layout/)<br><img src="../docs/images/examples/layout.png" alt="layout の画面" width="240"> | hougan の部品と API だけで作った、小さなレイアウトエディタ。方眼にボタン・ラベル・入力欄などを置いて動かし、hougan のレイアウト（JSON）として保存する。保存したファイルは `hougan run` で動かせる。キャンバスのマウス操作・右クリックメニュー・メニューバー・閉じるときの確認・別の画面を開く、をまとめて使う。元に戻す・やり直す、部品のコピー・貼り付け（クリップボード）、見出し付きのパネルもある |
-| [files](apps/files/)<br><img src="../docs/images/examples/files.png" alt="files の画面" width="240"> | ファイルの一覧。フォルダの中身をツリーで出し（開いたときに読む・アイコン付き）、右クリックでファイルを作る・名前を変える・消す。項目に値（フルパス）を持たせる。練習用のファイルを一時フォルダに作って、それだけを扱う |
+| [files](apps/files/)<br><img src="../docs/images/examples/files.png" alt="files の画面" width="240"> | ファイルの一覧。フォルダの中身をツリーで出し（開いたときに読む・アイコン付き）、右クリックや Delete・F2 キーで、ファイルを作る・名前を変える・消す。項目に値（フルパス）を持たせる。練習用のファイルを一時フォルダに作って、それだけを扱う |
 
 ## widgets: 部品の使い方
 

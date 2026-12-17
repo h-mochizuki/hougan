@@ -128,6 +128,7 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 | タイトルを変える・ブラウザで開く | `ui.set_title("...")` / `ui.open_url("https://...")` | [画面](handlers-screens.md#ウィンドウとそのほか) |
 | クリップボードにコピー・貼り付け | `ui.copy_text("...")` / `ui.paste_text()` | [画面](handlers-screens.md#ウィンドウとそのほか) |
 | メニューの項目・ショートカットキー | `def on_<項目id>(ui):` / `def on_key_ctrl_s(ui):` | [メニュー](handlers-menus.md) |
+| ある部品にカーソルがあるときのキー | `ui.bind_key("id", "Delete", 関数)` / `ui.unbind_key(...)` / `ui.focused()` | [メニュー](handlers-menus.md#部品ごとのキー) |
 | 右クリックメニューを出す | `ui.popup("メニューのid")` | [メニュー](handlers-menus.md#右クリックメニュー) |
 | 一定の時間ごとに呼ぶ | `ui.every(ミリ秒, 関数)` / `ui.after(ミリ秒, 関数)` / `ui.cancel(関数)` | [タイマー](handlers-threads.md#タイマー) |
 | 時間のかかる処理を別スレッドで | `ui.run_in_thread(処理, done=終わったら呼ぶ関数)` / `ui.post(...)` | [タイマー](handlers-threads.md#重い処理別スレッド) |
