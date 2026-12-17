@@ -373,6 +373,40 @@ def copy_widgets(panel, ids):
     return json.dumps([wd for wd in panel["widgets"] if wd["id"] in ids])
 
 
+def widgets_from_text(text):
+    """クリップボードの文字 text が hougan の部品なら、貼り付け用の文字列（copy_widgets の形）。
+    部品のリスト（このエディタでコピーしたもの）のほか、部品 1 つの辞書
+    （layout のサンプルでコピーしたもの）も受け付ける。
+    部品でない・レイアウトとして正しくない（id の重なり・小さすぎるなど）なら None"""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    group = [data] if isinstance(data, dict) else data
+    if not isinstance(group, list) or not group or not all(isinstance(w, dict) for w in group):
+        return None
+    for wd in group:
+        wid, xywh = wd.get("id"), [wd.get(k) for k in "xywh"]
+        if wd.get("type") not in core.WIDGET_TYPES or not (
+            isinstance(wid, str) and wid.isidentifier()
+        ):
+            return None
+        if not all(type(v) is int and v >= 0 for v in xywh):
+            return None
+    # 部品が収まる大きさのパネルに並べて、レイアウトとして正しいか確かめる（中のパネル・タブも）
+    panel = {
+        "cols": max(w["x"] + w["w"] for w in group),
+        "rows": max(w["y"] + w["h"] for w in group),
+        "widgets": json.loads(json.dumps(group)),
+    }
+    try:
+        core._fix_all(panel)
+        problems = core.validate({"panel": panel})
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+    return None if problems else json.dumps(panel["widgets"])
+
+
 def paste_widgets(doc, panel, clip):
     """copy_widgets の文字列 clip の部品を panel に貼り付け、貼った部品のリストを返す。
     元と同じ位置が空いていればそこに、空いていなければ並びを保ったまま空いている所に置く。

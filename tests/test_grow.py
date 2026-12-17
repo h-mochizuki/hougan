@@ -84,7 +84,7 @@ def test_nested_panel_grows_with_its_widget(app, tmp_path):
     app.geometry("300x200")
     app.update()
 
-    assert rect(ui, "box")[2] == 6 * CELL + 40 - 4
+    assert rect(ui, "box")[2] == 6 * CELL + 40  # パネルは周りの余白を空けず、マス目いっぱいに置く
     # 中のパネルも広がり、入力欄が伸びる（スクロールバーは出ない）
     assert rect(ui, "name")[2] > 4 * CELL
 

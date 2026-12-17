@@ -300,3 +300,41 @@ def test_paste_without_room_changes_nothing():
     before = json.dumps(doc)
     assert model.paste_widgets(doc, p, model.copy_widgets(p, ["button1"])) is None
     assert json.dumps(doc) == before
+
+
+# --- クリップボードの文字を部品として読む ----------------------------------------------
+BUTTON = {"id": "ok", "type": "button", "text": "OK", "x": 1, "y": 2, "w": 2, "h": 1}
+
+
+def test_widgets_from_text_reads_copied_widgets():
+    doc = core.new_doc(cols=10, rows=6)
+    box = core.make_widget(doc, "panel", 0, 0, 4, 3)
+    box["panel"]["widgets"].append(dict(BUTTON, id="inner", x=0, y=0))  # 中のパネルの部品も
+    right = dict(BUTTON, x=5)
+    clip = model.copy_widgets({"widgets": [box, right]}, ["panel1", "ok"])
+    assert json.loads(model.widgets_from_text(clip)) == json.loads(clip)  # このエディタのコピー
+    # layout のサンプルでコピーした部品 1 つの辞書も読める（text が無ければ足す）
+    one = {k: v for k, v in BUTTON.items() if k != "text"}
+    assert json.loads(model.widgets_from_text(json.dumps(one))) == [dict(BUTTON, text="")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "ただの文字",
+        "[]",
+        "[1, 2]",
+        json.dumps(dict(BUTTON, type="rocket")),  # 無い種類
+        json.dumps(dict(BUTTON, id="1st")),  # id に使えない
+        json.dumps(dict(BUTTON, w="2")),
+        json.dumps(dict(BUTTON, x=-1)),
+        json.dumps(dict(BUTTON, w=True)),
+        json.dumps(dict(BUTTON, w=1)),  # 最小の大きさより小さい
+        json.dumps([BUTTON, dict(BUTTON, x=10)]),  # id が重なる
+        json.dumps([BUTTON, dict(BUTTON, id="ok2", x=2)]),  # 部品が重なる
+        json.dumps(dict(BUTTON, type="panel", panel="中身")),  # 中のパネルが壊れている
+    ],
+)
+def test_widgets_from_text_rejects_what_is_not_a_widget(text):
+    assert model.widgets_from_text(text) is None

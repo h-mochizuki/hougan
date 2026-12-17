@@ -41,7 +41,6 @@ class Editor:
         self.tool = None  # None=選択・移動 / それ以外は置く部品の type
         self.drag = None
         self.ghosts = []  # ドラッグ中の枠 [(x, y, w, h, 置けるか), ...]
-        self.clipboard = None  # コピーした部品（model.copy_widgets の文字列）
         self.history = model.History()
         self.warned = []  # ダイアログで知らせた問題（保存のとき、これ以外が無ければ出し直さない）
         self.crumbs = ["画面"]
@@ -543,15 +542,28 @@ class Editor:
             self.msg.set(f"{len(new)} 個を複製しました")
 
     # ---------------------------------------------------------------- コピーと貼り付け
+    def clip_put(self, text):
+        """クリップボードに文字を入れる（ほかのアプリや、別に開いたエディタでも読める）"""
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+
+    def clip_get(self):
+        """クリップボードの文字（空・文字でないときは ""）"""
+        try:
+            return self.root.clipboard_get()
+        except tk.TclError:
+            return ""
+
     def copy_selected(self):
-        """選択中の部品を（エディタの中の）クリップボードに入れる"""
+        """選択中の部品を、JSON の文字にしてクリップボードに入れる"""
         group = self.selected_widgets()
         if not group:
             self.msg.set("コピーする部品を選んでください")
             return False
-        self.clipboard = model.copy_widgets(self.cur_panel(), self.selection)
+        self.clip_put(model.copy_widgets(self.cur_panel(), self.selection))
         self.msg.set(
-            f"{len(group)} 個をコピーしました（Ctrl+V で貼り付け。別のパネルやタブにも貼れます）"
+            f"{len(group)} 個をコピーしました（Ctrl+V で貼り付け。"
+            "別のパネルやタブ、別に開いたエディタにも貼れます）"
         )
         return True
 
@@ -560,15 +572,24 @@ class Editor:
         if self.copy_selected():
             self.delete_selected()
             self.msg.set(
-                f"{n} 個を切り取りました（Ctrl+V で貼り付け。別のパネルやタブにも貼れます）"
+                f"{n} 個を切り取りました（Ctrl+V で貼り付け。"
+                "別のパネルやタブ、別に開いたエディタにも貼れます）"
             )
 
     def paste(self):
-        """コピー・切り取りした部品を、いま編集中のパネルに貼り付ける"""
-        if not self.clipboard:
+        """クリップボードの部品を、いま編集中のパネルに貼り付ける"""
+        text = self.clip_get()
+        if not text.strip():
             self.msg.set("先に部品をコピー（Ctrl+C）か切り取り（Ctrl+X）してください")
             return
-        new = self.paste_clip(self.clipboard, "貼り付ける空きがありません")
+        clip = model.widgets_from_text(text)
+        if clip is None:
+            self.msg.set(
+                "クリップボードの文字は hougan の部品ではありません"
+                "（部品を選んで Ctrl+C でコピーしてから貼り付けます）"
+            )
+            return
+        new = self.paste_clip(clip, "貼り付ける空きがありません")
         if new:
             self.msg.set(f"{len(new)} 個を貼り付けました")
 

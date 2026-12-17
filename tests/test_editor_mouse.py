@@ -2,6 +2,7 @@
 ウィンドウは表示せず、マウスのイベントの代わりに位置だけを持つ物を作って、押す・動かす・離すの処理を
 直接呼ぶ。画面が無い環境ではスキップする。"""
 
+import json
 import re
 import tkinter as tk
 import types
@@ -460,3 +461,64 @@ def test_enter_applies_panel_size(ed):
     ed.vars["pcols"].set("30")
     press_enter(entry_of(ed, "pcols"))
     assert ed.cur_panel()["cols"] == 30
+
+
+REAL_CLIPBOARD = (app.Editor.clip_put, app.Editor.clip_get)  # conftest が置き換える前の関数
+
+
+def test_copy_puts_json_on_the_clipboard(three, editor_clipboard):
+    ed = three
+    ed.selection = ["label1"]
+    ed.copy_selected()
+    [copied] = json.loads(editor_clipboard["text"])
+    assert copied["id"] == "label1" and copied["type"] == "label"
+    assert "別に開いたエディタにも貼れます" in ed.msg.get()
+
+
+def test_paste_between_two_editors(three, make_root):
+    """別に開いたエディタにも貼れる（クリップボードは、ふたつのエディタで同じもの）"""
+    ed = three
+    ed.selection = ["button1", "label1"]
+    ed.copy_selected()
+    root = make_root()
+    root.withdraw()
+    try:
+        other = app.Editor(root)
+        other.paste()
+        ids = [(w["id"], w["x"], w["y"]) for w in other.cur_panel()["widgets"]]
+        assert ids == [("button1", 0, 0), ("label1", 6, 0)]  # 使っていない id はそのまま
+    finally:
+        root.destroy()
+
+
+def test_paste_widget_copied_from_the_layout_sample(ed, editor_clipboard):
+    editor_clipboard["text"] = (
+        '{"id": "agree", "type": "checkbox", "text": "同意", "x": 2, "y": 3, "w": 4, "h": 1}'
+    )
+    ed.paste()
+    assert rect(widget(ed, "agree")) == (2, 3, 4, 1)
+    assert widget(ed, "agree")["text"] == "同意" and ed.selection == ["agree"]
+
+
+def test_paste_text_that_is_not_a_widget(ed, editor_clipboard):
+    editor_clipboard["text"] = "買い物リスト"
+    ed.paste()
+    assert "クリップボードの文字は hougan の部品ではありません" in ed.msg.get()
+    assert [w["id"] for w in ed.cur_panel()["widgets"]] == ["button1"]
+
+
+def test_real_clipboard_round_trip(ed, monkeypatch):
+    """本物のクリップボードを使う（手元で流すと、クリップボードの中身が変わる）"""
+    monkeypatch.setattr(app.Editor, "clip_put", REAL_CLIPBOARD[0])
+    monkeypatch.setattr(app.Editor, "clip_get", REAL_CLIPBOARD[1])
+    ed.selection = ["button1"]
+    ed.copy_selected()
+    assert json.loads(ed.root.clipboard_get())[0]["id"] == "button1"
+    ed.paste()
+    assert [w["id"] for w in ed.cur_panel()["widgets"]] == ["button1", "button2"]
+
+    def no_text(**kw):
+        raise tk.TclError("CLIPBOARD selection doesn't exist")
+
+    monkeypatch.setattr(ed.root, "clipboard_get", no_text)
+    assert ed.clip_get() == ""

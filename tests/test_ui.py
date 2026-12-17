@@ -715,3 +715,68 @@ def test_panel_text_becomes_a_heading(root):
     assert ui.get("name") == "太郎"
     ui.hide("titled")
     assert not ui.is_shown("titled")
+
+
+# --- パネル・タブのスクロールバー -----------------------------------------------------
+def scroll_area_of(ui, wid):
+    t, w, _ = ui.items[wid]
+    if t == "tabs":
+        return w.nametowidget(w.tabs()[0])
+    return next(c for c in w.winfo_children() if isinstance(c, widgets.ScrollArea))
+
+
+def container(t, fill=None, title="", inner=None):
+    """4×4 マスのパネルかタブ。fill=(横, 縦) なら、中にその大きさのリストを置く"""
+    wd = core.make_widget({"panel": core.new_panel(10, 8)}, t, 0, 0, 4, 4)
+    sub = wd["panel"] if t == "panel" else wd["tabs"][0]["panel"]
+    if t == "panel":
+        wd["text"] = title
+    if inner:
+        sub["cols"], sub["rows"] = inner
+    if fill:
+        sub["widgets"].append(
+            {"id": "lb", "type": "listbox", "text": "", "x": 0, "y": 0, "w": fill[0], "h": fill[1]}
+        )
+    return wd
+
+
+@pytest.mark.parametrize(
+    ("t", "fill", "title", "inner", "bars"),
+    [
+        ("panel", None, "", None, (False, False)),  # 置いたばかりの空のパネル
+        ("panel", (4, 4), "", None, (False, False)),  # 中を部品で埋めても、はみ出さない
+        ("panel", (4, 3), "見出し", None, (False, False)),  # 見出し付きは、下に 1 マス空ける
+        ("panel", (4, 4), "見出し", None, (True, True)),  # 見出しの分だけ入りきらない
+        ("panel", (3, 6), "", (4, 6), (True, False)),  # 中を大きくして、本当に下にはみ出した
+        ("panel", None, "", (6, 6), (False, False)),  # 中は大きいが、部品は無い
+        ("tabs", None, "", None, (False, False)),
+        ("tabs", (4, 3), "", None, (False, False)),
+    ],
+)
+def test_container_scrollbars_only_when_widgets_overflow(root, t, fill, title, inner, bars):
+    wd = container(t, fill, title, inner)
+    ui = UI(root)
+    widgets.build_panel(root, {"cols": 10, "rows": 8, "widgets": [wd]}, 32, ui, None)
+    root.update_idletasks()
+    root.update()
+    sa = scroll_area_of(ui, wd["id"])
+    assert (sa._need_v, sa._need_h) == bars
+    if fill and bars == (False, False):  # 部品は端まで見えている（隠れているのは周りの余白だけ）
+        pad = widgets.PAD
+        assert sa.canvas.coords(sa.win) == [-pad, -pad]
+        info = ui.outer["lb"].place_info()
+        assert int(info["x"]) + int(info["width"]) - pad <= sa.canvas.winfo_width()
+        assert int(info["y"]) + int(info["height"]) - pad <= sa.canvas.winfo_height()
+
+
+def test_panel_is_placed_on_the_grid_lines_even_after_show(root):
+    wd = container("panel")
+    ui = UI(root)
+    widgets.build_panel(root, {"cols": 10, "rows": 8, "widgets": [wd]}, 32, ui, None)
+    full = {"x": "0", "y": "0", "width": "128", "height": "128"}
+    info = ui.outer["panel1"].place_info()
+    assert {k: info[k] for k in full} == full  # 周りの余白を空けない
+    ui.hide("panel1")
+    ui.show("panel1")
+    info = ui.outer["panel1"].place_info()
+    assert {k: info[k] for k in full} == full

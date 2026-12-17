@@ -14,11 +14,16 @@ PAD = 2  # 部品の周りの余白(px)
 
 class ScrollArea(tk.Frame):
     """中身(inner)が枠より大きいときだけスクロールバーを出す。
-    grow_x / grow_y なら、枠が中身より大きいとき中身をその方向に枠いっぱいまで広げる"""
+    grow_x / grow_y なら、枠が中身より大きいとき中身をその方向に枠いっぱいまで広げる。
+    content=(幅, 高さ) を渡すと、スクロールが要るかは、中身の大きさでなく、中に置いたものが
+    実際に届いている所で決める（枠線や見出しの分だけ枠が狭くても、部品が見えていれば出さない）。
+    inset を渡すと、中身の上下左右の端から inset px を隠す（部品の周りの余白を、枠線に重ねる）"""
 
-    def __init__(self, parent, inner_w, inner_h, grow_x=False, grow_y=False):
+    def __init__(self, parent, inner_w, inner_h, grow_x=False, grow_y=False, content=None, inset=0):
         super().__init__(parent)
-        self.iw, self.ih = inner_w, inner_h
+        self.iw, self.ih, self.inset = inner_w, inner_h, inset
+        cw, ch = content if content is not None else (inner_w, inner_h)
+        self.cw, self.ch = cw - inset, ch - inset  # 見える所の左上からの、届いている所
         self.grow_x, self.grow_y = grow_x, grow_y
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
         self.vbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
@@ -26,9 +31,9 @@ class ScrollArea(tk.Frame):
         self.canvas.configure(yscrollcommand=self.vbar.set, xscrollcommand=self.hbar.set)
         self.inner = tk.Frame(self.canvas, width=inner_w, height=inner_h)
         self.win = self.canvas.create_window(
-            0, 0, window=self.inner, anchor="nw", width=inner_w, height=inner_h
+            -inset, -inset, window=self.inner, anchor="nw", width=inner_w, height=inner_h
         )
-        self.canvas.configure(scrollregion=(0, 0, inner_w, inner_h))
+        self.canvas.configure(scrollregion=(0, 0, inner_w - 2 * inset, inner_h - 2 * inset))
         self.bind("<Configure>", self._layout)
         self.canvas.bind("<Enter>", self._wheel_on)
         self.canvas.bind("<Leave>", self._wheel_off)
@@ -37,11 +42,11 @@ class ScrollArea(tk.Frame):
 
     def _layout(self, e):
         W, H, sb = e.width, e.height, 17
-        need_v, need_h = self.ih > H, self.iw > W
+        need_v, need_h = self.ch > H, self.cw > W
         if need_v and not need_h:
-            need_h = self.iw > W - sb
+            need_h = self.cw > W - sb
         if need_h and not need_v:
-            need_v = self.ih > H - sb
+            need_v = self.ch > H - sb
         vw = sb if need_v else 0
         hh = sb if need_h else 0
         self.canvas.place(x=0, y=0, width=max(1, W - vw), height=max(1, H - hh))
@@ -55,10 +60,11 @@ class ScrollArea(tk.Frame):
             self.hbar.place_forget()
         self._need_v, self._need_h = need_v, need_h
         if self.grow_x or self.grow_y:
-            w = max(self.iw, W - vw) if self.grow_x else self.iw
-            h = max(self.ih, H - hh) if self.grow_y else self.ih
+            d = 2 * self.inset  # 隠している端の分
+            w = max(self.iw, W - vw + d) if self.grow_x else self.iw
+            h = max(self.ih, H - hh + d) if self.grow_y else self.ih
             self.canvas.itemconfigure(self.win, width=w, height=h)
-            self.canvas.configure(scrollregion=(0, 0, w, h))
+            self.canvas.configure(scrollregion=(0, 0, w - d, h - d))
 
     def _wheel_on(self, _):
         self.canvas.bind_all("<MouseWheel>", self._wheel)
@@ -680,14 +686,25 @@ def build_panel(parent, panel, cell, ui, handlers):
     parent.bind("<Configure>", layout, add="+")
 
 
+def _reach(panel, cell):
+    """パネルの中に置いた部品が届いている所 (右端, 下端)（px。部品の周りの余白は除く）"""
+    ws = panel["widgets"]
+    right = max(((wd["x"] + wd["w"]) * cell - PAD for wd in ws), default=0)
+    bottom = max(((wd["y"] + wd["h"]) * cell - PAD for wd in ws), default=0)
+    return right, bottom
+
+
 def _place(w, rect):
     """部品を rect（x, y, 幅, 高さ。px）に置く。ui.hide で隠している部品は、位置だけ覚えて置かない
-    （ui.show で、覚えた位置に出す）"""
+    （ui.show で、覚えた位置に出す）。周りに PAD の余白を空ける。
+    パネル・タブ（hougan_flush）は余白を空けず、マス目いっぱいに置く
+    （中の部品の周りの余白を枠線に重ねて、中を部品で埋めてもはみ出さないように）"""
     w.hougan_rect = rect
     if getattr(w, "hougan_hidden", False):
         return
     x, y, ww, hh = rect
-    w.place(x=x + PAD, y=y + PAD, width=ww - 2 * PAD, height=hh - 2 * PAD)
+    pad = 0 if getattr(w, "hougan_flush", False) else PAD
+    w.place(x=x + pad, y=y + pad, width=ww - 2 * pad, height=hh - 2 * pad)
 
 
 def wrap_to_width(w, width):
@@ -840,14 +857,23 @@ def make_widget(parent, wd, cell, ui, handlers):
             w = tk.Frame(parent, relief="groove", borderwidth=2)
         w.pack_propagate(False)
         sub = wd["panel"]
-        sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))
+        sa = ScrollArea(
+            w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub), _reach(sub, cell), PAD
+        )
         sa.pack(fill="both", expand=True)
         build_panel(sa.inner, sub, cell, ui, handlers)
     elif t == "tabs":
         w = ttk.Notebook(parent)
         for tab in wd["tabs"]:
             sub = tab["panel"]
-            sa = ScrollArea(w, sub["cols"] * cell, sub["rows"] * cell, *core.can_grow(sub))
+            sa = ScrollArea(
+                w,
+                sub["cols"] * cell,
+                sub["rows"] * cell,
+                *core.can_grow(sub),
+                _reach(sub, cell),
+                PAD,
+            )
             w.add(sa, text=tab["title"])
             build_panel(sa.inner, sub, cell, ui, handlers)
     elif t == "image":
@@ -904,6 +930,7 @@ def make_widget(parent, wd, cell, ui, handlers):
     if t in ("label", "display") and wd.get("h", 1) >= 2:
         wrap_to_width(w, wd["w"] * cell - 2 * PAD)
     box = outer if outer is not None else w  # 画面に置くもの（キャンバスは枠ごと）
+    box.hougan_flush = t in ("panel", "tabs")
     ui.items[wid] = (t, w, var)
     ui.outer[wid] = box
     _place(box, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))
