@@ -4,7 +4,9 @@
   - 絞り込みの入力欄・表・下の表示欄が伸びる（列 6 / 行 4 をまたいでいる）
   - 右の「クリア」「閉じる」は右へ、下の表示欄と「閉じる」は下へずれる
 エディタで開くと、伸びる列は薄い青、伸びる行は薄い緑で塗られている。
-表の列（都道府県・地方）は、表の幅に合わせて伸び縮みする。
+表の列は、番号（2 マス・右寄せ）と地方（4 マス・中央寄せ）の幅を決めてあり
+（エディタの「表の列」の欄）、幅を決めていない都道府県の列が、表の幅に合わせて伸び縮みする。
+列見出しを押すと並べ替わる（番号は数として）。
 """
 
 PREFECTURES = (
@@ -25,12 +27,12 @@ def region_of(i):
     return next(name for name, start in reversed(REGIONS) if i >= start)
 
 
-ROWS = [[name, region_of(i)] for i, name in enumerate(PREFECTURES)]
+ROWS = [[str(i + 1), name, region_of(i)] for i, name in enumerate(PREFECTURES)]  # 番号は北から
 
 
 def matching(word):
     """都道府県か地方に word を含む行（word が空なら全部）"""
-    return [row for row in ROWS if any(word in s for s in row)]
+    return [row for row in ROWS if any(word in s for s in row[1:])]
 
 
 def refresh(ui):
@@ -53,12 +55,12 @@ def on_clear(ui):
 
 
 def on_items(ui):
-    name, region = ui.get("items")  # 選ばれた行（文字のリスト）
+    _, name, region = ui.get("items")  # 選ばれた行（文字のリスト: 番号・都道府県・地方）
     ui.set("status", f"{name}（{region}地方）を選びました")
 
 
 def on_items_double(ui):
-    ui.alert(f"{ui.get('items')[0]} がダブルクリックされました")
+    ui.alert(f"{ui.get('items')[1]} がダブルクリックされました")
 
 
 def on_close(ui):

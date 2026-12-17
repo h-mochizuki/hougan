@@ -308,6 +308,6 @@ def on_ok(ui):
 | examples/screens/windows | 値の読み書き、`ui.values` / `ui.set_values` での保存と読み込み、処理の間ボタンを使えなくする |
 | examples/screens/windows/settings.json | 入力チェック |
 | examples/widgets/inputs | ラジオ・数値入力・スライダー、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
-| examples/screens/resize | 表（テーブル）。列見出しを押すと並べ替える |
+| examples/screens/resize | 表（テーブル）。列見出しを押すと並べ替える。列の幅と寄せ方（番号は右寄せ） |
 | examples/apps/files | ツリー。フォルダの中身を開いたときに読み（`_open`）、アイコンで見分け、右クリックでファイルを作る・名前を変える・消す |
 | examples/widgets/image | 画像の差し替えとクリック |

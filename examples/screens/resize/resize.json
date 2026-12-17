@@ -35,11 +35,24 @@
       {
         "id": "items",
         "type": "table",
-        "text": "都道府県,地方",
+        "text": "番号,都道府県,地方",
         "x": 0,
         "y": 1,
         "w": 16,
-        "h": 7
+        "h": 7,
+        "columns": [
+          {
+            "title": "番号",
+            "width": 2,
+            "align": "right"
+          },
+          "都道府県",
+          {
+            "title": "地方",
+            "width": 4,
+            "align": "center"
+          }
+        ]
       },
       {
         "id": "status",

@@ -62,7 +62,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | サンプル | 試せること |
 |---|---|
 | [windows](screens/windows/)<br><img src="../docs/images/examples/windows.png" alt="windows の画面" width="240"> | 別の画面を開く（`settings.json` はモーダル、`about.json` は非モーダルで開かれる側。`settings.json` は入力チェックの例でもある）。重い処理を別スレッドで動かす・進捗バー・入力内容をまとめて保存して読み込む・閉じるときに確かめる（`shutdown`）。タブとパネルもある |
-| [resize](screens/resize/)<br><img src="../docs/images/examples/resize.png" alt="resize の画面" width="240"> | ウィンドウを広げると伸びる画面と、表（テーブル）の絞り込み |
+| [resize](screens/resize/)<br><img src="../docs/images/examples/resize.png" alt="resize の画面" width="240"> | ウィンドウを広げると伸びる画面と、表（テーブル）の絞り込み・列の幅と寄せ方 |
 
 ## やりたいこと別
 
