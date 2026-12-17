@@ -4,3 +4,4 @@ __pycache__/
 dist/
 # ToDo 帳（examples/tutorial/todo とチュートリアル）が保存するデータ。どのフォルダにできても除外する
 todo_data.json
+notes_data.json

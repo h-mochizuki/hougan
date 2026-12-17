@@ -1,0 +1,64 @@
+{
+  "title": "ノート",
+  "cell": 32,
+  "popups": {
+    "note_menu": [
+      {
+        "id": "new_note",
+        "label": "新しいメモ..."
+      },
+      {
+        "id": "new_group",
+        "label": "新しい分類..."
+      },
+      "-",
+      {
+        "id": "rename",
+        "label": "名前を変える..."
+      },
+      {
+        "id": "delete",
+        "label": "削除"
+      }
+    ]
+  },
+  "panel": {
+    "cols": 20,
+    "rows": 12,
+    "grow_cols": [
+      12
+    ],
+    "grow_rows": [
+      5
+    ],
+    "widgets": [
+      {
+        "id": "notes",
+        "type": "tree",
+        "text": "",
+        "x": 0,
+        "y": 0,
+        "w": 7,
+        "h": 11
+      },
+      {
+        "id": "body",
+        "type": "text",
+        "text": "",
+        "x": 7,
+        "y": 0,
+        "w": 13,
+        "h": 11
+      },
+      {
+        "id": "status",
+        "type": "display",
+        "text": "",
+        "x": 0,
+        "y": 11,
+        "w": 20,
+        "h": 1
+      }
+    ]
+  }
+}

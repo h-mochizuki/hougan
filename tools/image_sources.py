@@ -29,11 +29,12 @@ from hougan import samples  # noqa: E402
 
 RECORD = ROOT / "docs" / "images" / "sources.json"
 SKIP_DIRS = {"__pycache__"}
-SKIP_FILES = {"todo_data.json"}  # 動かすとできるデータ（サンプルの一部ではない）
+SKIP_FILES = {"todo_data.json", "notes_data.json"}  # 動かすとできるデータ（サンプルの一部ではない）
 
 # 撮る名前 → (画像のパス（docs/images/ から。.png を除く）, 撮るサンプル)
 SHOTS = {
     "todo": ("examples/todo", "todo"),
+    "notes": ("examples/notes", "notes"),
     "calc": ("examples/calc", "calc"),
     "stopwatch": ("examples/stopwatch", "stopwatch"),
     "memo": ("examples/memo", "memo"),

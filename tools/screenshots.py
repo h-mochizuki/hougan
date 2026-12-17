@@ -125,6 +125,11 @@ def drag(ui, cid, points):
 # ---------------------------------------------------------------- サンプルごとの様子
 # どれも (ui, h) を受け取る。h はその画面の handlers（ui.set では handlers が呼ばれないので、
 # 画面の様子をそろえるために handlers の関数を直接呼ぶ）
+def notes(ui, h):
+    ui.set("notes", ["買い物", "週末"])
+    h.on_notes(ui)
+
+
 def todo(ui, h):
     for text in ("牛乳を買う", "手紙を出す", "部屋を片付ける", "本を返す"):
         ui.set("task", text)
@@ -233,6 +238,7 @@ def nothing(ui, h):
 
 EXAMPLES = {
     "todo": todo,
+    "notes": notes,
     "calc": calc,
     "stopwatch": stopwatch,
     "memo": memo,

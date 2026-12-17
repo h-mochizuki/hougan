@@ -4,7 +4,7 @@
 
 | 分類 | 中身 |
 |---|---|
-| [tutorial](#tutorial-チュートリアル) | [チュートリアル](../docs/tutorial.md) で作る ToDo 帳の完成形 |
+| [tutorial](#tutorial-チュートリアル) | [チュートリアル](../docs/tutorial.md) で作る ToDo 帳と、[チュートリアル 2](../docs/tutorial-notes.md) で作るノートの完成形 |
 | [apps](#apps-小さなアプリ) | 小さなアプリ。1 本のアプリが、どう組み立ててあるかをまるごと読める |
 | [widgets](#widgets-部品の使い方) | 部品の使い方 |
 | [canvas](#canvas-キャンバス) | キャンバスに描く・マウスで図形を扱う |
@@ -19,12 +19,14 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 ```
 
 初めての人は、[チュートリアル](../docs/tutorial.md) で ToDo 帳を 1 から作り、次に apps の電卓・ストップウォッチを読むのがおすすめです。
+ツリー・右クリックメニュー・キーを使うなら、[チュートリアル 2](../docs/tutorial-notes.md) でノートを作ります。
 
 ## tutorial: チュートリアル
 
 | サンプル | 試せること |
 |---|---|
 | [todo](tutorial/todo/)<br><img src="../docs/images/examples/todo.png" alt="todo の画面" width="240"> | ToDo 帳。やることを追加し、完了にする・消す。リストの読み書き、ボタンを使える・使えないにする、JSON のファイルに保存して次に開いたときに読み込む。[チュートリアル](../docs/tutorial.md) の完成形 |
+| [notes](tutorial/notes/)<br><img src="../docs/images/examples/notes.png" alt="notes の画面" width="240"> | 分類付きのノート。ツリーに分類とメモを出し、選んだメモの本文を書く。右クリックメニューや Delete・F2 キーで、作る・名前を変える・消す。[チュートリアル 2](../docs/tutorial-notes.md) の完成形 |
 
 ## apps: 小さなアプリ
 
@@ -74,12 +76,13 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | 時間のかかる処理の間も、画面を固まらせない | [screens/windows](screens/windows/)（`ui.run_in_thread`） |
 | 別の画面を開いて、結果を受け取る | [screens/windows](screens/windows/)（`ui.open_modal`・`ui.open`） |
 | メニューバー・ショートカットキーを付ける | [apps/memo](apps/memo/)・[apps/layout](apps/layout/) |
-| 右クリックメニューを出す | [canvas/shapes](canvas/shapes/)・[apps/layout](apps/layout/)・[apps/files](apps/files/) |
+| 右クリックメニューを出す | [tutorial/notes](tutorial/notes/)・[canvas/shapes](canvas/shapes/)・[apps/layout](apps/layout/)・[apps/files](apps/files/) |
 | 閉じるときに「保存しますか？」と聞く | [apps/memo](apps/memo/)・[apps/layout](apps/layout/) |
 | 入力が正しいか確かめる（必須・文字数） | [screens/windows](screens/windows/) の `settings.json` |
 | ウィンドウを広げたら、部品も大きくする | [screens/resize](screens/resize/)・[tutorial/todo](tutorial/todo/) |
 | 表に出して絞り込む | [screens/resize](screens/resize/) |
-| フォルダのような、階層のある項目を出す（ツリー） | [apps/files](apps/files/) |
+| フォルダのような、階層のある項目を出す（ツリー） | [tutorial/notes](tutorial/notes/)・[apps/files](apps/files/) |
+| ある部品にカーソルがあるときのキー（Delete で消す、など） | [tutorial/notes](tutorial/notes/)・[apps/files](apps/files/) |
 | ほかのアプリとの間で、文字をコピー・貼り付けする | [apps/calc](apps/calc/)・[apps/layout](apps/layout/)（`ui.copy_text`・`ui.paste_text`） |
 | 元に戻す（Ctrl+Z）・やり直す（Ctrl+Y） | [apps/layout](apps/layout/) |
 | 部品を見出し付きの枠でまとめる | [apps/layout](apps/layout/)（パネルの文字が見出しになる） |

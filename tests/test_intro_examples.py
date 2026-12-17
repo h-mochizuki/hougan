@@ -1,13 +1,14 @@
-"""入門向けのサンプル（examples/tutorial/todo・apps/calc・apps/stopwatch）のテスト。
+"""入門向けのサンプル（examples/tutorial/todo・tutorial/notes・apps/calc・apps/stopwatch）のテスト。
 画面は withdraw した root の上に組み立て（ウィンドウを出さない）、handlers の関数を直接呼ぶ。"""
 
 import json
 import tkinter as tk
+import types
 from pathlib import Path
 
 import pytest
 
-from hougan import core, screen, widgets
+from hougan import core, menu, screen, widgets
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -95,6 +96,114 @@ def test_todo_saves_and_loads(todo, root, tmp_path, monkeypatch):
     h.tasks.clear()  # 開き直したことにして、ファイルから読み込む
     h.startup(ui)
     assert ui.items_of("tasks") == ["☑ 牛乳を買う"]
+
+
+# ---------------------------------------------------------------- ノート
+@pytest.fixture
+def notes(root, tmp_path, monkeypatch):
+    """(ui, handlers, 知らせた文, 出した右クリックメニュー, 保存のファイル)。
+    名前を聞かれたら answers の先頭から答える（空なら「やめた」）"""
+    ui, h = open_example(root, "tutorial/notes")
+    data = tmp_path / "notes_data.json"
+    monkeypatch.setattr(h, "DATA_FILE", str(data))
+    alerts, popups, answers = [], [], []
+    monkeypatch.setattr(ui, "alert", lambda message, title="": alerts.append(message))
+    monkeypatch.setattr(ui, "confirm", lambda message, title="": True)
+    monkeypatch.setattr(ui, "popup", popups.append)
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: answers.pop(0) if answers else None)
+    h.startup(ui)
+    return types.SimpleNamespace(
+        ui=ui, h=h, alerts=alerts, popups=popups, answers=answers, data=data
+    )
+
+
+def saved(n):
+    return json.loads(n.data.read_text(encoding="utf-8"))
+
+
+def test_notes_start_with_examples(notes):
+    ui = notes.ui
+    assert ui.items_of("notes") == [("買い物", ["週末"]), ("仕事", ["会議"])]
+    assert ui.tree("notes").is_open(["買い物"]) and ui.tree("notes").is_open(["仕事"])
+    assert not ui.is_enabled("body") and ui.get("status").startswith("メモを選ぶと")
+
+
+def test_notes_select_and_edit(notes, root):
+    ui, h = notes.ui, notes.h
+    ui.set("notes", ["買い物", "週末"])
+    h.on_notes(ui)
+    assert ui.get("body") == "牛乳\nパン\nたまご" and ui.is_enabled("body")
+    assert ui.get("status") == "買い物 / 週末"
+    root.update()  # 本文を入れたときの <<Modified>> が来ても、何も変わらない
+    assert h.notes["買い物"]["週末"] == "牛乳\nパン\nたまご"
+
+    ui.set("body", "牛乳\nパン")
+    h.on_body_change(ui)  # 書き換えると、すぐに保存する
+    assert saved(notes)["買い物"]["週末"] == "牛乳\nパン"
+
+    ui.set("notes", ["仕事"])  # 分類を選ぶと、本文は空で書けない
+    h.on_notes(ui)
+    assert ui.get("body") == "" and not ui.is_enabled("body")
+    h.on_body_change(ui)  # 分類を選んでいるときは何もしない
+    root.update()
+    assert h.notes["仕事"] == {"会議": "10 時から 会議室 A"}
+
+
+def test_notes_right_click_new_rename_delete(notes):
+    ui, h = notes.ui, notes.h
+    h.on_notes_right(ui)
+    assert notes.popups == ["note_menu"]
+
+    notes.answers[:] = ["本"]
+    h.on_new_group(ui)
+    assert ui.selected_path("notes") == ["本"] and list(h.notes) == ["買い物", "仕事", "本"]
+    notes.answers[:] = ["読みたい本"]
+    h.on_new_note(ui)  # 選んでいる分類に作り、選ぶ
+    assert ui.selected_path("notes") == ["本", "読みたい本"] and ui.is_enabled("body")
+    assert saved(notes)["本"] == {"読みたい本": ""}
+
+    notes.answers[:] = ["読みたい本"]
+    h.on_new_note(ui)  # メモを選んでいても、その分類に。同じ名前は知らせる
+    assert notes.alerts == ["「読みたい本」はもうあります"]
+    h.on_new_note(ui)  # やめた（None）
+    assert list(h.notes["本"]) == ["読みたい本"]
+
+    ui.set("notes", ["買い物"])
+    notes.answers[:] = ["かいもの"]
+    h.on_rename(ui)  # 分類の名前を変えても、並びはそのまま
+    assert list(h.notes) == ["かいもの", "仕事", "本"] and ui.selected_path("notes") == ["かいもの"]
+    ui.set("notes", ["本", "読みたい本"])
+    notes.answers[:] = ["読んだ本"]
+    h.on_rename(ui)
+    assert ui.selected_path("notes") == ["本", "読んだ本"] and saved(notes)["本"] == {
+        "読んだ本": ""
+    }
+
+    h.on_delete(ui)
+    assert h.notes["本"] == {} and ui.selected_path("notes") is None
+    ui.set("notes", ["仕事"])
+    h.on_delete(ui)  # 分類は、中のメモごと
+    assert list(saved(notes)) == ["かいもの", "本"]
+
+
+def test_notes_new_note_needs_a_group(notes):
+    ui, h = notes.ui, notes.h
+    h.on_new_note(ui)
+    assert notes.alerts == ["メモを作る分類を、右クリックで選んでください"]
+
+
+def test_notes_keys_and_reopen(notes, root):
+    ui, h = notes.ui, notes.h
+    ui.set("notes", ["仕事", "会議"])
+    notes.answers[:] = ["定例会議"]
+    ui._widget_keys[("notes", menu.parse_key("F2"))]()  # F2 キー: 名前を変える
+    assert ui.selected_path("notes") == ["仕事", "定例会議"]
+    ui.set("notes", ["買い物", "週末"])
+    ui._widget_keys[("notes", menu.parse_key("Delete"))]()  # Delete キー: 消す
+    assert h.notes == {"買い物": {}, "仕事": {"定例会議": "10 時から 会議室 A"}}
+
+    h.startup(ui)  # 開き直すと、保存したものを読む
+    assert ui.items_of("notes") == ["買い物", ("仕事", ["定例会議"])]
 
 
 # ---------------------------------------------------------------- 電卓

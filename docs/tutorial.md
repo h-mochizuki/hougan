@@ -270,6 +270,8 @@ ToDo 帳を広げるなら、こんなことができます。
 | 「ファイル > 開く・保存」を付ける | メニューバー（[メニューとキー](handlers-menus.md)）とファイルのダイアログ（[ダイアログ](handlers-screens.md#ダイアログ)） |
 | Ctrl+Enter で追加する | `def on_key_ctrl_enter(ui):`（[ショートカットキー](handlers-menus.md#メニューに無いショートカットキー)） |
 
+ツリー・右クリックメニュー・キーを使うノートは、[チュートリアル 2: 分類付きのノートを作る](tutorial-notes.md) で作ります。
+
 ほかのサンプルも、作り方の参考になります（[サンプルの一覧](../examples/README.md)）。
 
 - examples/apps/calc（電卓）: ボタンをたくさん並べて、押した順に計算する

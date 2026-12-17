@@ -43,7 +43,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 
 | フォルダ | 中身 |
 |---|---|
-| `examples/tutorial/` | [チュートリアル](docs/tutorial.md) で作る ToDo 帳の完成形 |
+| `examples/tutorial/` | [チュートリアル](docs/tutorial.md) で作る ToDo 帳と、[チュートリアル 2](docs/tutorial-notes.md) で作るノートの完成形 |
 | `examples/apps/` | 小さなアプリ。電卓・ストップウォッチ・メモ帳・hougan だけで作ったレイアウトエディタ |
 | `examples/widgets/` | 部品の使い方。入力する部品（ラジオ・数値・スライダーなど）・画像・自由枠（tkinter で作る部品） |
 | `examples/canvas/` | キャンバス。マウスで絵を描く・図形を選んで動かす |
@@ -75,6 +75,7 @@ ToDo 帳を作りながら、この流れを順に試せる [チュートリア�
 |---|---|
 | 自分のプロジェクトに入れる・更新する・tkinter が無いとき | [インストール](docs/install.md) |
 | 画面を作って動作をつけるまでを、ToDo 帳を作りながら順に | [チュートリアル](docs/tutorial.md) |
+| ツリー・右クリックメニュー・キーを、分類付きのノートを作りながら順に | [チュートリアル 2](docs/tutorial-notes.md) |
 | エディタの操作（置く・動かす・複製・元に戻す・拡大表示など） | [エディタの使い方](docs/editor.md) |
 | 使える部品と、レイアウトファイル（JSON）の中身 | [部品とレイアウト](docs/widgets.md) |
 | 動作（handlers）の書き方（値の読み書き・タイマー・別スレッド・別の画面など） | [handlers の書き方](docs/handlers.md) |

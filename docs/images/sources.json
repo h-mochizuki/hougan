@@ -27,6 +27,10 @@
     "example": "memo",
     "fingerprint": "0d84df47e0bc011a"
   },
+  "examples/notes": {
+    "example": "notes",
+    "fingerprint": "a997f90e04c0e86d"
+  },
   "examples/paint": {
     "example": "paint",
     "fingerprint": "4de2b5172faaae95"
