@@ -223,31 +223,42 @@ def unique_id(doc, t):
     return f"{t}{n}"
 
 
+# 表の列の寄せ方（columns の "align"）。左が既定
+ALIGNS = ("left", "center", "right")
+
+
 def table_columns(wd):
-    """表の列の一覧 [(見出し, 幅のマス), ...]。幅が決まっていなければ None（残りを分け合う）。
+    """表の列の一覧 [(見出し, 幅のマス, 寄せ方), ...]。
+    幅が決まっていなければ None（残りを分け合う）。寄せ方は ALIGNS のどれか。
     columns があればそれを、無ければ文字（「コード,名前」のカンマ区切り）を読む"""
     cols = wd.get("columns")
     if cols is None:
-        return [(title, None) for title in split_items(wd.get("text", "")) or ["列1"]]
+        return [(title, None, "left") for title in split_items(wd.get("text", "")) or ["列1"]]
     out = []
     for c in cols:
         if isinstance(c, str):
-            out.append((c, None))
+            out.append((c, None, "left"))
         else:
-            out.append((c["title"], c.get("width")))
-    return out or [("列1", None)]
+            out.append((c["title"], c.get("width"), c.get("align", "left")))
+    return out or [("列1", None, "left")]
 
 
 def set_table_columns(wd, columns):
-    """表の列を [(見出し, 幅のマス or None), ...] にする。幅をどれも決めていなければ
+    """表の列を [(見出し, 幅のマス or None, 寄せ方), ...] にする。幅も寄せ方もどれも決めていなければ
     columns を書かず、文字（カンマ区切り）だけにする（今までのレイアウトと同じ形）"""
-    wd["text"] = ",".join(title for title, _ in columns)
-    if all(width is None for _, width in columns):
+    wd["text"] = ",".join(title for title, _, _ in columns)
+    if all(width is None and align == "left" for _, width, align in columns):
         wd.pop("columns", None)
-    else:
-        wd["columns"] = [
-            title if width is None else {"title": title, "width": width} for title, width in columns
-        ]
+        return
+    out = []
+    for title, width, align in columns:
+        c = {"title": title}
+        if width is not None:
+            c["width"] = width
+        if align != "left":
+            c["align"] = align
+        out.append(title if len(c) == 1 else c)
+    wd["columns"] = out
 
 
 def columns_problems(wd):
@@ -257,7 +268,7 @@ def columns_problems(wd):
     wid, cols = wd["id"], wd["columns"]
     if wd["type"] != "table":
         return [f"'{wid}' の columns は、表にだけ書けます"]
-    how = '（列ごとに "見出し" か {"title": "見出し", "width": 幅のマス}）'
+    how = '（列ごとに "見出し" か {"title": "見出し", "width": 幅のマス, "align": "right"}）'
     if not isinstance(cols, list) or not cols:
         return [f"'{wid}' の columns は、列のリストで書いてください" + how]
     errs = []
@@ -267,7 +278,7 @@ def columns_problems(wd):
         if not isinstance(c, dict) or not isinstance(c.get("title"), str):
             errs.append(f"'{wid}' の columns の {i + 1} 列目の書き方が違います" + how)
             continue
-        extra = sorted(set(c) - {"title", "width"})
+        extra = sorted(set(c) - {"title", "width", "align"})
         if extra:
             errs.append(
                 f"'{wid}' の columns の {i + 1} 列目に、使えない項目があります: {', '.join(extra)}"
@@ -279,6 +290,12 @@ def columns_problems(wd):
             errs.append(
                 f"'{wid}' の列「{c['title']}」の幅 {width!r} は、"
                 "0 より大きい数（マス）で書いてください"
+            )
+        if c.get("align", "left") not in ALIGNS:
+            errs.append(
+                f"'{wid}' の列「{c['title']}」の寄せ方 {c['align']!r} は、"
+                + "・".join(f'"{a}"' for a in ALIGNS)
+                + " のどれかで書いてください"
             )
     return errs
 
@@ -373,7 +390,7 @@ def _fix_all(panel):
     for wd in panel["widgets"]:
         wd.setdefault("text", "")
         if wd["type"] == "table" and not columns_problems(wd) and "columns" in wd:
-            wd["text"] = ",".join(title for title, _ in table_columns(wd))
+            wd["text"] = ",".join(title for title, _, _ in table_columns(wd))
         fix_children(wd)
         for sub in child_panels(wd):
             _fix_all(sub)

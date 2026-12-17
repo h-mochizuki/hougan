@@ -688,15 +688,17 @@ class Editor:
             self.rename_in_handlers(old_id, new_id)
 
     def read_columns(self, wd):
-        """右の欄の文字と「表の列の幅」から、表の列 [(見出し, 幅のマス or None), ...] を作る。
+        """右の欄の文字と「表の列」の欄から、表の列を作る
+        （[(見出し, 幅のマス or None, 寄せ方), ...]）。
         幅が読めなければ、問題を文字で返す。
         文字（見出し）を変えていなければ、列の並びはそのまま（カンマを含む見出しも保つ）。
-        変えていれば、同じ見出しの列の幅を引き継ぐ"""
+        変えていれば、同じ見出しの列の幅と寄せ方を引き継ぐ"""
         widths = []
-        for title, var in self.col_vars:
+        for title, var, align_var in self.col_vars:
+            align = sidebar.align_of(align_var.get())
             text = var.get().strip()
             if not text:
-                widths.append((title, None))
+                widths.append((title, None, align))
                 continue
             try:
                 width = float(text)
@@ -706,15 +708,18 @@ class Editor:
                 return (
                     f"列「{title}」の幅は、0 より大きい数（マス）で入力してください（空なら自動）"
                 )
-            widths.append((title, int(width) if width.is_integer() else width))
+            widths.append((title, int(width) if width.is_integer() else width, align))
         old = core.table_columns(wd)
         text = self.vars["text"].get()
-        if text == ",".join(title for title, _ in old) and len(widths) == len(old):
+        if text == ",".join(title for title, _, _ in old) and len(widths) == len(old):
             return widths
         by_title = {}
-        for title, width in widths:
-            by_title.setdefault(title, width)
-        return [(title, by_title.get(title)) for title in core.split_items(text) or ["列1"]]
+        for title, width, align in widths:
+            by_title.setdefault(title, (width, align))
+        return [
+            (title, *by_title.get(title, (None, "left")))
+            for title in core.split_items(text) or ["列1"]
+        ]
 
     def rename_in_handlers(self, old_id, new_id):
         """id を変えたとき、handlers ファイルの on_<id> と ui.get("id") などを書き換えるか聞く"""

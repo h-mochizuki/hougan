@@ -1,11 +1,13 @@
 """エディタの左右の欄: 左の部品の一覧と、右の「選択中の部品」「中身」「いま編集中のパネル」"""
 
 import tkinter as tk
+from tkinter import ttk
 
 from hougan import core
 
 SELECT_TOOL = "▶ 選択・移動"  # 部品の一覧の先頭（置く部品ではなく、選択・移動に戻す）
 HINT = "#555"  # 説明の文字の色
+ALIGN_LABELS = {"left": "左", "center": "中央", "right": "右"}  # 表の列の寄せ方の、欄に出す名前
 PROP_FIELDS = (
     ("id", "id"),
     ("文字", "text"),
@@ -73,7 +75,7 @@ def build_props(parent, ed):
         row=len(PROP_FIELDS) + 3, column=0, columnspan=2, pady=2
     )
 
-    ed.colbox = tk.LabelFrame(frame, text="表の列の幅（マス）")
+    ed.colbox = tk.LabelFrame(frame, text="表の列（幅はマス）")
     ed.colbox.pack(fill="x", pady=2)
     ed.col_vars = []
     show_columns(ed, None)
@@ -113,22 +115,39 @@ def build_props(parent, ed):
 
 
 def show_columns(ed, wd):
-    """「表の列の幅」の枠に、表 wd の列ごとの幅の欄を並べる（表でなければ説明だけ）。
-    欄は ed.col_vars に [(見出し, StringVar), ...] で入れる"""
+    """「表の列」の枠に、表 wd の列ごとの幅と寄せ方の欄を並べる（表でなければ説明だけ）。
+    欄は ed.col_vars に [(見出し, 幅の StringVar, 寄せ方の StringVar), ...] で入れる
+    （寄せ方の欄には「左」「中央」「右」が入る。align_of で "left" などにする）"""
     for child in ed.colbox.winfo_children():
         child.destroy()
     ed.col_vars = []
     if not wd or wd["type"] != "table":
-        _hint(ed.colbox, "表を選ぶと、列ごとの幅を入れられます", 0)
+        _hint(ed.colbox, "表を選ぶと、列ごとの幅と寄せ方を\n入れられます", 0)
         return
-    for r, (title, width) in enumerate(core.table_columns(wd)):
+    for r, (title, width, align) in enumerate(core.table_columns(wd)):
         var = tk.StringVar(value="" if width is None else f"{width:g}")
+        align_var = tk.StringVar(value=ALIGN_LABELS.get(align, "左"))
         tk.Label(ed.colbox, text=title).grid(row=r, column=0, sticky="e")
-        entry = tk.Entry(ed.colbox, textvariable=var, width=6)
+        entry = tk.Entry(ed.colbox, textvariable=var, width=5)
         entry.grid(row=r, column=1, sticky="w")
         _on_enter(entry, ed.apply_props)
-        ed.col_vars.append((title, var))
-    _hint(ed.colbox, "空の列は、残りの幅を分け合う。\n「選択中の部品」の適用で決まる", r + 1)
+        box = ttk.Combobox(
+            ed.colbox, textvariable=align_var, values=list(ALIGN_LABELS.values()),
+            state="readonly", width=4,
+        )  # fmt: skip
+        box.grid(row=r, column=2, sticky="w")
+        box.bind("<<ComboboxSelected>>", lambda e: ed.apply_props())  # 選んだらすぐ決める
+        ed.col_vars.append((title, var, align_var))
+    _hint(
+        ed.colbox,
+        "幅が空の列は、残りの幅を分け合う。\n幅は「選択中の部品」の適用で決まる",
+        r + 1,
+    )
+
+
+def align_of(label):
+    """寄せ方の欄の文字（「左」「中央」「右」）を "left"・"center"・"right" にする"""
+    return next((a for a, name in ALIGN_LABELS.items() if name == label), "left")
 
 
 def _fields(box, v, fields, apply, start=0, width=8):

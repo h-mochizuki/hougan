@@ -134,10 +134,15 @@ def _number(text):
     return n if math.isfinite(n) else None
 
 
+_ANCHORS = {"left": "w", "center": "center", "right": "e"}  # 列の寄せ方 → Treeview の anchor
+
+
 class Table(_QuietSelect, tk.Frame):
     """表（ttk.Treeview）。行は文字のリストで持つ
     （Treeview に入れると "001" が 1 になるなどするため、元の文字は self.data に取っておく）。
-    列は [(見出し, 幅 px), ...]。幅が None の列は、表の幅の残りを分け合って伸び縮みする
+    列は [(見出し, 幅 px, 寄せ方), ...]。寄せ方は "left"・"center"・"right"
+    （行の中身の寄せ方。見出しは中央のまま）。
+    幅が None の列は、表の幅の残りを分け合って伸び縮みする
     （どの列も幅が決まっていれば、最後の列が残りを使う）。幅の合計が表より広ければ、横にスクロールする。
     見出しを押すと、その列で並べ替える（押すたびに昇順 ▲・降順 ▼）。並べ替えは見た目だけで、
     self.data・self.iids（ui.get・ui.selected_index・ui.items_of）は入れた順のまま"""
@@ -145,20 +150,21 @@ class Table(_QuietSelect, tk.Frame):
     def __init__(self, parent, columns, on_select):
         super().__init__(parent)
         self.ncols = len(columns)
-        self.titles = [title for title, _ in columns]
+        self.titles = [title for title, _, _ in columns]
         self.sorted_by = None  # 並べている (列番号, 降順か)。None なら入れた順
         cols = [str(i) for i in range(self.ncols)]
         self.tree = ttk.Treeview(self, columns=cols, show="headings", selectmode="browse")
-        free = [width is None for _, width in columns]
+        free = [width is None for _, width, _ in columns]
         if not any(free):
             free[-1] = True  # 右に隙間を残さないよう、最後の列が残りを使う
-        for i, (c, (title, width)) in enumerate(zip(cols, columns, strict=True)):
+        for i, (c, (title, width, align)) in enumerate(zip(cols, columns, strict=True)):
             self.tree.heading(c, text=title, command=lambda i=i: self._heading_clicked(i))
             px = 40 if width is None else max(20, round(width))
             # 幅を決めた列が残りを使うとき（どの列も幅が決まっているときの最後の列）は、
             # 表が狭くても決めた幅より縮めない（入りきらなければ横にスクロールする）
             least = px if (width is not None and free[i]) else 20
-            self.tree.column(c, width=px, minwidth=least, stretch=free[i])
+            anchor = _ANCHORS[align]
+            self.tree.column(c, width=px, minwidth=least, stretch=free[i], anchor=anchor)
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
@@ -1370,8 +1376,8 @@ def _make_listbox(b):
 
 def _make_table(b):
     columns = [
-        (title, None if width is None else width * b.cell)  # 幅はマスで書く
-        for title, width in core.table_columns(b.wd)
+        (title, None if width is None else width * b.cell, align)  # 幅はマスで書く
+        for title, width, align in core.table_columns(b.wd)
     ]
     w = Table(b.parent, columns, b.fire)
     w.tree.bind(

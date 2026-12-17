@@ -1,4 +1,4 @@
-"""表の列の幅（レイアウトの columns）のテスト"""
+"""表の列の幅と寄せ方（レイアウトの columns）のテスト"""
 
 import pytest
 
@@ -6,7 +6,11 @@ from hougan import core, widgets
 from hougan.editor import app as editor
 from hougan.ui import UI
 
-CODE_NAME_PRICE = [{"title": "コード", "width": 2}, "名前", {"title": "値段", "width": 2.5}]
+CODE_NAME_PRICE = [
+    {"title": "コード", "width": 2},
+    "名前",
+    {"title": "値段", "width": 2.5, "align": "right"},
+]
 
 
 def table(columns=None, text="コード,名前,値段", w=10):
@@ -18,27 +22,33 @@ def table(columns=None, text="コード,名前,値段", w=10):
 
 # --- レイアウトの読み書き -------------------------------------------------------
 def test_columns_from_text_or_list():
-    assert core.table_columns(table()) == [("コード", None), ("名前", None), ("値段", None)]
-    assert core.table_columns(table(text="")) == [("列1", None)]
+    assert core.table_columns(table()) == [
+        ("コード", None, "left"),
+        ("名前", None, "left"),
+        ("値段", None, "left"),
+    ]
+    assert core.table_columns(table(text="")) == [("列1", None, "left")]
     assert core.table_columns(table(CODE_NAME_PRICE, text="")) == [
-        ("コード", 2),
-        ("名前", None),
-        ("値段", 2.5),
+        ("コード", 2, "left"),
+        ("名前", None, "left"),
+        ("値段", 2.5, "right"),
     ]
     # 見出しには「,」も「:」も書ける
-    assert core.table_columns(table(["a,b", {"title": "比率:1"}])) == [
-        ("a,b", None),
-        ("比率:1", None),
+    assert core.table_columns(table(["a,b", {"title": "比率:1", "align": "center"}])) == [
+        ("a,b", None, "left"),
+        ("比率:1", None, "center"),
     ]
 
 
-def test_set_columns_writes_columns_only_when_a_width_is_given():
+def test_set_columns_writes_columns_only_when_a_width_or_align_is_given():
     wd = table()
-    core.set_table_columns(wd, [("コード", 2), ("名前", None)])
+    core.set_table_columns(wd, [("コード", 2, "left"), ("名前", None, "left")])
     assert wd["columns"] == [{"title": "コード", "width": 2}, "名前"]
     assert wd["text"] == "コード,名前"
-    core.set_table_columns(wd, [("コード", None), ("名前", None)])
-    assert "columns" not in wd  # 幅が無ければ、今までと同じ文字だけの形
+    core.set_table_columns(wd, [("コード", None, "left"), ("値段", None, "right")])
+    assert wd["columns"] == ["コード", {"title": "値段", "align": "right"}]  # 左は書かない
+    core.set_table_columns(wd, [("コード", None, "left"), ("名前", None, "left")])
+    assert "columns" not in wd  # 幅も寄せ方も無ければ、今までと同じ文字だけの形
     assert wd["text"] == "コード,名前"
 
 
@@ -50,7 +60,8 @@ def test_set_columns_writes_columns_only_when_a_width_is_given():
         (table([]), "列のリストで書いてください"),
         (table([3]), "1 列目の書き方が違います"),
         (table([{"width": 2}]), "1 列目の書き方が違います"),
-        (table(["a", {"title": "b", "align": "right"}]), "2 列目に、使えない項目があります: align"),
+        (table(["a", {"title": "b", "color": "red"}]), "2 列目に、使えない項目があります: color"),
+        (table([{"title": "b", "align": "end"}]), "列「b」の寄せ方 'end' は"),
         (table([{"title": "b", "width": 0}]), "列「b」の幅 0 は"),
         (table([{"title": "b", "width": True}]), "列「b」の幅 True は"),
         (table([{"title": "b", "width": "2"}]), "列「b」の幅 '2' は"),
@@ -90,12 +101,23 @@ def column(tree, i):
     return int(c["width"]), int(c["minwidth"]), bool(int(c["stretch"]))
 
 
+def anchors(tree, n=3):
+    return [str(tree.column(str(i), "anchor")) for i in range(n)]
+
+
 def test_given_widths_are_fixed_and_the_others_share_the_rest(root):
     tree = build(root, table(CODE_NAME_PRICE))
     assert [tree.heading(str(i), "text") for i in range(3)] == ["コード", "名前", "値段"]
     assert column(tree, 0) == (64, 20, False)  # 2 マス（1 マス 32px）。ドラッグで細くもできる
     assert column(tree, 1)[2] is True  # 幅の無い列が伸び縮みする
     assert column(tree, 2) == (80, 20, False)  # 2.5 マス
+
+
+def test_align(root):
+    columns = ["a", {"title": "b", "align": "center"}, {"title": "c", "align": "right"}]
+    tree = build(root, table(columns))
+    assert anchors(tree) == ["w", "center", "e"]
+    assert [str(tree.heading(str(i), "anchor")) for i in range(3)] == ["center"] * 3  # 見出しは中央
 
 
 def test_without_widths_every_column_shares(root):
@@ -151,11 +173,16 @@ def ed(tmp_path, monkeypatch, root):
 
 
 def widths(ed):
-    return [(title, var.get()) for title, var in ed.col_vars]
+    return [(title, var.get()) for title, var, _ in ed.col_vars]
+
+
+def aligns(ed):
+    return [align.get() for _, _, align in ed.col_vars]
 
 
 def test_editor_shows_a_width_field_per_column(ed):
     assert widths(ed) == [("コード", ""), ("名前", ""), ("値段", "")]
+    assert aligns(ed) == ["左", "左", "左"]
     ed.sel_id = "lst"
     ed.update_props()
     assert ed.col_vars == []  # 表でなければ、欄は出ない
@@ -182,7 +209,7 @@ def test_editor_sets_widths_and_keeps_them_when_columns_change(ed):
     ]
     assert wd["text"] == "値段,コード,備考"
 
-    for _, var in ed.col_vars:
+    for _, var, _ in ed.col_vars:
         var.set("")
     ed.apply_props()
     assert "columns" not in wd and wd["text"] == "値段,コード,備考"
@@ -203,9 +230,28 @@ def test_editor_rejects_bad_width(ed, bad):
 def test_editor_keeps_titles_with_commas(ed):
     """JSON に書いた「a,b」のような見出しは、文字を変えなければそのまま（幅だけ変えられる）"""
     wd = ed.sel_widget()
-    core.set_table_columns(wd, [("a,b", None), ("c", 2)])
+    core.set_table_columns(wd, [("a,b", None, "left"), ("c", 2, "right")])
     ed.update_props()
     assert ed.vars["text"].get() == "a,b,c"
     ed.col_vars[0][1].set("3")
     ed.apply_props()
-    assert core.table_columns(wd) == [("a,b", 3), ("c", 2)]
+    assert core.table_columns(wd) == [("a,b", 3, "left"), ("c", 2, "right")]
+
+
+def test_editor_sets_align_and_keeps_it_when_columns_change(ed):
+    ed.col_vars[2][2].set("右")
+    ed.col_vars[1][2].set("中央")
+    ed.apply_props()
+    wd = ed.sel_widget()
+    assert wd["columns"] == [
+        "コード",
+        {"title": "名前", "align": "center"},
+        {"title": "値段", "align": "right"},
+    ]
+    assert aligns(ed) == ["左", "中央", "右"]
+    ed.vars["text"].set("値段,備考")
+    ed.apply_props()
+    assert core.table_columns(wd) == [("値段", None, "right"), ("備考", None, "left")]
+    ed.col_vars[0][2].set("左")
+    ed.apply_props()
+    assert "columns" not in wd  # 幅も寄せ方も決めていなければ、文字だけの形に戻る
