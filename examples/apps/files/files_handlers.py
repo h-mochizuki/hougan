@@ -8,11 +8,13 @@
 - 右クリック（on_files_right）: 押した項目を選んでから呼ばれるので、ui.popup でメニューを出す
 - 項目には、見せる文字（ファイル名）とは別に、値（フルパス）を持たせる。
   ui.tree("files").selected_value で、選んだ項目のフルパスを読む
-- 変えたあとは、フォルダを読み直して ui.set_items で入れ直す
-  （同じパスの項目は、開いたまま・選んだままになる）
+- フォルダの中身は、開いたときに読む。フォルダの項目は子を None（あとで読む）で入れておき、
+  開かれたら on_files_open で、そのフォルダの中身を set_children で入れる
+  （大きなフォルダでも、開くまで中を読まないので速い）
+- 変えたあとは、変えたフォルダだけ読み直す（load_folder。同じパスの項目は、開いたまま・選んだまま）
 
-使っている主なもの: ツリー（ui.set_items・ui.tree・selected_value・selected_path・open）、
-右クリックメニュー（popups・ui.popup）、ui.confirm・ui.ask_text
+使っている主なもの: ツリー（ui.set_items・ui.tree・set_children・on_files_open・
+selected_value・open）、右クリックメニュー（popups・ui.popup）、ui.confirm・ui.ask_text
 """
 
 import os
@@ -34,8 +36,10 @@ state = {"root": None}  # 練習用のフォルダ
 def startup(ui):
     ui.disable("preview")  # 中身を見るだけ（書き換えない）
     make_practice_folder()
-    reload(ui)
+    load_folder(ui, state["root"])
+    load_folder(ui, os.path.join(state["root"], "メモ"))  # プログラムから開くときは、先に読んでおく
     ui.tree("files").open(["メモ"])
+    show(ui)
     ui.set("info", f"練習用のフォルダ: {state['root']}")
 
 
@@ -53,7 +57,8 @@ def make_practice_folder():
 
 def folder_items(folder):
     """フォルダの中身を、ツリーの項目のリストにする（フォルダが先、名前の順）。
-    項目は辞書で書き、値（value）にフルパスを持たせる"""
+    項目は辞書で書き、値（value）にフルパスを持たせる。
+    中のフォルダは、子を None（あとで読む）にする"""
     names = sorted(
         os.listdir(folder), key=lambda n: (not os.path.isdir(os.path.join(folder, n)), n)
     )
@@ -61,16 +66,24 @@ def folder_items(folder):
     for name in names:
         path = os.path.join(folder, name)
         if os.path.isdir(path):
-            items.append({"text": name, "value": path, "children": folder_items(path)})
+            items.append({"text": name, "value": path, "children": None})
         else:
             items.append({"text": name, "value": path})
     return items
 
 
-def reload(ui):
-    """フォルダを読み直して、ツリーに入れ直す（開いている所・選んでいる所はそのまま）"""
-    ui.set_items("files", folder_items(state["root"]))
-    show(ui)
+def load_folder(ui, folder):
+    """フォルダを読み直して、ツリーのその項目の子に入れる（一番上のフォルダなら全体）。
+    開いている所・選んでいる所はそのまま"""
+    if folder == state["root"]:
+        ui.set_items("files", folder_items(folder))
+    else:
+        ui.tree("files").set_children(tree_path(folder), folder_items(folder))
+
+
+def on_files_open(ui):  # フォルダを開いた: その中身を読んで入れる（開くたびに読み直す）
+    t = ui.tree("files")
+    t.set_children(t.opened_path, folder_items(t.opened_value))
 
 
 def show(ui):
@@ -123,7 +136,7 @@ def on_new_file(ui):
         return
     with open(path, "w", encoding="utf-8") as f:
         f.write("")
-    reload(ui)
+    load_folder(ui, folder)
     select_path(ui, path)
     ui.set("info", f"{name} を作りました")
 
@@ -142,7 +155,7 @@ def on_rename(ui):
         ui.alert(f"{name} はもうあります")
         return
     os.rename(path, new)
-    reload(ui)
+    load_folder(ui, os.path.dirname(path))
     select_path(ui, new)
     ui.set("info", f"{old} を {name} にしました")
 
@@ -162,7 +175,7 @@ def on_delete(ui):
         if not ui.confirm(f"{name} を削除しますか？"):
             return
         os.remove(path)
-    t.remove()  # 選んでいる項目だけ消す（読み直して ui.set_items で入れ直してもよい）
+    t.remove()  # 選んでいる項目だけ消す（load_folder で親のフォルダを読み直してもよい）
     show(ui)
     ui.set("info", f"{name} を削除しました")
 
@@ -175,10 +188,15 @@ def ok_name(ui, name):
     return True
 
 
+def tree_path(path):
+    """フルパスを、ツリーのパス（練習用のフォルダからの名前のリスト）にする"""
+    return os.path.relpath(path, state["root"]).split(os.sep)
+
+
 def select_path(ui, path):
-    """フルパスの項目を選ぶ（ツリーのパスは、練習用のフォルダからの名前のリスト）"""
-    rel = os.path.relpath(path, state["root"])
-    ui.set("files", rel.split(os.sep))
+    """フルパスの項目を選ぶ"""
+    ui.set("files", tree_path(path))
+    show(ui)
 
 
 # --- メニューバー ------------------------------------------------------------------

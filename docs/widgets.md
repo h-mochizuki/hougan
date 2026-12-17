@@ -25,7 +25,7 @@
 | 自由枠 | custom | 2×2 | — | `build_<id>` の戻り値の `get()` の値（[自由枠](handlers-canvas.md#自由枠に好きな部品を置く)） |
 
 このほか、入力欄と複数行入力は `on_<id>_change`（文字が変わるたびに）、
-リストと表は `on_<id>_double`（ダブルクリック）、ツリーは `on_<id>_double`・`on_<id>_right`（右ボタン）、キャンバスは `on_<id>_drag`（押したまま動かした）・
+リストと表は `on_<id>_double`（ダブルクリック）、ツリーは `on_<id>_double`・`on_<id>_right`（右ボタン）・`on_<id>_open`（項目を開いた）、キャンバスは `on_<id>_drag`（押したまま動かした）・
 `on_<id>_release`（離した）・`on_<id>_double`（ダブルクリック）・`on_<id>_right`（右ボタン）・
 `on_<id>_wheel`（ホイール）・`on_<id>_move`（ボタンを押さずに動かした）も呼ばれます。
 値の読み書きのくわしい決まりは [handlers の書き方](handlers-widgets.md#値を読み書きする) を見てください。

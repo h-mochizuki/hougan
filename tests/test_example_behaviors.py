@@ -327,13 +327,19 @@ def files(root, monkeypatch):
     h.shutdown(ui)
 
 
+def user_opens(t, path):
+    """使う人が項目を開いたのと同じ道筋で開く（Tk の ▷・ダブルクリック・→ キーが呼ぶ処理）"""
+    t.tree.tk.call("ttk::treeview::OpenItem", t.tree, t._find(path))
+
+
 def test_files_shows_practice_folder(files):
     ui, h, _, folder = files
     assert folder.is_dir() and (folder / "メモ" / "買い物.txt").exists()
     items = ui.items_of("files")
     assert [it["text"] for it in items] == ["メモ", "写真", "はじめに.txt"]  # フォルダが先
     assert items[0]["value"] == str(folder / "メモ")
-    assert ui.tree("files").is_open(["メモ"])
+    assert ui.tree("files").is_open(["メモ"])  # 「メモ」だけ読んで開いてある
+    assert items[1] == {"text": "写真", "value": str(folder / "写真"), "children": None}
     assert ui.get("info").startswith("練習用のフォルダ")
     assert not ui.is_enabled("preview")
 
@@ -368,14 +374,19 @@ def test_files_right_click_menu_and_delete(files, monkeypatch):
 def test_files_new_and_rename_keep_open_folders(files, monkeypatch):
     ui, h, _, folder = files
     t = ui.tree("files")
-    t.open(["写真", "2026"])
+    user_opens(t, ["写真"])  # 開いたときに、そのフォルダの中身を読む（on_files_open）
+    assert ui.items_of("files")[1]["children"][0]["children"] is None  # 「2026」はまだ
+    user_opens(t, ["写真", "2026"])
+    assert ui.items_of("files")[1]["children"][0]["children"] == [
+        {"text": "旅行.txt", "value": str(folder / "写真" / "2026" / "旅行.txt")}
+    ]
     ui.set("files", ["メモ", "買い物.txt"])
     answers = iter(["夕飯.txt", "夕食.txt"])
     monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
     h.on_new_file(ui)  # ファイルを選んでいれば、そのフォルダに作る
     assert (folder / "メモ" / "夕飯.txt").exists()
     assert ui.selected_path("files") == ["メモ", "夕飯.txt"]
-    assert t.is_open(["写真", "2026"])  # 入れ直しても、開いていたフォルダは開いたまま
+    assert t.is_open(["写真", "2026"])  # 読み直しても、開いていたフォルダは開いたまま
     h.on_rename(ui)
     assert (folder / "メモ" / "夕食.txt").exists() and not (folder / "メモ" / "夕飯.txt").exists()
     assert ui.selected_path("files") == ["メモ", "夕食.txt"]
@@ -397,5 +408,9 @@ def test_files_reset_and_cleanup(files, monkeypatch):
     h.on_reset(ui)
     new = Path(h.state["root"])
     assert new != folder and not folder.exists() and (new / "はじめに.txt").exists()
+    # 同じ名前のフォルダでも、値（フルパス）が変わったので、前の中身は残らない
+    memo = ui.items_of("files")[0]
+    assert memo["value"] == str(new / "メモ")
+    assert all(c["value"].startswith(str(new)) for c in memo["children"])
     h.shutdown(ui)
     assert not new.exists() and h.state["root"] is None

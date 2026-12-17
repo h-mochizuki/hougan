@@ -168,7 +168,8 @@ def layout(ui, h):
 
 def files(ui, h):
     t = ui.tree("files")
-    t.open(["写真", "2026"])
+    for path in (["写真"], ["写真", "2026"]):  # 使う人が開いたのと同じ道筋（中身を読んでから開く）
+        t.tree.tk.call("ttk::treeview::OpenItem", t.tree, t._find(path))
     ui.set("files", ["メモ", "買い物.txt"])
     h.on_files(ui)
 

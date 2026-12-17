@@ -82,6 +82,8 @@ def on_rename(ui):                                                        # 表�
 - 子のある項目は、`(文字, [子の項目, ...])`: `("果物", ["りんご", "みかん"])`
 - 見せる文字とは別に、プログラムで使う値（ファイルのフルパスや会員番号など）を持たせるときは、辞書で書く:
   `{"text": "a.txt", "value": "C:/data/a.txt", "children": [...]}`（`value`・`children` は省略できる）
+- 子を「あとで読む」ときは、子のリストの代わりに `None`: `("写真", None)`・`{"text": ..., "children": None}`
+  （[開いたときに読む](#開いたときに読む)）
 
 項目は、根元からたどる文字のリスト（パス。例: `["果物", "りんご"]`）で指します。
 
@@ -93,8 +95,11 @@ def on_rename(ui):                                                        # 表�
 | `t = ui.tree(id)` | ツリーの窓口。下のことができる |
 | `t.selected_value` / `t.selected_text` / `t.selected_path` | 選ばれている項目の値（値の無い項目なら `None`）/ 文字 / パス |
 | `t.open(パス)` / `t.close(パス)` / `t.is_open(パス)` | 開く（親も開く）/ 閉じる / 開いているか |
-| `t.open_all()` / `t.close_all()` | 全部開く / 全部閉じる |
+| `t.open_all()` / `t.close_all()` | 全部開く（まだ読んでいない項目は除く）/ 全部閉じる |
 | `t.remove()` / `t.remove(パス)` | 選んでいる項目 / その項目を消す（子も一緒に） |
+| `t.set_children(パス, [...])` | その項目の子を入れ替える（書き方は `ui.set_items` と同じ） |
+| `t.opened_path` / `t.opened_value` | 使う人がいちばん最近開いた項目のパス / 値（`on_<id>_open` の中で読む） |
+| `t.is_loaded(パス)` | 子を読んであるか（`None` で入れて、まだ `set_children` していなければ `False`） |
 
 - `ui.set_items` で入れ直しても、同じパスの項目は開いたまま・選んだままになります
   （ファイルを消したあとにフォルダを読み直して入れ直しても、開いていたフォルダは閉じない）
@@ -121,6 +126,41 @@ def on_delete(ui):                      # 右クリックメニューの「削�
     if ui.confirm(f"{t.selected_text} を削除しますか？"):
         os.remove(t.selected_value)
         t.remove()                      # 選んでいる項目を消す
+```
+
+#### 開いたときに読む
+
+フォルダの中身のように、全部を最初に読むと時間がかかるものは、開いたときに読めます。
+
+- 子を「あとで読む」項目は、子のリストの代わりに `None` で入れます。開ける印（▷）だけが出ます
+- 使う人が項目を開くと（▷・ダブルクリック・→ キー）、`on_<id>_open(ui)` が呼ばれます。
+  そこで `t.set_children` を呼んで、開いた項目の子を入れます
+- 開くたびに呼ばれます（中身が変わっていても、新しくなる）。1 回で十分なら、`t.is_loaded` で確かめます
+- プログラムから開いたとき（`t.open`・`ui.set`）は呼ばれません。まだ読んでいない項目を `t.open` で開くときは、
+  先に `t.set_children` で中身を入れます（入れていないと、エラーで知らせます）
+- `None` の項目を入れたのに `on_<id>_open` を書いていないと、`ui.set_items` がエラーで知らせます
+  （開いても中身が入らないため）
+- 入れ直したとき、パスも値も同じ項目をもう読んであれば、`None` で入れても読んであった中身を残します
+  （一番上を読み直しても、開いていた中のフォルダは閉じない）。その中身も読み直すときは、その項目に `t.set_children` します
+
+全部が軽いとわかっているなら、`None` を使わずに最初から全部入れます（`on_<id>_open` は書かない）。
+
+```python
+def folder_items(folder):               # 中のフォルダは、子を None（あとで読む）にする
+    return [
+        {"text": name, "value": os.path.join(folder, name),
+         "children": None if os.path.isdir(os.path.join(folder, name)) else []}
+        for name in sorted(os.listdir(folder))
+    ]
+
+
+def startup(ui):
+    ui.set_items("files", folder_items("/home/me"))
+
+
+def on_files_open(ui):                  # フォルダを開いた: その中身を入れる
+    t = ui.tree("files")
+    t.set_children(t.opened_path, folder_items(t.opened_value))
 ```
 
 ### 画像
@@ -242,5 +282,5 @@ def on_ok(ui):
 | examples/screens/windows/settings.json | 入力チェック |
 | examples/widgets/inputs | ラジオ・数値入力・スライダー、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
 | examples/screens/resize | 表（テーブル） |
-| examples/apps/files | ツリー。フォルダの中身を出し、右クリックでファイルを作る・名前を変える・消す |
+| examples/apps/files | ツリー。フォルダの中身を開いたときに読み（`_open`）、右クリックでファイルを作る・名前を変える・消す |
 | examples/widgets/image | 画像の差し替えとクリック |

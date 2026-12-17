@@ -274,3 +274,123 @@ def test_core_knows_the_tree():
     stub = core.handler_stub({"id": "files", "type": "tree", "text": ""})
     assert 'ui.selected_path("files")' in stub
     assert "on_files_right(ui)" in stub and "on_files_double(ui)" in stub
+
+
+# --- 開いたときに読む（on_<id>_open） ----------------------------------------------------
+def user_opens(t, path):
+    """使う人が項目を開いたのと同じ道筋で開く（Tk の ▷・ダブルクリック・→ キーが呼ぶ処理）"""
+    t.tree.tk.call("ttk::treeview::OpenItem", t.tree, t._find(path))
+
+
+def lazy_handlers(got, contents):
+    """開かれた項目の子を contents[パスのタプル] で入れる on_tr_open"""
+
+    def on_tr_open(ui):
+        t = ui.tree("tr")
+        got.append((t.opened_path, t.opened_value))
+        t.set_children(t.opened_path, contents[tuple(t.opened_path)])
+
+    return types.SimpleNamespace(on_tr_open=on_tr_open)
+
+
+def test_lazy_items_are_loaded_when_the_user_opens_them(root):
+    got = []
+    contents = {("写真",): [("2026", None), "a.png"], ("写真", "2026"): ["旅行.png"]}
+    ui = build(root, handlers=lazy_handlers(got, contents))
+    ui.set_items("tr", [{"text": "写真", "value": "/p", "children": None}, ("空", [])])
+    t = ui.tree("tr")
+    assert ui.items_of("tr") == [{"text": "写真", "value": "/p", "children": None}, "空"]
+    assert len(t.tree.get_children(t._find(["写真"]))) == 1  # 開ける印（▷）を出す仮の子
+    assert not t.is_loaded(["写真"]) and t.opened_path is None
+
+    user_opens(t, ["写真"])
+    assert got == [(["写真"], "/p")]
+    assert t.is_loaded(["写真"]) and t.is_open(["写真"])
+    assert ui.items_of("tr")[0]["children"] == [("2026", None), "a.png"]
+
+    user_opens(t, ["写真", "2026"])  # 読んだ中の「あとで読む」項目も
+    assert ui.items_of("tr")[0]["children"][0] == ("2026", ["旅行.png"])
+
+    t.close(["写真"])
+    contents[("写真",)] = [("2026", None), "a.png", "b.png"]  # フォルダの中身が変わった
+    t.open(["写真", "2026"])
+    user_opens(t, ["写真"])  # 開くたびに呼ぶ（読み直せる）
+    assert len(got) == 3
+    # 「2026」は「あとで読む」で入れ直されたが、もう読んであったので、中身も開き具合も残る
+    assert t.is_open(["写真", "2026"]) and t.is_loaded(["写真", "2026"])
+    assert [c if isinstance(c, str) else c[0] for c in ui.items_of("tr")[0]["children"]] == [
+        "2026", "a.png", "b.png",
+    ]  # fmt: skip
+
+
+def test_set_children_keeps_open_and_selection_below(root):
+    got = []
+    ui = build(root, handlers=lazy_handlers(got, {}))
+    ui.set_items("tr", [("親", [("子", ["孫"]), "子2"])])
+    t = ui.tree("tr")
+    t.open(["親", "子"])
+    ui.set("tr", ["親", "子", "孫"])
+    t.set_children(["親"], [("子", ["孫", "孫2"]), "子3"])
+    assert t.is_open(["親", "子"]) and ui.selected_path("tr") == ["親", "子", "孫"]
+    assert ui.items_of("tr") == [("親", [("子", ["孫", "孫2"]), "子3"])]
+    with pytest.raises(ValueError, match="その項目がありません"):
+        t.set_children(["無い"], [])
+    with pytest.raises(ValueError, match="リストで"):
+        t.set_children(["親"], "子")
+
+
+def test_program_opens_do_not_call_the_handler(root):
+    got = []
+    ui = build(root, handlers=lazy_handlers(got, {("写真",): ["a.png"]}))
+    ui.set_items("tr", [("写真", None), ("果物", ["りんご"])])
+    t = ui.tree("tr")
+    # プログラムから開いても呼ばない（ui.set で on_<id> を呼ばないのと同じ）ので、
+    # まだ読んでいない項目を開こうとすると、先に中身を入れるよう知らせる
+    with pytest.raises(ValueError, match="set_children で中身を入れてから"):
+        t.open(["写真"])
+    t.open_all()  # まだ読んでいない項目は開かない
+    assert got == [] and not t.is_loaded(["写真"]) and t.is_open(["果物"])
+    t.set_children(["写真"], ["a.png"])
+    t.open(["写真"])
+    assert t.is_open(["写真"]) and got == []
+    t.close_all()
+    t.open_all()  # 中身を入れたあとは、ほかの項目と同じく開く
+    assert t.is_open(["写真"])
+    t.remove(["写真"])
+    assert ui.items_of("tr") == [("果物", ["りんご"])]
+    ui.set_items("tr", [("写真", None)])
+    t.remove(["写真"])  # 読んでいない項目も消せる
+    assert ui.items_of("tr") == []
+
+
+def test_reloading_keeps_what_was_loaded(root):
+    """読み直しで「あとで読む」（None）を入れても、もう読んであった中身と開き具合は残る"""
+    got = []
+    contents = {("写真",): [("2026", None)], ("写真", "2026"): ["旅行.png"]}
+    ui = build(root, handlers=lazy_handlers(got, contents))
+    ui.set_items("tr", [("写真", None), ("音楽", None)])
+    t = ui.tree("tr")
+    user_opens(t, ["写真"])
+    user_opens(t, ["写真", "2026"])
+    ui.set_items("tr", [("写真", None), ("音楽", None), "新しい.txt"])  # 一番上だけ読み直した
+    assert t.is_open(["写真"]) and t.is_open(["写真", "2026"])
+    assert ui.items_of("tr") == [
+        ("写真", [("2026", ["旅行.png"])]), ("音楽", None), "新しい.txt",
+    ]  # fmt: skip
+
+    # 値（フォルダのフルパスなど）が変わったら、読んであった中身は残さない（古いものを見せない）
+    ui.set_items("tr", [{"text": "写真", "value": "/新しい", "children": None}])
+    assert ui.items_of("tr") == [{"text": "写真", "value": "/新しい", "children": None}]
+    assert not t.is_open(["写真"])
+
+
+def test_lazy_items_need_the_open_handler(root):
+    ui = build(root)  # on_tr_open が無い
+    with pytest.raises(ValueError, match="on_tr_open"):
+        ui.set_items("tr", [("写真", None)])
+    assert ui.items_of("tr") == []
+
+
+def test_open_event_is_known():
+    stub = core.handler_stub({"id": "files", "type": "tree", "text": ""})
+    assert "on_files_open(ui)" in stub

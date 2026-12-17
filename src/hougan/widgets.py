@@ -200,13 +200,18 @@ class TreeView(_QuietSelect, tk.Frame):
     - 子のある項目は (文字, [子の項目, ...]): ("果物", ["りんご", "みかん"])
     - 値（プログラムで使う、見せる文字とは別のもの）を持たせるときは辞書:
       {"text": "a.txt", "value": "C:/data/a.txt", "children": [...]}（value・children は省略可）
+    - 子を「あとで読む」ときは、子のリストの代わりに None:
+      ("写真", None)・{"text": ..., "children": None}
+      開ける印（▷）だけ出し、使う人が開いたときに on_<id>_open(ui) で set_children を呼んで入れる
     項目は、根元からたどる文字のリスト（パス。例: ["果物", "りんご"]）で指す。
 
     selected_path: 選んでいる項目のパス（選んでいなければ None）
     selected_value: 選んでいる項目の値（値の無い項目や、選んでいなければ None）
-    selected_text: 選んでいる項目の文字（選んでいなければ ""）"""
+    selected_text: 選んでいる項目の文字（選んでいなければ ""）
+    opened_path / opened_value: いちばん最近、使う人が開いた項目のパス / 値
+    （on_<id>_open の中で読む）"""
 
-    def __init__(self, parent, on_select):
+    def __init__(self, parent, on_select, on_open=None, open_name="on_<id>_open"):
         super().__init__(parent)
         self.tree = ttk.Treeview(self, show="tree", selectmode="browse")
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
@@ -217,25 +222,56 @@ class TreeView(_QuietSelect, tk.Frame):
         hsb.grid(row=1, column=0, sticky="ew")
         self.grid_rowconfigure(0, weight=1)
         self.grid_columnconfigure(0, weight=1)
-        self.nodes = {}  # Treeview の項目 id -> {"text", "value", "dict"（辞書で書いたか）}
+        # Treeview の項目 id -> {"text", "value", "dict"（辞書で書いたか）,
+        #                        "lazy"（子をまだ読んでいない）}
+        self.nodes = {}
+        self._placeholders = set()  # 子をまだ読んでいない項目に入れておく、仮の子（▷ を出すため）
+        self._on_open, self._open_name = on_open, open_name
+        self._opened = None  # いちばん最近、使う人が開いた項目の id
         self._watch_select(on_select)
+        # 使う人が開いたとき（▷・ダブルクリック・→ キー）。開いた項目に Tk がフォーカスを移す
+        self.tree.bind("<<TreeviewOpen>>", self._opening)
 
     # --- 項目を入れる・読む --------------------------------------------------------
 
     def set_items(self, items):
         """項目を入れ替える。同じパスの項目は、開き具合と選択を保つ
         （ファイルを消したあとに入れ直しても、開いていたフォルダは開いたまま）"""
+        self._fill("", items)
+
+    def set_children(self, path, items):
+        """項目 path の子を入れ替える（「あとで読む」項目の中身を入れる、など）。
+        孫の開き具合と選択は、set_items と同じく保つ"""
+        iid = self._need(path)
+        self._fill(iid, items)
+        self.nodes[iid]["lazy"] = False
+
+    def _fill(self, parent, items):
+        """parent（"" なら一番上）の子を items にする。同じパスの項目の開き具合と選択を保つ。
+        「あとで読む」（None）項目は、パスも値も同じ項目をもう読んでいれば、読んであった中身を残す
+        （フォルダを読み直しても、開いていた中のフォルダが閉じないように。値が変われば読み直す）"""
+        if not isinstance(items, list | tuple):
+            raise ValueError(f"ツリーの項目は、リストで渡してください: {items!r}")
+        parsed = [self._parse(it) for it in items]
         opened = {self.path_of(i) for i in self._all() if self.tree.item(i, "open")}
         chosen = self.selected_path
-        parsed = [self._parse(it) for it in items]
+        loaded = {  # 読んである項目のパス → (値, その子（書き方をそろえたもの）)
+            self.path_of(i): (
+                self.nodes[i]["value"],
+                [self._parse(self._export(c)) for c in self._kids(i)],
+            )
+            for i in self._all(parent)
+            if not self.nodes[i]["lazy"]
+        }
 
         def change():
-            self.tree.delete(*self.tree.get_children(""))
-            self.nodes = {}
+            for c in self.tree.get_children(parent):
+                self._forget_node(c)
+                self.tree.delete(c)
             for it in parsed:
-                self._insert("", it)
-            for i in self._all():
-                if self.path_of(i) in opened:
+                self._insert(parent, it, loaded)
+            for i in self._all(parent):  # まだ読んでいない項目は開かない（仮の子が見えるので）
+                if self.path_of(i) in opened and not self.nodes[i]["lazy"]:
                     self.tree.item(i, open=True)
             iid = self._find(chosen) if chosen else None
             if iid:
@@ -245,9 +281,16 @@ class TreeView(_QuietSelect, tk.Frame):
 
         self._quietly(change)
 
+    def _forget_node(self, iid):
+        """項目 iid と、その子の記録を消す（Treeview から消す前に）"""
+        for c in self.tree.get_children(iid):
+            self._forget_node(c)
+        self.nodes.pop(iid, None)
+        self._placeholders.discard(iid)
+
     def items(self):
-        """項目を、set_items と同じ書き方のリストで返す"""
-        return [self._export(i) for i in self.tree.get_children("")]
+        """項目を、set_items と同じ書き方のリストで返す（まだ読んでいない子は None）"""
+        return [self._export(i) for i in self._kids("")]
 
     def _parse(self, item):
         """書き方を確かめて、(文字, 値, 辞書で書いたか, [子]) にする"""
@@ -257,47 +300,103 @@ class TreeView(_QuietSelect, tk.Frame):
             if not isinstance(item.get("text"), str):
                 raise ValueError(f'ツリーの項目の辞書には、文字 "text" を書いてください: {item!r}')
             children = item.get("children", [])
-            if not isinstance(children, list | tuple):
+            if children is not None and not isinstance(children, list | tuple):
                 raise ValueError(
-                    f'ツリーの項目の "children" は、項目のリストにしてください: {item!r}'
+                    f'ツリーの項目の "children" は、項目のリストか None にしてください: {item!r}'
                 )
-            return (item["text"], item.get("value"), True, [self._parse(c) for c in children])
+            return (item["text"], item.get("value"), True, self._parse_children(children, item))
         if (
             isinstance(item, list | tuple)
             and len(item) == 2
             and isinstance(item[0], str)
-            and isinstance(item[1], list | tuple)
+            and (item[1] is None or isinstance(item[1], list | tuple))
         ):
-            return (item[0], None, False, [self._parse(c) for c in item[1]])
+            return (item[0], None, False, self._parse_children(item[1], item))
         raise ValueError(
             'ツリーの項目は、文字（"りんご"）か、(文字, [子の項目]) か、'
             f'辞書（{{"text": ..., "value": ..., "children": [...]}}）で書いてください: {item!r}'
         )
 
-    def _insert(self, parent, parsed):
+    def _parse_children(self, children, item):
+        """子のリスト。None（あとで読む）はそのまま。読む関数（on_<id>_open）が無ければエラー"""
+        if children is None:
+            if self._on_open is None:
+                raise ValueError(
+                    f"子を「あとで読む」（None）項目がありますが、開いたときに中身を入れる "
+                    f"{self._open_name}(ui) が handlers にありません: {item!r}"
+                )
+            return None
+        return [self._parse(c) for c in children]
+
+    def _insert(self, parent, parsed, loaded=None):
+        """項目を入れる。loaded（パス → (値, 子)）は、もう読んであった項目"""
         text, value, as_dict, children = parsed
         iid = self.tree.insert(parent, "end", text=text)
-        self.nodes[iid] = {"text": text, "value": value, "dict": as_dict}
+        self.nodes[iid] = {"text": text, "value": value, "dict": as_dict, "lazy": False}
+        if children is None and loaded:
+            old_value, old_children = loaded.get(self.path_of(iid), (None, None))
+            if old_children is not None and old_value == value:
+                children = old_children
+        if children is None:  # 仮の子を入れて、開ける印（▷）を出す
+            self.nodes[iid]["lazy"] = True
+            self._placeholders.add(self.tree.insert(iid, "end", text=""))
+            return
         for c in children:
-            self._insert(iid, c)
+            self._insert(iid, c, loaded)
 
     def _export(self, iid):
         node = self.nodes[iid]
-        children = [self._export(c) for c in self.tree.get_children(iid)]
+        if node["lazy"]:
+            children = None
+        else:
+            children = [self._export(c) for c in self._kids(iid)]
         if node["dict"]:
             out = {"text": node["text"]}
             if node["value"] is not None:
                 out["value"] = node["value"]
-            if children:
+            if children or children is None:
                 out["children"] = children
             return out
+        if children is None:
+            return (node["text"], None)
         return (node["text"], children) if children else node["text"]
+
+    def _kids(self, iid):
+        """項目 iid の子（仮の子は除く）"""
+        return [c for c in self.tree.get_children(iid) if c not in self._placeholders]
+
+    # --- 開いたとき --------------------------------------------------------------
+
+    def _opening(self, _=None):
+        """使う人が項目を開いた: on_<id>_open(ui) を呼ぶ（その中で set_children を呼べば、
+        開いた項目の中身が入る）。プログラムから開いたとき（open）は呼ばれない"""
+        iid = self.tree.focus()
+        if not iid or iid not in self.nodes:
+            return
+        self._opened = iid
+        if self._on_open:
+            self._on_open()
+
+    @property
+    def opened_path(self):
+        iid = self._opened
+        return list(self.path_of(iid)) if iid in self.nodes else None
+
+    @property
+    def opened_value(self):
+        iid = self._opened
+        return self.nodes[iid]["value"] if iid in self.nodes else None
+
+    def is_loaded(self, path):
+        """項目の子を読んであるか
+        （「あとで読む」（None）で入れて、まだ set_children していなければ False）"""
+        return not self.nodes[self._need(path)]["lazy"]
 
     # --- 項目を指す ----------------------------------------------------------------
 
     def _all(self, parent=""):
         """項目の id（上から順。子も）"""
-        for i in self.tree.get_children(parent):
+        for i in self._kids(parent):
             yield i
             yield from self._all(i)
 
@@ -316,7 +415,7 @@ class TreeView(_QuietSelect, tk.Frame):
         iid = ""
         for name in path:
             iid = next(
-                (c for c in self.tree.get_children(iid) if self.nodes[c]["text"] == str(name)),
+                (c for c in self._kids(iid) if self.nodes[c]["text"] == str(name)),
                 None,
             )
             if iid is None:
@@ -377,8 +476,14 @@ class TreeView(_QuietSelect, tk.Frame):
     # --- 開く・閉じる・消す ----------------------------------------------------------
 
     def open(self, path):
-        """項目を開く（親も開いて見えるようにする）"""
+        """項目を開く（親も開いて見えるようにする）。on_<id>_open は呼ばないので、
+        まだ読んでいない項目は、先に set_children で中身を入れておく"""
         iid = self._need(path)
+        if self.nodes[iid]["lazy"]:
+            raise ValueError(
+                f"ツリーの項目 {list(self.path_of(iid))!r} の中身をまだ読んでいません。"
+                "先に set_children で中身を入れてから開いてください"
+            )
         self._show(iid)
         self.tree.item(iid, open=True)
 
@@ -390,8 +495,10 @@ class TreeView(_QuietSelect, tk.Frame):
         return bool(self.tree.item(self._need(path), "open"))
 
     def open_all(self):
+        """全部開く（子をまだ読んでいない項目は開かない）"""
         for i in self._all():
-            self.tree.item(i, open=True)
+            if not self.nodes[i]["lazy"]:
+                self.tree.item(i, open=True)
 
     def close_all(self):
         for i in self._all():
@@ -405,8 +512,7 @@ class TreeView(_QuietSelect, tk.Frame):
             return
 
         def change():
-            for i in [iid, *self._all(iid)]:
-                self.nodes.pop(i, None)
+            self._forget_node(iid)
             self.tree.delete(iid)
 
         self._quietly(change)
@@ -1044,7 +1150,9 @@ def make_widget(parent, wd, cell, ui, handlers):
             lambda e: fire(event="double") if w.tree.identify_row(e.y) else None,
         )
     elif t == "tree":
-        w = TreeView(parent, fire)
+        open_name = f"on_{wid}_open"
+        has_open = bool(handlers) and callable(getattr(handlers, open_name, None))
+        w = TreeView(parent, fire, (lambda: fire(event="open")) if has_open else None, open_name)
         w.set_items(tree_items_from_text(text))
 
         def on_double(e):  # 項目の上でダブルクリック: on_<id>_double
