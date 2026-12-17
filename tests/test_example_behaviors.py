@@ -339,7 +339,9 @@ def test_files_shows_practice_folder(files):
     assert [it["text"] for it in items] == ["メモ", "写真", "はじめに.txt"]  # フォルダが先
     assert items[0]["value"] == str(folder / "メモ")
     assert ui.tree("files").is_open(["メモ"])  # 「メモ」だけ読んで開いてある
-    assert items[1] == {"text": "写真", "value": str(folder / "写真"), "children": None}
+    assert items[1] == {
+        "text": "写真", "value": str(folder / "写真"), "icon": "icons/folder.png", "children": None,
+    }  # fmt: skip
     assert ui.get("info").startswith("練習用のフォルダ")
     assert not ui.is_enabled("preview")
 
@@ -362,7 +364,11 @@ def test_files_right_click_menu_and_delete(files, monkeypatch):
     assert asked == ["予定.txt を削除しますか？"]
     assert not (folder / "メモ" / "予定.txt").exists()
     assert ui.items_of("files")[0]["children"] == [
-        {"text": "買い物.txt", "value": str(folder / "メモ" / "買い物.txt")}
+        {
+            "text": "買い物.txt",
+            "value": str(folder / "メモ" / "買い物.txt"),
+            "icon": "icons/file.png",
+        }
     ]
     assert ui.get("info") == "予定.txt を削除しました" and ui.get("preview") == ""
 
@@ -378,7 +384,11 @@ def test_files_new_and_rename_keep_open_folders(files, monkeypatch):
     assert ui.items_of("files")[1]["children"][0]["children"] is None  # 「2026」はまだ
     user_opens(t, ["写真", "2026"])
     assert ui.items_of("files")[1]["children"][0]["children"] == [
-        {"text": "旅行.txt", "value": str(folder / "写真" / "2026" / "旅行.txt")}
+        {
+            "text": "旅行.txt",
+            "value": str(folder / "写真" / "2026" / "旅行.txt"),
+            "icon": "icons/file.png",
+        }
     ]
     ui.set("files", ["メモ", "買い物.txt"])
     answers = iter(["夕飯.txt", "夕食.txt"])

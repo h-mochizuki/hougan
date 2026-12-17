@@ -82,6 +82,9 @@ def on_rename(ui):                                                        # 表�
 - 子のある項目は、`(文字, [子の項目, ...])`: `("果物", ["りんご", "みかん"])`
 - 見せる文字とは別に、プログラムで使う値（ファイルのフルパスや会員番号など）を持たせるときは、辞書で書く:
   `{"text": "a.txt", "value": "C:/data/a.txt", "children": [...]}`（`value`・`children` は省略できる）
+- 文字の左にアイコンを出すときは、辞書に `"icon": "folder.png"` を書く（PNG・GIF。16×16 くらいの画像。
+  レイアウトのファイルからの相対パスでもよい）。同じ画像は 1 度だけ読みます。行より背の高い画像なら、
+  そのツリーの行を高くします。画像が無い・読めないときは、`ui.set_items` がエラーで知らせ、何も変えません
 - 子を「あとで読む」ときは、子のリストの代わりに `None`: `("写真", None)`・`{"text": ..., "children": None}`
   （[開いたときに読む](#開いたときに読む)）
 
@@ -282,5 +285,5 @@ def on_ok(ui):
 | examples/screens/windows/settings.json | 入力チェック |
 | examples/widgets/inputs | ラジオ・数値入力・スライダー、入力中（`_change`）・ダブルクリック（`_double`）のイベント |
 | examples/screens/resize | 表（テーブル） |
-| examples/apps/files | ツリー。フォルダの中身を開いたときに読み（`_open`）、右クリックでファイルを作る・名前を変える・消す |
+| examples/apps/files | ツリー。フォルダの中身を開いたときに読み（`_open`）、アイコンで見分け、右クリックでファイルを作る・名前を変える・消す |
 | examples/widgets/image | 画像の差し替えとクリック |

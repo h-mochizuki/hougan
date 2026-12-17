@@ -8,6 +8,7 @@
 - 右クリック（on_files_right）: 押した項目を選んでから呼ばれるので、ui.popup でメニューを出す
 - 項目には、見せる文字（ファイル名）とは別に、値（フルパス）を持たせる。
   ui.tree("files").selected_value で、選んだ項目のフルパスを読む
+- フォルダとファイルは、アイコン（icon）で見分けられるようにする
 - フォルダの中身は、開いたときに読む。フォルダの項目は子を None（あとで読む）で入れておき、
   開かれたら on_files_open で、そのフォルダの中身を set_children で入れる
   （大きなフォルダでも、開くまで中を読まないので速い）
@@ -29,6 +30,8 @@ PRACTICE = {
     "写真/2026/旅行.txt": "海に行った。\n",
     "はじめに.txt": "右クリックで、ファイルを作る・名前を変える・消すができます。\n",
 }
+
+FOLDER, FILE = "icons/folder.png", "icons/file.png"  # アイコン（files.json からの相対パス）
 
 state = {"root": None}  # 練習用のフォルダ
 
@@ -66,9 +69,9 @@ def folder_items(folder):
     for name in names:
         path = os.path.join(folder, name)
         if os.path.isdir(path):
-            items.append({"text": name, "value": path, "children": None})
+            items.append({"text": name, "value": path, "icon": FOLDER, "children": None})
         else:
-            items.append({"text": name, "value": path})
+            items.append({"text": name, "value": path, "icon": FILE})
     return items
 
 

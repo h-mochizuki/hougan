@@ -192,6 +192,9 @@ def _drop_empty(item):
     return item
 
 
+ICON_GAP = 4  # ツリーのアイコンと文字の間（px）
+
+
 class TreeView(_QuietSelect, tk.Frame):
     """ツリー（ttk.Treeview）。ui.tree(id) で取り出し、開く・閉じる・消すなどをする。
 
@@ -200,6 +203,9 @@ class TreeView(_QuietSelect, tk.Frame):
     - 子のある項目は (文字, [子の項目, ...]): ("果物", ["りんご", "みかん"])
     - 値（プログラムで使う、見せる文字とは別のもの）を持たせるときは辞書:
       {"text": "a.txt", "value": "C:/data/a.txt", "children": [...]}（value・children は省略可）
+    - 文字の左にアイコン（PNG・GIF。16×16 くらい）を出すときも辞書:
+      {"text": ..., "icon": "folder.png"}
+      （レイアウトのファイルからの相対パスでもよい。同じ画像は 1 度だけ読む）
     - 子を「あとで読む」ときは、子のリストの代わりに None:
       ("写真", None)・{"text": ..., "children": None}
       開ける印（▷）だけ出し、使う人が開いたときに on_<id>_open(ui) で set_children を呼んで入れる
@@ -211,7 +217,7 @@ class TreeView(_QuietSelect, tk.Frame):
     opened_path / opened_value: いちばん最近、使う人が開いた項目のパス / 値
     （on_<id>_open の中で読む）"""
 
-    def __init__(self, parent, on_select, on_open=None, open_name="on_<id>_open"):
+    def __init__(self, parent, on_select, on_open=None, open_name="on_<id>_open", base_dir=None):
         super().__init__(parent)
         self.tree = ttk.Treeview(self, show="tree", selectmode="browse")
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
@@ -228,6 +234,8 @@ class TreeView(_QuietSelect, tk.Frame):
         self._placeholders = set()  # 子をまだ読んでいない項目に入れておく、仮の子（▷ を出すため）
         self._on_open, self._open_name = on_open, open_name
         self._opened = None  # いちばん最近、使う人が開いた項目の id
+        self._base_dir = base_dir  # アイコンのファイル名を、この場所からの相対パスとして読む
+        self._icons = {}  # アイコンのファイルのパス → 読んだ画像（同じ画像は 1 度だけ読む）
         self._watch_select(on_select)
         # 使う人が開いたとき（▷・ダブルクリック・→ キー）。開いた項目に Tk がフォーカスを移す
         self.tree.bind("<<TreeviewOpen>>", self._opening)
@@ -295,7 +303,7 @@ class TreeView(_QuietSelect, tk.Frame):
     def _parse(self, item):
         """書き方を確かめて、(文字, 値, 辞書で書いたか, [子]) にする"""
         if isinstance(item, str):
-            return (item, None, False, [])
+            return (item, None, False, [], None)
         if isinstance(item, dict):
             if not isinstance(item.get("text"), str):
                 raise ValueError(f'ツリーの項目の辞書には、文字 "text" を書いてください: {item!r}')
@@ -304,14 +312,18 @@ class TreeView(_QuietSelect, tk.Frame):
                 raise ValueError(
                     f'ツリーの項目の "children" は、項目のリストか None にしてください: {item!r}'
                 )
-            return (item["text"], item.get("value"), True, self._parse_children(children, item))
+            icon = item.get("icon")
+            if icon is not None:
+                self._icon(icon, item)  # 読めるかを、入れ替える前に確かめる
+            children = self._parse_children(children, item)
+            return (item["text"], item.get("value"), True, children, icon)
         if (
             isinstance(item, list | tuple)
             and len(item) == 2
             and isinstance(item[0], str)
             and (item[1] is None or isinstance(item[1], list | tuple))
         ):
-            return (item[0], None, False, self._parse_children(item[1], item))
+            return (item[0], None, False, self._parse_children(item[1], item), None)
         raise ValueError(
             'ツリーの項目は、文字（"りんご"）か、(文字, [子の項目]) か、'
             f'辞書（{{"text": ..., "value": ..., "children": [...]}}）で書いてください: {item!r}'
@@ -330,9 +342,13 @@ class TreeView(_QuietSelect, tk.Frame):
 
     def _insert(self, parent, parsed, loaded=None):
         """項目を入れる。loaded（パス → (値, 子)）は、もう読んであった項目"""
-        text, value, as_dict, children = parsed
-        iid = self.tree.insert(parent, "end", text=text)
+        text, value, as_dict, children, icon = parsed
+        if icon is None:
+            iid = self.tree.insert(parent, "end", text=text)
+        else:
+            iid = self.tree.insert(parent, "end", text=text, image=self._icon(icon))
         self.nodes[iid] = {"text": text, "value": value, "dict": as_dict, "lazy": False}
+        self.nodes[iid]["icon"] = icon
         if children is None and loaded:
             old_value, old_children = loaded.get(self.path_of(iid), (None, None))
             if old_children is not None and old_value == value:
@@ -354,12 +370,55 @@ class TreeView(_QuietSelect, tk.Frame):
             out = {"text": node["text"]}
             if node["value"] is not None:
                 out["value"] = node["value"]
+            if node["icon"] is not None:
+                out["icon"] = node["icon"]
             if children or children is None:
                 out["children"] = children
             return out
         if children is None:
             return (node["text"], None)
         return (node["text"], children) if children else node["text"]
+
+    def _icon(self, path, item=None):
+        """アイコンの画像（読んだものは使い回す）。読めなければ ValueError。
+        行より背の高い画像なら、行を高くする（画像が切れないように）"""
+        if not isinstance(path, str) or not path:
+            raise ValueError(f'ツリーの項目の "icon" は、画像のファイル名にしてください: {item!r}')
+        full = path
+        if self._base_dir and not os.path.isabs(full):
+            full = os.path.join(self._base_dir, full)
+        if full in self._icons:
+            return self._icons[full]
+        try:
+            img = load_photo(self.tree, full)
+        except OSError:
+            raise ValueError(f"ツリーのアイコンの画像のファイルがありません: {path}") from None
+        except tk.TclError:
+            raise ValueError(
+                f"ツリーのアイコンを、画像として読めません（PNG・GIF にしてください）: {path}"
+            ) from None
+        # 右に透明なすき間を足す（ttk のツリーは、アイコンと文字の間を空けないので）
+        padded = tk.PhotoImage(master=self.tree, width=img.width() + ICON_GAP, height=img.height())
+        padded.tk.call(padded, "copy", img, "-to", 0, 0)
+        self._icons[full] = padded
+        self._fit_rows(img.height())
+        return padded
+
+    def _fit_rows(self, height):
+        """行の高さを、高さ height の画像が収まるようにする（今の高さで足りていれば変えない）"""
+        style = ttk.Style(self)
+        name = self.tree.cget("style") or "Treeview"
+        try:
+            now = int(style.lookup(name, "rowheight") or 0)
+        except ValueError:
+            now = 0
+        if not now:
+            now = tkfont.nametofont("TkDefaultFont").metrics("linespace") + 2
+        if height + 2 <= now:
+            return
+        own = f"Hougan{id(self)}.Treeview"  # このツリーだけの見た目（ほかのツリーは変えない）
+        style.configure(own, rowheight=height + 2)
+        self.tree.configure(style=own)
 
     def _kids(self, iid):
         """項目 iid の子（仮の子は除く）"""
@@ -1152,7 +1211,9 @@ def make_widget(parent, wd, cell, ui, handlers):
     elif t == "tree":
         open_name = f"on_{wid}_open"
         has_open = bool(handlers) and callable(getattr(handlers, open_name, None))
-        w = TreeView(parent, fire, (lambda: fire(event="open")) if has_open else None, open_name)
+        base = os.path.dirname(os.path.abspath(ui.layout_path)) if ui.layout_path else None
+        on_open = (lambda: fire(event="open")) if has_open else None
+        w = TreeView(parent, fire, on_open, open_name, base_dir=base)
         w.set_items(tree_items_from_text(text))
 
         def on_double(e):  # 項目の上でダブルクリック: on_<id>_double

@@ -3,6 +3,8 @@
 
 import tkinter as tk
 import types
+from pathlib import Path
+from tkinter import ttk
 
 import pytest
 
@@ -27,13 +29,17 @@ def root(make_root):
         pass
 
 
-def build(root, text="", handlers=None):
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+ICONS = EXAMPLES / "apps" / "files" / "icons"  # 16×16 のアイコン（テストでは PNG を書き出さない）
+
+
+def build(root, text="", handlers=None, layout_path=None):
     panel = {
         "cols": 8,
         "rows": 8,
         "widgets": [{"id": "tr", "type": "tree", "text": text, "x": 0, "y": 0, "w": 6, "h": 6}],
     }
-    ui = UI(root)
+    ui = UI(root, layout_path=layout_path)
     widgets.build_panel(root, panel, 32, ui, handlers)
     root.update_idletasks()
     return ui
@@ -394,3 +400,51 @@ def test_lazy_items_need_the_open_handler(root):
 def test_open_event_is_known():
     stub = core.handler_stub({"id": "files", "type": "tree", "text": ""})
     assert "on_files_open(ui)" in stub
+
+
+# --- アイコン ---------------------------------------------------------------------------
+def test_icons_are_shown_and_read_back(root):
+    # アイコンのファイル名は、レイアウトのファイルからの相対パスでもよい
+    ui = build(root, layout_path=str(EXAMPLES / "apps" / "files" / "files.json"))
+    items = [
+        {"text": "メモ", "icon": "icons/folder.png", "children": [
+            {"text": "a.txt", "value": 1, "icon": "icons/file.png"},
+            {"text": "b.txt", "icon": "icons/file.png"},
+        ]},
+        "アイコンなし",
+    ]  # fmt: skip
+    ui.set_items("tr", items)
+    assert ui.items_of("tr") == items
+    t = ui.tree("tr")
+    assert t.tree.item(t._find(["メモ", "a.txt"]), "image")  # 文字の左に出している
+    assert not t.tree.item(t._find(["アイコンなし"]), "image")
+    assert len(t._icons) == 2  # 同じ画像は 1 度だけ読む
+    icon = next(iter(t._icons.values()))
+    assert (icon.width(), icon.height()) == (16 + widgets.ICON_GAP, 16)  # 文字との間を空ける
+    assert icon.transparency_get(16 + widgets.ICON_GAP - 1, 8)  # 足したすき間は透明
+    ui.set_items("tr", items)
+    assert len(t._icons) == 2
+
+
+def test_bad_icons_are_reported_and_nothing_changes(root):
+    ui = build(root)
+    ui.set_items("tr", ["元の項目"])
+    with pytest.raises(ValueError, match="画像のファイルがありません: 無い.png"):
+        ui.set_items("tr", [{"text": "a", "icon": "無い.png"}])
+    with pytest.raises(ValueError, match="画像として読めません"):
+        ui.set_items("tr", [{"text": "a", "icon": str(EXAMPLES / "apps" / "files" / "files.json")}])
+    with pytest.raises(ValueError, match='"icon" は、画像のファイル名に'):
+        ui.set_items("tr", [{"text": "a", "icon": 3}])
+    assert ui.items_of("tr") == ["元の項目"]
+
+
+def test_tall_icons_make_rows_taller(root):
+    ui = build(root)
+    t = ui.tree("tr")
+    ui.set_items("tr", [{"text": "小さい", "icon": str(ICONS / "file.png")}])
+    assert t.tree.cget("style") in ("", "Treeview")  # 16×16 なら、行の高さはそのまま
+    sun = EXAMPLES / "widgets" / "image" / "images" / "sun.png"  # 96×96
+    ui.set_items("tr", [{"text": "大きい", "icon": str(sun)}])
+    style = t.tree.cget("style")
+    assert style.startswith("Hougan")  # このツリーだけ、行を高くする
+    assert int(ttk.Style(root).lookup(style, "rowheight")) >= 96
