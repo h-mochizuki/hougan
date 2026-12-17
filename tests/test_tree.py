@@ -441,10 +441,18 @@ def test_bad_icons_are_reported_and_nothing_changes(root):
 def test_tall_icons_make_rows_taller(root):
     ui = build(root)
     t = ui.tree("tr")
+    before = ttk.Style(root).lookup("Treeview", "rowheight")
     ui.set_items("tr", [{"text": "小さい", "icon": str(ICONS / "file.png")}])
-    assert t.tree.cget("style") in ("", "Treeview")  # 16×16 なら、行の高さはそのまま
+    # 16×16 で行を高くするかは、OS の見た目しだい（Linux はそのまま、Windows は少し高くする）。
+    # 高くするときは、このツリーだけの見た目にして、アイコンが切れないようにする
+    style = t.tree.cget("style")
+    if style not in ("", "Treeview"):
+        assert style.startswith("Hougan")
+        assert int(ttk.Style(root).lookup(style, "rowheight")) >= 16
+    assert ttk.Style(root).lookup("Treeview", "rowheight") == before  # ほかのツリーは変えない
     sun = EXAMPLES / "widgets" / "image" / "images" / "sun.png"  # 96×96
     ui.set_items("tr", [{"text": "大きい", "icon": str(sun)}])
     style = t.tree.cget("style")
     assert style.startswith("Hougan")  # このツリーだけ、行を高くする
     assert int(ttk.Style(root).lookup(style, "rowheight")) >= 96
+    assert ttk.Style(root).lookup("Treeview", "rowheight") == before
