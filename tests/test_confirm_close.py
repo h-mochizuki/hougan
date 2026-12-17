@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen
+from hougan import core, screen
 from hougan import ui as ui_module
 from hougan.editor import app as editor
 from hougan.ui import UI
@@ -215,20 +215,3 @@ def test_editor_sets_confirm_close(ed):
     assert "confirm_close" not in ed.doc
     ed.undo()
     assert ed.doc["confirm_close"] == "終了しますか？"
-
-
-# ------------------------------------- サンプル（examples/apps/memo/memo.json）
-def test_memo_asks_only_when_changed(root, open_example, asked, tmp_path, monkeypatch):
-    ui, handlers = open_example("apps/memo", menubar=True)
-    assert not ui.is_confirm_close_on()  # まだ何も書いていない
-
-    ui._key_handlers[menu.parse_key("F5")]()  # 日付を書き足す
-    assert ui.is_confirm_close_on()
-
-    saved = tmp_path / "memo.txt"
-    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(saved))
-    asked.yes_no_cancel = None  # キャンセル
-    assert ui.close() is False
-    asked.yes_no_cancel = True  # 保存して閉じる
-    assert ui.close() is True
-    assert saved.read_text(encoding="utf-8").strip() != ""

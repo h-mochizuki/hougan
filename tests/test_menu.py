@@ -2,7 +2,6 @@
 画面は withdraw したまま（ウィンドウを出さない）。
 画面が無い環境では、画面を使うテストはスキップする。"""
 
-import datetime
 import re
 import shutil
 import tkinter as tk
@@ -417,25 +416,6 @@ def test_editor_write_all_handlers_includes_menu(ed):
     ed.write_handlers(every=True)
     src = Path(core.handlers_path(ed.path)).read_text(encoding="utf-8")
     assert "def on_open(ui):" in src and "def on_wrap(ui):" in src
-
-
-# ------------------------------------- サンプル（examples/apps/memo/memo.json）
-def test_memo_example(root, open_example, tmp_path, monkeypatch):
-    ui, handlers = open_example("apps/memo", menubar=True)
-    assert ui.get("status") == "（新しいメモ） / 0 文字"
-
-    press(ui, "F5")  # 今日の日付を書き足す
-    assert ui.get("body") == datetime.date.today().isoformat() + "\n"
-    assert ui.get("status") == "（新しいメモ） / 11 文字"
-
-    ui.items["show_count"][1].invoke()  # 表示メニューの「文字数を表示」を外す
-    assert ui.get("status") == "（新しいメモ）"
-
-    saved = tmp_path / "memo.txt"
-    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(saved))
-    press(ui, "Ctrl+S")  # まだファイルが無いので、名前を付けて保存
-    assert saved.read_text(encoding="utf-8") == ui.get("body")
-    assert ui.get("status") == "memo.txt / 保存しました"
 
 
 @pytest.mark.window

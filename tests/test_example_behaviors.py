@@ -3,10 +3,11 @@
 ダイアログ・別の画面・ブラウザは差し替える。
 
 ほかのサンプルの動きは、test_intro_examples.py（ToDo 帳・電卓・ストップウォッチ）、
-test_canvas.py（お絵描き・図形）、test_layout_example.py、test_custom.py、test_menu.py（メモ帳のメニュー）、
+test_canvas.py（お絵描き・図形）、test_layout_example.py、test_custom.py、
 test_example_handlers.py（あいさつ・表）にある。
 """
 
+import datetime
 import json
 import time
 import tkinter as tk
@@ -16,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from hougan import menu
+from hougan import ui as ui_module
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -284,6 +286,48 @@ def test_memo_help(memo):
     ui, h, shown = memo
     h.on_help(ui)
     assert shown.alerts == [h.HELP]
+
+
+def press(ui, key):
+    """メニューのキー（例: "Ctrl+S"）を押したときの関数を呼ぶ（隠した画面にはキーが届かないため）"""
+    return ui._key_handlers[menu.parse_key(key)]()
+
+
+def test_memo_menu_and_keys(memo, tmp_path, monkeypatch):
+    """メニューのキーで日付を書き足し、文字数の表示を切り替え、名前を付けて保存する"""
+    ui, h, _ = memo
+    assert ui.get("status") == "（新しいメモ） / 0 文字"
+
+    press(ui, "F5")  # 今日の日付を書き足す
+    assert ui.get("body") == datetime.date.today().isoformat() + "\n"
+    assert ui.get("status") == "（新しいメモ） / 11 文字"
+
+    ui.items["show_count"][1].invoke()  # 表示メニューの「文字数を表示」を外す
+    assert ui.get("status") == "（新しいメモ）"
+
+    saved = tmp_path / "memo.txt"
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(saved))
+    press(ui, "Ctrl+S")  # まだファイルが無いので、名前を付けて保存
+    assert saved.read_text(encoding="utf-8") == ui.get("body")
+    assert ui.get("status") == "memo.txt / 保存しました"
+
+
+def test_memo_close_asks_only_when_changed(memo, tmp_path, monkeypatch):
+    """書き足したときだけ、閉じる前に保存するかを聞く"""
+    ui, h, _ = memo
+    answers = []
+    monkeypatch.setattr(ui_module.messagebox, "askyesnocancel", lambda *a, **k: answers.pop(0))
+    assert not ui.is_confirm_close_on()  # まだ何も書いていない
+
+    press(ui, "F5")  # 日付を書き足す
+    assert ui.is_confirm_close_on()
+
+    saved = tmp_path / "memo.txt"
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(saved))
+    answers[:] = [None, True]  # キャンセル、そのあと「保存して閉じる」
+    assert ui.close() is False
+    assert ui.close() is True
+    assert saved.read_text(encoding="utf-8").strip() != ""
 
 
 # ---------------------------------------------------------------- ファイルの一覧（apps/files）

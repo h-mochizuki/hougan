@@ -246,10 +246,10 @@ def test_check_handlers_reports_unknown_id_with_suggestion():
     ]
 
 
-def test_check_handlers_sample_has_no_problem():
-    path = str(EXAMPLES / "screens" / "windows" / "windows.json")
-    doc = core.load(path)
-    assert screen.check_handlers(screen.load_handlers(path, None), doc) == []
+def test_check_handlers_without_handlers_has_no_problem():
+    """handlers が無い画面は、書き間違いも無い。
+    サンプルの handlers の書き間違いは、test_examples_have_no_problem で確かめる"""
+    doc = core.load(str(EXAMPLES / "screens" / "windows" / "windows.json"))
     assert screen.check_handlers(None, doc) == []
 
 

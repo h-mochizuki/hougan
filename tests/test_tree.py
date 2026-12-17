@@ -268,6 +268,7 @@ def test_core_knows_the_tree():
     stub = core.handler_stub({"id": "files", "type": "tree", "text": ""})
     assert 'ui.selected_path("files")' in stub
     assert "on_files_right(ui)" in stub and "on_files_double(ui)" in stub
+    assert "on_files_open(ui)" in stub
 
 
 # --- 開いたときに読む（on_<id>_open） ----------------------------------------------------
@@ -383,11 +384,6 @@ def test_lazy_items_need_the_open_handler(root):
     with pytest.raises(ValueError, match="on_tr_open"):
         ui.set_items("tr", [("写真", None)])
     assert ui.items_of("tr") == []
-
-
-def test_open_event_is_known():
-    stub = core.handler_stub({"id": "files", "type": "tree", "text": ""})
-    assert "on_files_open(ui)" in stub
 
 
 # --- アイコン ---------------------------------------------------------------------------
