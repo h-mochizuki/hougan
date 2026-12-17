@@ -654,6 +654,22 @@ class TreeView(_QuietSelect, tk.Frame):
         return "disabled" not in self.tree.state()
 
 
+def _notebook_style(widget):
+    """タブ（ttk.Notebook）の見た目の名前。
+    macOS の見た目（aqua）は、ページを角丸の箱で囲み、その内側と周りに大きな余白（左右 27px ほど、
+    下 26px ほど）を取るので、方眼どおりに置いた部品が入りきらず、スクロールバーが出てしまう。
+    macOS では、箱の代わりに、ほかの OS と同じ 1px の枠線の見た目にする（見出しは macOS のまま）"""
+    if widget.tk.call("tk", "windowingsystem") != "aqua":
+        return "TNotebook"
+    name = "Hougan.TNotebook"
+    style = ttk.Style(widget)
+    if "Hougan.client" not in style.element_names():  # 枠線の部品は、1 度だけ作れる
+        style.element_create("Hougan.client", "from", "default", "client")
+    style.layout(name, [("Hougan.client", {"sticky": "nswe"})])
+    style.configure(name, padding=0, borderwidth=1)
+    return name
+
+
 def _right_button(widget):
     """右ボタンを押したイベントの書き方（macOS は 2 番、ほかは 3 番のボタン）"""
     aqua = widget.tk.call("tk", "windowingsystem") == "aqua"
@@ -1420,7 +1436,7 @@ def make_widget(parent, wd, cell, ui, handlers):
         sa.pack(fill="both", expand=True)
         build_panel(sa.inner, sub, cell, ui, handlers)
     elif t == "tabs":
-        w = ttk.Notebook(parent)
+        w = ttk.Notebook(parent, style=_notebook_style(parent))
         for tab in wd["tabs"]:
             sub = tab["panel"]
             sa = ScrollArea(
