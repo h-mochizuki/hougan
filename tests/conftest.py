@@ -158,6 +158,10 @@ def tk_problem(root):
     for command in ("tcl_findLibrary", "ttk::style"):
         if not root.tk.call("info", "commands", command):
             return f"{command} がありません（Tcl/Tk の初期化が途中で失敗しています）"
+    # Tk のライブラリのファイルが一部読めていないと、使うときに読み込む命令（Tab キーでフォーカスを
+    # 移す tk_focusNext など）が無いことがある（Windows の CI で、Tab キーのテストが落ちた）
+    if not int(root.tk.call("auto_load", "tk_focusNext")):
+        return "tk_focusNext を読み込めません（Tk のライブラリのファイルが読めていません）"
     try:
         tk.PhotoImage(master=root, data=TINY_PNG, format="png")
     except tk.TclError as e:

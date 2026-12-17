@@ -35,6 +35,17 @@ def test_problem_without_init_script(make_root, check_tk):
         root.destroy()
 
 
+def test_problem_when_library_commands_cannot_be_loaded(make_root, check_tk):
+    """使うときに読み込む命令（tk_focusNext）の在りかが分からない Tk は、使えない"""
+    root = make_root()
+    root.withdraw()
+    try:
+        root.tk.eval("array unset ::auto_index; set ::auto_path {}")
+        assert "tk_focusNext を読み込めません" in check_tk(root)
+    finally:
+        root.destroy()
+
+
 def test_problem_when_images_cannot_be_made(make_root, check_tk):
     root = make_root()
     root.withdraw()
