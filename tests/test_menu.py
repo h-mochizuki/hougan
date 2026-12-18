@@ -457,7 +457,9 @@ def test_menu_keys_come_before_the_input_own_keys(made, root):
         tags = w.bindtags()
         assert tags.count(tag) == 1 and tags.index(tag) == tags.index(w.winfo_class()) - 1
     assert tag not in button.bindtags()  # 入力欄だけ
-    assert "<Control-Key-o>" in root.bind_class(tag)
+    # macOS では Ctrl でなく ⌘（Tk は <Mod1-Key-o> と書き換えて覚えるので、名前で引いて確かめる）
+    for seq in K("Ctrl+O").sequences(menu.is_aqua(root)):
+        assert root.bind_class(tag, seq)
 
 
 @pytest.mark.window
@@ -471,7 +473,7 @@ def test_menu_key_in_text_does_not_run_the_text_own_key(made, root):
     root.deiconify()
     text.focus_force()
     root.update()
-    text.event_generate("<Control-o>")
+    text.event_generate(K("Ctrl+O").sequences(menu.is_aqua(root))[0])  # macOS では ⌘+O
     root.update()
     assert log == ["open"]
     assert text.get("1.0", "end-1c") == "abc"  # Text の Ctrl+O（改行を入れる）は動かない
