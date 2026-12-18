@@ -6,7 +6,7 @@ import tkinter as tk
 
 import pytest
 
-from hougan import core, embed, errors, screen
+from hougan import core, embed, errors, menu, screen
 from hougan import ui as ui_module
 
 COUNTER = """
@@ -233,12 +233,14 @@ def test_panel_size_and_part_grid(tmp_path, panel, part, grow, expected):
     中の中まで調べる"""
 
 
-def test_check_parts_finds_keys_and_unreceived_emits(tmp_path):
-    """パーツの handlers の on_key_（呼ばれない）と、受ける関数の無い ui.emit を、
-    中の中まで調べる"""
+def test_check_parts_finds_handler_mistakes_and_unreceived_emits(tmp_path):
+    """パーツの handlers の書き間違いと、受ける関数の無い ui.emit を、中の中まで調べる"""
     (tmp_path / "parts").mkdir()
     write(tmp_path / "parts", "inner", [w("x", "button", 0, 0, 3, 1)], """
-        def on_key_f5(ui):
+        def on_key_f5(ui):  # パーツのキーは使える（知らせない）
+            pass
+
+        def on_nope(ui):
             pass
 
         def on_x(ui):
@@ -256,18 +258,14 @@ def test_check_parts_finds_keys_and_unreceived_emits(tmp_path):
     assert screen.check_parts(main, core.load(main)) == [
         'parts/outer.json: ui.emit("closed") で知らせても、main_handlers.py に'
         " on_box_closed がありません",
-        "parts/outer.json: inner.json: on_key_f5: パネルに埋め込むと、キーの関数は呼ばれません"
-        "（キーは埋め込む側の handlers に書く）",
+        "parts/outer.json: inner.json: on_nope: id 'nope' の部品がレイアウトにありません",
     ]
     assert core.validate(core.load(main), main) == []  # 大きさは合っている
 
 
-def test_opening_warns_keys_and_unreceived_emits(app, tmp_path, dialogs):
-    """画面を開くときも、パーツの on_key_ と、受ける関数の無い ui.emit を知らせる"""
+def test_opening_warns_unreceived_emits(app, tmp_path, dialogs):
+    """画面を開くときも、受ける関数の無い ui.emit を知らせる"""
     write(tmp_path, "p", [w("x", "button", 0, 0, 3, 1)], """
-        def on_key_ctrl_s(ui):
-            pass
-
         def on_x(ui):
             ui.emit("pressed")
     """, cols=4, rows=1)  # fmt: skip
@@ -275,7 +273,6 @@ def test_opening_warns_keys_and_unreceived_emits(app, tmp_path, dialogs):
     ui = embed.frame(app, main)
     try:
         shown = "\n".join(args[1] for name, args in dialogs if name == "showwarning")
-        assert "on_key_ctrl_s: パネルに埋め込むと、キーの関数は呼ばれません" in shown
         assert (
             'ui.emit("pressed") で知らせても、main_handlers.py に on_box_pressed がありません'
             in shown
@@ -321,3 +318,76 @@ def test_panel_data_problems(wd, problem):
         {"title": "", "cell": 10, "panel": core.new_panel(10, 4) | {"widgets": [wd]}}
     )
     assert problem in found
+
+
+PART_KEYS = """
+    def on_key_ctrl_s(ui):
+        ui.data.append("part ctrl_s")
+
+    def on_key_f5(ui):
+        ui.data.append("part f5")
+"""
+
+
+class HiddenToplevel(tk.Toplevel):  # 別の画面のウィンドウは、作ったらすぐ隠す
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.withdraw()
+
+
+@pytest.fixture
+def keyed(make_root, tmp_path, monkeypatch):
+    """メニューの Ctrl+S と、on_key_f5 を持つ画面に、同じキーを持つパーツを埋め込む"""
+    monkeypatch.setattr(screen.tk, "Toplevel", HiddenToplevel)
+    root = make_root()
+    root.withdraw()
+    write(tmp_path, "p", [w("name", "entry", 0, 0, 4, 1)], PART_KEYS, cols=4, rows=2)
+    main = core.new_doc(cols=10, rows=4, cell=10)
+    main["panel"]["widgets"] += [
+        w("box", "panel", 0, 0, 5, 3, file="p.json"),
+        w("other", "entry", 5, 0, 4, 1),
+    ]
+    main["menu"] = [
+        {"label": "ファイル", "items": [{"id": "save", "label": "保存", "key": "Ctrl+S"}]}
+    ]
+    core.save(tmp_path / "main.json", main)
+    (tmp_path / "main_handlers.py").write_text(textwrap.dedent("""
+        def on_save(ui):
+            ui.data.append("menu save")
+
+        def on_key_f5(ui):
+            ui.data.append("main f5")
+    """), encoding="utf-8")  # fmt: skip
+    log = []
+    ui = screen.open_window(str(tmp_path / "main.json"), master=root, data=log)
+    assert ui.root.state() == "withdrawn"  # 画面に出していない
+    ui.part("box").data = log  # パーツの handlers も同じ記録に書く
+    yield ui, log, root
+    ui.close()
+    root.destroy()
+
+
+def test_part_keys_are_bound_before_the_class_of_its_widgets(keyed):
+    """パーツの on_key_ は、パーツの中の部品だけに、部品のクラスの名札の前で結び付く"""
+    ui, log, root = keyed
+    entry = ui.part("box").items["name"][1]
+    tags = list(entry.bindtags())
+    part_tag = next(t for t in tags if t.startswith("hougan_part"))
+    assert tags.index(part_tag) < tags.index("Entry")
+    assert part_tag not in ui.items["other"][1].bindtags()  # パーツの外の部品には無い
+
+
+@pytest.mark.window
+def test_part_keys_win_inside_the_part(keyed):
+    """カーソルがパーツの中なら、パーツのキー。外なら、画面のキー（メニューの項目のキーも）"""
+    ui, log, root = keyed
+    ui.root.deiconify()
+    seq = menu.parse_key("Ctrl+S").sequences(menu.is_aqua(root))[0]
+    inside, outside = ui.part("box").items["name"][1], ui.items["other"][1]
+    for w_, expect in [(inside, ["part ctrl_s"]), (outside, ["menu save"])]:
+        log.clear()
+        w_.focus_force()
+        ui.root.update()
+        w_.event_generate(seq)
+        ui.root.update()
+        assert log == expect

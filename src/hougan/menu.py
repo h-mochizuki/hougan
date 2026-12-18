@@ -465,6 +465,56 @@ def build_menubar(win, doc, ui, handlers):
         _bind_key(win, key, aqua, lambda fn=fn: ui._call(fn), ui)
 
 
+def bind_part_keys(frame, ui, handlers):
+    """パネルに埋め込んだ画面（パーツ。中身は frame）の handlers の on_key_<キー> を、
+    カーソルがパーツの中にあるときだけ呼ぶように結び付ける。埋め込む側の画面のキー
+    （メニューの項目のキー・on_key_）より先に呼ぶ。部品を作り終えてから呼ぶ"""
+    if handlers is None:
+        return
+    aqua = is_aqua(frame)
+    tag = f"hougan_part{frame.winfo_id()}"
+    bound = False
+    for name in sorted(vars(handlers)):
+        fn = getattr(handlers, name)
+        if not callable(fn) or name[len("on_") :] in ui.items:
+            continue
+        try:
+            key = key_of_handler(name)
+        except ValueError:
+            continue  # 読めないキーは、画面を開くときの警告で知らせる
+        if key is None:
+            continue
+
+        def handle(event, key=key, fn=fn):
+            if not fires_on(key, event.widget.winfo_class()):
+                return None
+            ui._call(fn)
+            return "break"  # 埋め込む側の画面のキーは呼ばない
+
+        ui._key_handlers[key] = lambda handle=handle, w=frame: handle(_Pressed(w))
+        for seq in key.sequences(aqua):
+            frame.bind_class(tag, seq, handle)
+        bound = True
+    if not bound:
+        return
+    todo = [frame]
+    while todo:
+        w = todo.pop()
+        todo.extend(w.winfo_children())
+        tags = list(w.bindtags())
+        if tag not in tags:  # 部品のクラスの名札の直前（ui.bind_key で付けたキーは先のまま）
+            cls = w.winfo_class()
+            tags.insert(tags.index(cls) if cls in tags else 0, tag)
+            w.bindtags(tuple(tags))
+
+
+class _Pressed:
+    """テストや ui._key_handlers から呼ぶときの、キーを押した部品の代わり"""
+
+    def __init__(self, widget):
+        self.widget = widget
+
+
 def build_popups(win, doc, ui, handlers, keys=True):
     """レイアウトの popups から右クリックメニューを作って ui._popups に入れ、
     項目を ui.items に入れる。keys が False なら（既存のアプリに埋め込んだ画面）、

@@ -514,7 +514,7 @@ def test_check_all_looks_into_part_files(editor, alerts, tmp_path):
         {"id": "x", "type": "button", "text": "", "x": 0, "y": 0, "w": 4, "h": 1}
     )
     core.save(tmp_path / "p.json", part)
-    (tmp_path / "p_handlers.py").write_text("def on_key_f5(ui):\n    pass\n", encoding="utf-8")
+    (tmp_path / "p_handlers.py").write_text("def on_nope(ui):\n    pass\n", encoding="utf-8")
     doc = core.new_doc()
     doc["panel"]["widgets"].append(
         {"id": "box", "type": "panel", "text": "", "x": 0, "y": 0, "w": 5, "h": 3, "file": "p.json"}
@@ -526,7 +526,7 @@ def test_check_all_looks_into_part_files(editor, alerts, tmp_path):
     h.on_check_all(ui)
     assert "問題が 2 件あります" in ui.get("status")
     assert "'box' の中に入るのは 5x3 マスですが、p.json の方眼は 4x1 マスです" in alerts[-1]
-    assert "p.json: on_key_f5: パネルに埋め込むと、キーの関数は呼ばれません" in alerts[-1]
+    assert "p.json: on_nope: id 'nope' の部品がレイアウトにありません" in alerts[-1]
     (tmp_path / "p_handlers.py").unlink()
     part["panel"]["rows"] = 2
     core.save(tmp_path / "p.json", part)

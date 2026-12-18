@@ -40,16 +40,15 @@ def make_importable(folder):
         sys.path.insert(0, folder)
 
 
-def check_handlers(handlers, doc, part=False):
+def check_handlers(handlers, doc):
     """handlers の on_<id> のうち、呼ばれないもの（レイアウトに無い id を指している、
-    その部品では起きない操作を指している）を文章のリストで返す。
-    part: パネルに埋め込む画面（パーツ）の handlers か（キーの on_key_ は呼ばれない）"""
+    その部品では起きない操作を指している）を文章のリストで返す"""
     names = [
         n
         for n in (vars(handlers) if handlers is not None else ())
         if n.startswith(("on_", "build_")) and callable(getattr(handlers, n))
     ]
-    return check_handler_names(names, doc, part)
+    return check_handler_names(names, doc)
 
 
 def _parse_handlers(path):
@@ -77,15 +76,15 @@ def _handler_names(tree):
     ]
 
 
-def check_handlers_file(path, doc, part=False):
+def check_handlers_file(path, doc):
     """handlers ファイル path を（実行せずに）読み、check_handlers と同じことを調べる。
     エディタで保存するときに使う。文法エラーならそのことを返す"""
     if not os.path.exists(path):
-        return check_handler_names([], doc, part)  # 自由枠があれば、build_<id> が無いことを知らせる
+        return check_handler_names([], doc)  # 自由枠があれば、build_<id> が無いことを知らせる
     tree, problem = _parse_handlers(path)
     if problem:
         return [problem]
-    return check_handler_names(_handler_names(tree), doc, part)
+    return check_handler_names(_handler_names(tree), doc)
 
 
 def emitted_names(path):
@@ -109,9 +108,9 @@ def emitted_names(path):
 
 def check_parts(layout_path, doc, deep=True, _opening=()):
     """レイアウト layout_path（中身 doc）のパネルに埋め込むファイルの handlers を、実行せずに調べる:
-    パーツでは呼ばれない on_key_ と、ui.emit("名前") を受ける on_<パネルのid>_<名前> が
-    埋め込む側の handlers に無いこと。deep なら、中のパーツの中も調べる
-    （deep=False は ui.emit だけを調べる。画面を開くときに、パーツごとに調べるため）"""
+    パーツの handlers の書き間違い（check_handlers_file と同じ）と、ui.emit("名前") を受ける
+    on_<パネルのid>_<名前> が埋め込む側の handlers に無いこと。deep なら、中のパーツの中も調べる
+    （deep=False は ui.emit だけを調べる。画面を開くときは、パーツごとに開いて調べるため）"""
     own = core.handlers_path(layout_path)
     tree, _ = _parse_handlers(own) if os.path.exists(own) else (None, None)
     names = set(_handler_names(tree)) if tree else set()
@@ -128,9 +127,8 @@ def check_parts(layout_path, doc, deep=True, _opening=()):
         except Exception:  # noqa: BLE001  読めないことは core.validate が知らせる
             continue
         found = []
-        if deep:  # パーツの handlers の、呼ばれないキーの関数
-            found = check_handlers_file(core.handlers_path(target), part, part=True)
-            found = [p for p in found if menu.HANDLER_PREFIX in p.split(":")[0]]
+        if deep:  # パーツの handlers の書き間違い
+            found = check_handlers_file(core.handlers_path(target), part)
         for name in emitted_names(core.handlers_path(target)):
             fn = f"on_{wd['id']}_{name}"
             if fn not in names:
@@ -143,20 +141,13 @@ def check_parts(layout_path, doc, deep=True, _opening=()):
     return problems
 
 
-def check_handler_names(names, doc, part=False):
+def check_handler_names(names, doc):
     """on_ / build_ で始まる関数名 names のうち、呼ばれないものと、
     自由枠なのに build_<id> が無いものを文章のリストで返す"""
     types = {wd["id"]: wd["type"] for wd in core.all_widgets(doc["panel"])}
     menu_ids = {e["id"] for e in menu.menu_items(doc) if isinstance(e.get("id"), str)}
     ids = list(types) + sorted(menu_ids - set(types))
     problems = menu.check_key_handlers(names, doc, set(ids))
-    if part:  # パーツ（パネルに埋め込んだ画面）には、ショートカットキーが無い
-        problems += [
-            f"{n}: パネルに埋め込むと、キーの関数は呼ばれません"
-            "（キーは埋め込む側の handlers に書く）"
-            for n in sorted(set(names))
-            if n.startswith(menu.HANDLER_PREFIX) and n[len("on_") :] not in ids
-        ]
     part_ids = [wd["id"] for wd in core.all_widgets(doc["panel"]) if core.is_part(wd)]
     for name in sorted(set(names)):
         if any(name.startswith(f"on_{pid}_") for pid in part_ids):
@@ -345,11 +336,13 @@ def open_window(
     tips.setup(ui, doc)  # ツールチップ（説明と、入力チェックの理由）
     ui._run_builders()  # 自由枠の中身を作る
     open_parts(ui)  # パーツの startup は、この画面の startup より先に呼ばれる
+    if owner is not None:  # パーツのキー: カーソルがパーツの中にあるときだけ、先に呼ぶ
+        menu.bind_part_keys(win, ui, handlers)
     if not isinstance(win, tk.Frame):  # ショートカットキーを、入力欄のもともとの動きより先に
         menu.guard_inputs(win)
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
-    problems = core.validate(doc) + check_handlers(handlers, doc, part=owner is not None)
+    problems = core.validate(doc) + check_handlers(handlers, doc)
     problems += check_parts(layout_path, doc, deep=False)  # パーツの ui.emit を受ける関数
     for msg in problems:
         print("警告:", msg, file=sys.stderr)
