@@ -10,6 +10,8 @@
   `from hougan import widgets` や `widgets.build_panel` などは今までどおり使える）
 - ui.py（1169 行）を、値の読み書き・部品の状態・キー・タイマーと別スレッドのファイルに分けた（hougan.ui パッケージ。
   UI がそれぞれを受け継ぐ。`from hougan.ui import UI` などは今までどおり使える）
+- hougan で作ったエディタの編集の状態（editor_state.py、718 行）を、マウス・クリップボード・整列・設定・右の欄の
+  ファイルに分けた
 
 ## 0.10.0（2026-12-18）
 

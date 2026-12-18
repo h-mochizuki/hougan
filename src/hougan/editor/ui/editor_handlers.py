@@ -2,7 +2,8 @@
 
 いまは、レイアウトを開いて方眼に描く・クリックで選んで右の欄に出す・パネルの中に入る・
 拡大と縮小まで。中身が pass の関数は、まだ作っていない操作。
-編集の状態は editor_state.py、方眼を描くのは editor_draw.py（どちらもこのフォルダ）。
+編集の状態は editor_state.py（役割ごとに editor_mouse.py などに分けてある）、
+方眼を描くのは editor_draw.py（どれもこのフォルダ）。
 決まりごとの多くは hougan/editor/model.py にあり、そこから呼ぶ。
 動かして見る: uv run hougan run src/hougan/editor/ui/editor.json
 """
@@ -11,7 +12,8 @@ import subprocess
 import sys
 
 import editor_draw
-from editor_state import MOVE_MESSAGE, START_MESSAGE, EditState
+from editor_props import MOVE_MESSAGE
+from editor_state import START_MESSAGE, EditState
 
 from hougan import menu
 from hougan.editor import model
