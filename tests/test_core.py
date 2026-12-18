@@ -1,6 +1,7 @@
 """hougan.core（レイアウトデータの扱い）のテスト。画面は使わない。"""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -370,6 +371,56 @@ def test_split_handler_name():
     assert core.split_handler_name("on_a_change", ids) == ("a_change", None)  # id そのものを優先
     assert core.split_handler_name("on_zzz", ids) == (None, None)
     assert core.split_handler_name("startup", ids) == (None, None)
+
+
+def every_stub_widget():
+    """ひな形を書くすべての種類の部品と、メニューの項目（文字の長いものも）"""
+    long = "とても長いボタンの文字をここに書いてみる" * 3
+    out = [
+        {"id": f"w_{t}", "type": t, "text": long}
+        for t in core.ORDER
+        if t in core.EVENTS or t == "custom"
+    ]
+    out.append({"id": "a_very_long_identifier_" * 3, "type": "canvas", "text": ""})
+    out.append({"type": "menuitem", "id": "show", "text": long, "check": True, "key": "Ctrl+S"})
+    return out
+
+
+def test_comment_lines_fit_and_break_at_phrases():
+    text = (
+        "（マウスの右ボタンが押されたとき（リスト・表・ツリーは、押した行・項目を選んでから）"
+        "呼ぶなら on_name_right(ui) も書ける）"
+    )
+    lines = core.comment_lines(text).splitlines()
+    assert lines == [
+        "    # （マウスの右ボタンが押されたとき（リスト・表・ツリーは、",
+        "    # 押した行・項目を選んでから）呼ぶなら on_name_right(ui) も書ける）",
+    ]
+    assert core.comment_lines("短い") == "    # 短い\n"
+    long = core.comment_lines("x" * 100).splitlines()  # 切れ目の無い長い文は、文字の間で切る
+    assert [len(x) for x in long] == [88, 24]
+
+
+def test_stubs_fit_88_columns():
+    for wd in every_stub_widget():
+        stub = core.handler_stub(wd)
+        compile(stub, "stub", "exec")
+        for line in stub.splitlines()[1:]:  # def の行は id で長さが決まる
+            assert core._text_width(line) <= 88, line
+
+
+def test_stubs_pass_ruff(tmp_path):
+    """ひな形が、リント（ruff の既定の決まり・88 桁）に引っかからない"""
+    ruff = pytest.importorskip("ruff")
+    path = tmp_path / "t_handlers.py"
+    added, _ = core.add_handler_stubs(str(path), every_stub_widget())
+    assert len(added) == len(every_stub_widget())
+    done = subprocess.run(
+        [ruff.find_ruff_bin(), "check", "--isolated", "--select", "E,F,W", str(path)],
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stdout
 
 
 def test_handler_stub_mentions_extra_events():

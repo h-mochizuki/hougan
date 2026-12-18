@@ -15,6 +15,7 @@ import copy
 import json
 import os
 import re
+import unicodedata
 from typing import NamedTuple
 
 from . import checks, menu, tips
@@ -513,6 +514,51 @@ def handler_name(wd):
     return None
 
 
+STUB_WIDTH = 88  # ひな形の 1 行の幅の上限（ruff・black の既定の 88 桁。全角は 2 桁と数える）
+_CLOSERS = "、。）」』！？："  # 行の頭に来ないようにする文字
+
+
+def _text_width(text):
+    """文字列の幅（全角は 2 桁）"""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def _phrases(text):
+    """折り返してよい所で text を切ったリスト
+    （「、」「）」などの後ろ・空白の後ろ・「（」の前で切る。英数字の続きは、空白まで切らない）"""
+    out, cur = [], ""
+    for c in text:
+        if c == "（" and cur:
+            out.append(cur)
+            cur = ""
+        cur += c
+        if c in _CLOSERS or c == " ":
+            out.append(cur)
+            cur = ""
+    return out + [cur] if cur else out
+
+
+def comment_lines(text, indent="    ", width=STUB_WIDTH):
+    """text を、幅 width に収まる「# 」のコメントの行（改行付き）にする。
+    なるべく「、」「）」の後ろや空白で折り返す（入りきらない長い文は、文字の間で折り返す）"""
+    head = indent + "# "
+    room = width - _text_width(head)
+    lines, line = [], ""
+    for ph in _phrases(text):
+        if line and _text_width(line + ph.rstrip()) > room:
+            lines.append(line.rstrip())
+            line = ""
+        line += ph
+        while _text_width(line.rstrip()) > room:  # 1 つの句が長すぎる: 文字の間で切る
+            cut = 0
+            while _text_width(line[: cut + 1]) <= room:
+                cut += 1
+            lines.append(line[:cut])
+            line = line[cut:]
+    lines.append(line.rstrip())
+    return "".join(f"{head}{ln}\n" for ln in lines if ln)
+
+
 def custom_stub(wid):
     """自由枠 wid 用の build_<id>(ui, frame) のひな形"""
     return (
@@ -545,12 +591,10 @@ def menu_stub(item):
     """メニューの項目用の on_<id>(ui) のひな形"""
     wid = item["id"]
     key = f"（{item['key']} でも）" if item.get("key") else ""
+    note = comment_lines(f"メニューの「{item['text']}」: 選ばれたときに呼ばれる{key}")
     if "check" in item:
-        body = f'    checked = ui.get("{wid}")  # チェックが付いていれば True\n    pass'
-    else:
-        body = "    pass"
-    note = f"    # メニューの「{item['text']}」: 選ばれたときに呼ばれる{key}\n"
-    return f"def on_{wid}(ui):\n{note}{body}\n"
+        note += comment_lines(f'例: checked = ui.get("{wid}")  # チェックが付いていれば True')
+    return f"def on_{wid}(ui):\n{note}    pass\n"
 
 
 def handler_stub(wd):
@@ -563,27 +607,24 @@ def handler_stub(wd):
     name = WIDGET_TYPES[t][0]
     text = wd.get("text", "")
     shown = f"「{text}」" if text and t in ("button", "checkbox") else ""
-    body = {
-        "button": "    pass",
-        "image": "    pass",
-        "checkbox": f'    checked = ui.get("{wid}")  # True / False\n    pass',
-        "table": f'    row = ui.get("{wid}")  # 選ばれた行（文字のリスト）\n    pass',
-        "tree": (
-            f'    path = ui.selected_path("{wid}")  # 選ばれた項目の、根元からの文字のリスト\n'
-            "    pass"
-        ),
-        "canvas": (
-            f'    cv = ui.canvas("{wid}")\n'
-            "    x, y = cv.mouse  # 押した位置（px。左上が 0, 0）\n"
-            "    pass"
-        ),
-    }.get(t, f'    value = ui.get("{wid}")  # 入力・選択された値\n    pass')
-    extra = "".join(
-        f"    # （{when}呼ぶなら on_{wid}_{ev}(ui) も書ける）\n"
+    # 値を読む例は、使わないまま残すとリント（ruff など）に「使っていない変数」と言われるので、
+    # コメントにしておく
+    example = {
+        "button": "",
+        "image": "",
+        "checkbox": f'checked = ui.get("{wid}")  # True / False',
+        "table": f'row = ui.get("{wid}")  # 選ばれた行（文字のリスト）',
+        "tree": f'path = ui.selected_path("{wid}")  # 選ばれた項目の、根元からの文字のリスト',
+        "canvas": f'x, y = ui.canvas("{wid}").mouse  # 押した位置（px。左上が 0, 0）',
+    }.get(t, f'value = ui.get("{wid}")  # 入力・選択された値')
+    lines = comment_lines(f"{name}{shown}: {EVENTS[t]}に呼ばれる") + "".join(
+        comment_lines(f"（{when}呼ぶなら on_{wid}_{ev}(ui) も書ける）")
         for ev, (types, when) in EXTRA_EVENTS.items()
         if t in types
     )
-    return f"def on_{wid}(ui):\n    # {name}{shown}: {EVENTS[t]}に呼ばれる\n{extra}{body}\n"
+    if example:
+        lines += comment_lines("例: " + example)
+    return f"def on_{wid}(ui):\n{lines}    pass\n"
 
 
 def handlers_header(stem):
