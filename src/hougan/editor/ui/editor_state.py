@@ -6,7 +6,7 @@
 
 import os
 
-from hougan import core
+from hougan import core, screen
 from hougan.editor import model
 
 START_MESSAGE = "部品を選んで方眼をクリック／ドラッグ"
@@ -27,6 +27,8 @@ class EditState:
         # ドラッグ中の操作（None・{"mode": "new" / "move" / "resize" / "group" / "band", ...}）
         self.drag = None
         self.ghosts = []  # ドラッグ中の枠 [(x, y, w, h, 置けるか), ...]
+        self.history = model.History()  # 元に戻す・やり直す
+        self.warned = []  # 知らせた問題（保存のとき、これ以外が無ければダイアログを出し直さない）
 
     # ---- ファイル
     def new(self):
@@ -37,7 +39,39 @@ class EditState:
         doc = core.load(path)
         self.new()
         self.doc, self.path = doc, path
-        return core.validate(doc)
+        self.warned = core.validate(doc)
+        return self.warned
+
+    def save(self, path=None):
+        """path（省略すると今のファイル）に保存する。
+        (問題のリスト, まだ知らせていない問題があるか) を返す（問題があっても保存はする）"""
+        if path:
+            self.path = path
+        core.save(self.path, self.doc)
+        self.dirty = False
+        problems = core.validate(self.doc) + screen.check_handlers_file(
+            core.handlers_path(self.path), self.doc
+        )
+        new = any(x not in self.warned for x in problems)
+        self.warned = problems
+        return problems, new
+
+    # ---- 元に戻す・やり直す
+    def undo(self):
+        """1 つ前に戻す。戻せなければ False"""
+        return self._restore(self.history.undo(self.doc))
+
+    def redo(self):
+        """戻したのをやり直す。やり直せなければ False"""
+        return self._restore(self.history.redo(self.doc))
+
+    def _restore(self, doc):
+        if doc is None:
+            return False
+        self.doc, self.dirty = doc, True
+        ids = {wd["id"] for wd in self.panel()["widgets"]}
+        self.selection = [wid for wid in self.selection if wid in ids]  # 消えた部品は外す
+        return True
 
     def title(self):
         name = os.path.basename(self.path) if self.path else "（未保存）"
@@ -107,8 +141,9 @@ class EditState:
         return None
 
     # ---- マウスで置く・動かす・大きさを変える・範囲で選ぶ
-    def changed(self):
-        """レイアウトを変えた（あとで「元に戻す」の記録もここでする）"""
+    def will_change(self):
+        """レイアウトを変える直前に呼ぶ（元に戻すための記録を取る。やり直しの記録は消える）"""
+        self.history.push(self.doc)
         self.dirty = True
 
     def press(self, cx, cy, on_handle=False, add=False):
@@ -184,15 +219,15 @@ class EditState:
             return "そこには置けません（範囲外か他の部品と重なっています）"
         p = self.panel()
         if d["mode"] == "new":
+            self.will_change()
             wd = core.make_widget(self.doc, self.tool, x, y, w, h)
-            p["widgets"].append(wd)
-            self.changed()
+            self.panel()["widgets"].append(wd)
             self.selection, self.tool = [wd["id"]], None
             return f"{wd['id']} を置きました"
         wd = model.find(p, d["id"])
         if wd and (wd["x"], wd["y"], wd["w"], wd["h"]) != (x, y, w, h):
-            wd.update(x=x, y=y, w=w, h=h)
-            self.changed()
+            self.will_change()
+            model.find(self.panel(), d["id"]).update(x=x, y=y, w=w, h=h)
         return None
 
     def move_selected(self, dx, dy):
@@ -200,20 +235,20 @@ class EditState:
         rects, delta, ok = model.move_group(self.panel(), self.selection, dx, dy)
         if not rects or not ok or delta != (dx, dy):
             return False
+        self.will_change()
         for wd, (x, y, _, _) in zip(self.selected(), rects, strict=True):
             wd.update(x=x, y=y)
-        self.changed()
         return True
 
     def delete_selected(self):
         """選択中の部品を消す。下の欄に出す文を返す（出さなければ None）"""
-        group = self.selected()
-        if not group:
+        if not self.selected():
             return None
+        self.will_change()
+        group = self.selected()
         for wd in group:
             self.panel()["widgets"].remove(wd)
         self.selection = []
-        self.changed()
         return f"{len(group)} 個を削除しました" if len(group) > 1 else None
 
     # ---- 置く部品

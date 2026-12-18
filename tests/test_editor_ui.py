@@ -213,6 +213,71 @@ def test_band_selects_and_group_moves(editor, tmp_path, monkeypatch):
     assert drawn_ids(ui) == ["box"]
 
 
+def test_undo_and_redo(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    h.on_undo(ui)
+    assert ui.get("status") == "これ以上戻せません"
+    drag(ui, h, (9, 0), (9, 8))  # 動かす
+    click(ui, h, 9, 8)
+    h.on_delete(ui)  # 消す
+    assert drawn_ids(ui) == ["box", "tbl"]
+    h.on_undo(ui)
+    assert drawn_ids(ui) == ["box", "ok", "tbl"] and rect_of(h, "ok")[1] == 8
+    h.on_undo(ui)
+    assert rect_of(h, "ok")[1] == 0
+    h.on_redo(ui)
+    assert rect_of(h, "ok")[1] == 8
+    h.on_redo(ui)
+    assert drawn_ids(ui) == ["box", "tbl"]
+    h.on_redo(ui)
+    assert ui.get("status") == "これ以上やり直せません"
+
+
+def test_save_and_close_confirmation(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    assert not ui.is_confirm_close_on()
+    drag(ui, h, (9, 0), (9, 8))
+    assert ui.is_confirm_close_on()  # 変えたら、閉じるときに聞く
+    h.on_save(ui)
+    assert core.load(str(tmp_path / "t.json"))["panel"]["widgets"][1]["y"] == 8
+    assert ui.root.title() == "方眼GUIエディタ - t.json"  # 「*」が消える
+    assert not ui.is_confirm_close_on()
+    assert ui.get("status").startswith("保存しました")
+
+
+def test_save_as_for_a_new_layout_and_problems(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    alerts = []
+    monkeypatch.setattr(ui, "alert", lambda msg, *a, **k: alerts.append(msg))
+    target = tmp_path / "new.json"
+    monkeypatch.setattr(ui, "ask_save_file", lambda **k: str(target))
+    ui.select_index("palette", 2)
+    h.on_palette(ui)
+    drag(ui, h, (0, 0), (0, 0))
+    (tmp_path / "new_handlers.py").write_text("def on_nothing(ui):\n    pass\n", encoding="utf-8")
+    h.on_save(ui)  # ファイル名が無いので、保存先を聞く
+    assert core.load(str(target))["panel"]["widgets"][0]["id"] == "button1"
+    assert len(alerts) == 1 and "on_nothing" in alerts[0]  # 呼ばれない関数を知らせる
+    h.on_save(ui)
+    assert len(alerts) == 1  # 同じ問題は、ダイアログで知らせ直さない
+    assert "問題が 1 件あります" in ui.get("status")
+
+
+def test_new_asks_before_discarding(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    drag(ui, h, (9, 0), (9, 8))
+    monkeypatch.setattr(ui, "ask_yes_no_cancel", lambda *a, **k: None)  # キャンセル
+    h.on_new(ui)
+    assert drawn_ids(ui) == ["box", "ok", "tbl"]
+    monkeypatch.setattr(ui, "ask_yes_no_cancel", lambda *a, **k: False)  # 保存しない
+    h.on_new(ui)
+    assert drawn_ids(ui) == []
+    assert core.load(str(tmp_path / "t.json"))["panel"]["widgets"][1]["y"] == 0
+
+
 def test_zoom(editor):
     ui, h = editor
     cv = ui.canvas("grid")

@@ -7,6 +7,9 @@
 動かして見る: uv run hougan run src/hougan/editor/ui/editor.json
 """
 
+import subprocess
+import sys
+
 import editor_draw
 from editor_state import MOVE_MESSAGE, START_MESSAGE, EditState
 
@@ -42,6 +45,8 @@ def refresh(ui):
     ui.set("crumb", "  >  ".join(state.crumbs))
     (ui.enable if state.stack else ui.disable)("go_up")
     ui.set_title(state.title())
+    # 変えたあとは、閉じるときに「保存しますか？」と聞く
+    ui.confirm_close(state.dirty, message="変更を保存しますか？", save=save)
 
 
 def redraw(ui):
@@ -240,11 +245,24 @@ def on_btn_apply_panel(ui):
 
 
 def on_new(ui):
-    state.new()
-    refresh(ui)
+    if confirm_discard(ui):
+        state.new()
+        refresh(ui)
+
+
+def confirm_discard(ui):
+    """変えたものを捨ててよいか聞く（保存するなら保存する）。続けてよければ True"""
+    if not state.dirty:
+        return True
+    answer = ui.ask_yes_no_cancel("変更を保存しますか？")
+    if answer is None:
+        return False
+    return save(ui) if answer else True
 
 
 def on_open(ui):
+    if not confirm_discard(ui):
+        return
     path = ui.ask_open_file(filetypes=[("レイアウト", "*.json"), ("すべて", "*")])
     if not path:
         return
@@ -259,18 +277,43 @@ def on_open(ui):
 
 
 def on_save(ui):
-    # メニューの「保存」: 選ばれたときに呼ばれる（Ctrl+S でも）
-    pass
+    save(ui)
+
+
+def save(ui):
+    """保存する（まだファイル名が無ければ聞く）。保存したら True。
+    問題があれば知らせる（保存はする。ダイアログは、まだ知らせていない問題があるときだけ）"""
+    if not state.path:
+        return save_as(ui)
+    problems, new = state.save()
+    refresh(ui)
+    if not problems:
+        say(ui, f"保存しました: {state.path}")
+    else:
+        say(ui, f"保存しました（問題が {len(problems)} 件あります）: {state.path}")
+        if new:
+            more = f"\n（ほか {len(problems) - 8} 件）" if len(problems) > 8 else ""
+            ui.alert("保存しました。ただし、次の問題があります:\n" + "\n".join(problems[:8]) + more)
+    return True
+
+
+def save_as(ui):
+    path = ui.ask_save_file(filetypes=[("レイアウト", "*.json")], default_ext=".json")
+    if not path:
+        return False
+    state.path = path
+    return save(ui)
 
 
 def on_save_as(ui):
-    # メニューの「名前を付けて保存...」: 選ばれたときに呼ばれる
-    pass
+    save_as(ui)
 
 
 def on_run(ui):
-    # メニューの「実行」: 選ばれたときに呼ばれる（F5 でも）
-    pass
+    if not save(ui):  # 問題があれば、保存のときに知らせる
+        return
+    subprocess.Popen([sys.executable, "-m", "hougan", "run", state.path])
+    say(ui, "実行しました（別ウィンドウ）")
 
 
 def on_quit(ui):
@@ -278,13 +321,17 @@ def on_quit(ui):
 
 
 def on_undo(ui):
-    # メニューの「元に戻す」: 選ばれたときに呼ばれる（Ctrl+Z でも）
-    pass
+    if state.undo():
+        refresh(ui)
+    else:
+        say(ui, "これ以上戻せません")
 
 
 def on_redo(ui):
-    # メニューの「やり直す」: 選ばれたときに呼ばれる（Ctrl+Y でも）
-    pass
+    if state.redo():
+        refresh(ui)
+    else:
+        say(ui, "これ以上やり直せません")
 
 
 def on_cut(ui):
