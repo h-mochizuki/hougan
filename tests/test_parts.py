@@ -204,10 +204,12 @@ def test_check_handlers_accepts_emitted_names(tmp_path):
 @pytest.mark.parametrize(
     ("panel", "part", "grow", "expected"),
     [
-        ((5, 3, ""), (4, 2), {}, None),  # 見出しが無ければ、枠に 1 マスずつ
-        ((5, 4, "見出し"), (4, 2), {}, None),  # 見出しがあれば、縦にもう 1 マス
-        ((5, 3, ""), (6, 2), {}, "はみ出した分は、スクロール"),
-        ((5, 3, ""), (4, 1), {}, "余った所は空いたまま"),
+        ((23, 13, ""), (23, 13), {}, None),  # 見出しが無ければ、パネルと同じ大きさがちょうど入る
+        ((5, 4, "見出し"), (5, 3), {}, None),  # 見出しがあれば、縦に 1 マス使う
+        ((5, 3, ""), (4, 2), {}, None),  # 1 マスまでなら、余っても知らせない
+        ((5, 3, ""), (6, 3), {}, "はみ出した分は、スクロール"),
+        ((5, 4, "見出し"), (5, 4), {}, "はみ出した分は、スクロール"),
+        ((5, 3, ""), (5, 1), {}, "余った 2 マス以上が空いたまま"),
         ((5, 3, ""), (3, 1), {"grow_cols": [0], "grow_rows": [0]}, None),  # 伸びれば埋まる
     ],
 )
@@ -218,9 +220,8 @@ def test_panel_size_and_part_grid(tmp_path, panel, part, grow, expected):
     doc = core.load(path)
     doc["panel"].update(grow)
     core.save(path, doc)
-    main = write(
-        tmp_path, "main", [{**w("box", "panel", 0, 0, pw, ph, file="p.json"), "text": text}]
-    )
+    box = {**w("box", "panel", 0, 0, pw, ph, file="p.json"), "text": text}
+    main = write(tmp_path, "main", [box], cols=max(10, pw), rows=max(4, ph))
     problems = core.validate(core.load(main), main)
     if expected is None:
         assert problems == []

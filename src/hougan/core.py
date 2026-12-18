@@ -490,10 +490,14 @@ def part_problems(wd, path, opening=()):
 
 
 def part_room(wd):
-    """埋め込むパネル wd の中に入る方眼のマス数 (横, 縦)。
-    枠に横 1 マス・縦 1 マス、見出しがあれば縦にもう 1 マスを使う"""
+    """埋め込むパネル wd の中に、はみ出さずに入る方眼のマス数 (横, 縦)。
+    部品の周りの余白を枠線に重ねるので、見出しが無ければパネルと同じ w x h。
+    見出しがあれば、縦に 1 マス使う"""
     heading = 1 if wd.get("text", "").strip() else 0
-    return max(1, wd["w"] - 1), max(1, wd["h"] - 1 - heading)
+    return wd["w"], max(1, wd["h"] - heading)
+
+
+PART_SLACK = 1  # 埋め込むファイルの方眼がこれだけ小さくても（余白が空いても）知らせない（マス）
 
 
 def part_size_problems(wd, part):
@@ -508,8 +512,10 @@ def part_size_problems(wd, part):
     )
     if cols > room_cols or rows > room_rows:
         return [f"{where}（はみ出した分は、スクロールして見ることになります）"]
-    if (cols < room_cols and not grow_x) or (rows < room_rows and not grow_y):
-        return [f"{where}（伸びる列・行が無いので、余った所は空いたままになります）"]
+    if (cols < room_cols - PART_SLACK and not grow_x) or (
+        rows < room_rows - PART_SLACK and not grow_y
+    ):
+        return [f"{where}（伸びる列・行が無いので、余った 2 マス以上が空いたままになります）"]
     return []
 
 

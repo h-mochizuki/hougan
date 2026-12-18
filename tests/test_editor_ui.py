@@ -520,7 +520,7 @@ def test_check_all_looks_into_part_files(editor, alerts, tmp_path):
     ui.part("props")  # 右の欄はパーツ（エディタ自身も、分けたファイルでできている）
     h.on_check_all(ui)
     assert "問題が 2 件あります" in ui.get("status")
-    assert "'box' の中に入るのは 4x2 マスですが、p.json の方眼は 4x1 マスです" in alerts[-1]
+    assert "'box' の中に入るのは 5x3 マスですが、p.json の方眼は 4x1 マスです" in alerts[-1]
     assert "p.json: on_key_f5: パネルに埋め込むと、キーの関数は呼ばれません" in alerts[-1]
     (tmp_path / "p_handlers.py").unlink()
     part["panel"]["rows"] = 2
