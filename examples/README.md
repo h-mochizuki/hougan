@@ -90,7 +90,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | 画像を出す・差し替える | [widgets/image](widgets/image/) |
 | マウスで描く・図形を動かす | [canvas/paint](canvas/paint/)・[canvas/shapes](canvas/shapes/)・[apps/layout](apps/layout/) |
 | hougan に無い部品を tkinter で作る | [widgets/custom](widgets/custom/) |
-| 画面の一部を別のファイルに分けて、使い回す（パーツ） | [screens/ledger](screens/ledger/)（`ui.part`・`ui.emit`・パネルの `data`） |
+| 画面の一部を別のファイルに分けて、使い回す（パーツ） | [screens/ledger](screens/ledger/)（`ui.part`・`ui.emit`・パネルの `data`。作り方は [チュートリアル 3](../docs/tutorial-parts.md)） |
 
 ## サンプルを足すときは
 

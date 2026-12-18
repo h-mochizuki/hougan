@@ -47,7 +47,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | `examples/apps/` | 小さなアプリ。電卓・ストップウォッチ・メモ帳・hougan だけで作ったレイアウトエディタ |
 | `examples/widgets/` | 部品の使い方。入力する部品（ラジオ・数値・スライダーなど）・画像・自由枠（tkinter で作る部品） |
 | `examples/canvas/` | キャンバス。マウスで絵を描く・図形を選んで動かす |
-| `examples/screens/` | 画面の作り。別の画面を開く・重い処理・入力内容の保存と、ウィンドウを広げると伸びる画面、パネルに別のファイルを埋め込む（パーツ） |
+| `examples/screens/` | 画面の作り。別の画面を開く・重い処理・入力内容の保存と、ウィンドウを広げると伸びる画面、パネルに別のファイルを埋め込む（パーツ。[チュートリアル 3](docs/tutorial-parts.md) で作る家計簿） |
 
 サンプルごとの説明と、どの順に見るとよいかは [examples/README.md](examples/README.md) にあります。
 
@@ -76,6 +76,7 @@ ToDo 帳を作りながら、この流れを順に試せる [チュートリア�
 | 自分のプロジェクトに入れる・更新する・tkinter が無いとき | [インストール](docs/install.md) |
 | 画面を作って動作をつけるまでを、ToDo 帳を作りながら順に | [チュートリアル](docs/tutorial.md) |
 | ツリー・右クリックメニュー・キーを、分類付きのノートを作りながら順に | [チュートリアル 2](docs/tutorial-notes.md) |
+| 画面の一部を別のファイル（パーツ）に分けて使い回すのを、家計簿を作りながら順に | [チュートリアル 3](docs/tutorial-parts.md) |
 | エディタの操作（置く・動かす・複製・元に戻す・拡大表示など） | [エディタの使い方](docs/editor.md) |
 | 使える部品と、レイアウトファイル（JSON）の中身 | [部品とレイアウト](docs/widgets.md) |
 | 動作（handlers）の書き方（値の読み書き・タイマー・別スレッド・別の画面など） | [handlers の書き方](docs/handlers.md) |

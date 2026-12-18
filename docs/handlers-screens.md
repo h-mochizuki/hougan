@@ -148,7 +148,7 @@ def on_cancel(ui):
 ```
 
 パーツは、自分の部品の id・handlers（`counter.json` なら `counter_handlers.py`）・`ui` を持つ画面です
-（動くサンプルは [examples/screens/ledger](../examples/screens/ledger/)）。
+（動くサンプルは [examples/screens/ledger](../examples/screens/ledger/)。それを 1 から作る [チュートリアル 3](tutorial-parts.md) もある）。
 id はパーツの中だけで決まるので、同じファイルを 1 つの画面に何回でも埋め込めます（上の例は 2 回）。
 画面とパーツは、次の窓口でやり取りします。
 

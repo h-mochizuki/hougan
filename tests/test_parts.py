@@ -283,6 +283,28 @@ def test_opening_warns_unreceived_emits(app, tmp_path, dialogs):
         dialogs.clear()  # 知らせたことを確かめたので、終わりの確かめでは数えない
 
 
+def test_emit_received_by_an_imported_function(app, tmp_path, dialogs):
+    """受ける関数を別のファイルに書き、handlers で import して並べてもよい（知らせない）"""
+    write(tmp_path, "p", [w("x", "button", 0, 0, 3, 1)], """
+        def on_x(ui):
+            ui.emit("pressed")
+    """, cols=5, rows=3)  # fmt: skip
+    (tmp_path / "main_box.py").write_text(
+        "def on_box_pressed(ui):\n    ui.set_title('押した')\n", encoding="utf-8"
+    )
+    main = write(tmp_path, "main", [w("box", "panel", 0, 0, 5, 3, file="p.json")], """
+        from main_box import on_box_pressed  # noqa: F401
+    """)  # fmt: skip
+    doc = core.load(main)
+    assert screen.check_parts(main, doc) == []
+    assert screen.check_handlers_file(core.handlers_path(main), doc) == []
+    ui = embed.frame(app, main)  # 開いても、警告は出ない（dialogs が確かめる）
+    try:
+        ui.part("box").call("on_x")
+    finally:
+        ui.close()
+
+
 def test_panel_data_is_given_to_the_part(app, tmp_path):
     """埋め込むパネルの data は、そのパーツの ui.data に渡る（パーツごとに別の写し）"""
     write(tmp_path, "p", [w("title", "display", 0, 0, 4, 1)], """

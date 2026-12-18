@@ -24,6 +24,7 @@ def test_layout_and_handlers_have_no_problem(name):
     assert core.validate(doc, path) == []
     assert screen.check_handlers(screen.load_handlers(path), doc) == []
     assert screen.check_handlers_file(core.handlers_path(path), doc) == []
+    assert screen.check_parts(path, doc) == []  # パーツの ui.emit を、どれも受け取れる
 
 
 def test_palette_lists_every_widget_type():

@@ -68,12 +68,15 @@ def _parse_handlers(path):
 
 
 def _handler_names(tree):
-    return [
-        node.name
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-        and node.name.startswith(("on_", "build_"))
-    ]
+    """handlers ファイルの構文木 tree の、on_ / build_ で始まる名前。ファイルに書いた関数と、
+    別のファイルから import して並べた名前（from 〜 import on_〜）"""
+    names = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            names.append(node.name)
+        elif isinstance(node, ast.ImportFrom):
+            names += [a.asname or a.name for a in node.names]
+    return [n for n in names if n.startswith(("on_", "build_"))]
 
 
 def check_handlers_file(path, doc):

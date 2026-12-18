@@ -1,7 +1,8 @@
 """ドキュメントとサンプルがずれていないかのテスト。
 
 - Markdown のリンク・見出しへのリンク・画像（<img>）の先があるか
-- チュートリアルのコードと部品の表が、完成形（examples/tutorial/todo・notes）と同じか
+- チュートリアルのコードと部品の表が、完成形（examples/tutorial/todo・notes、
+  examples/screens/ledger）と同じか
 - サンプルの一覧（examples/README.md・README.md）・画面の画像・撮影スクリプトに、
   サンプルの漏れや余りが無いか
 """
@@ -18,12 +19,17 @@ from hougan import core, samples
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = sorted([*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md"), ROOT / "examples" / "README.md"])
-# チュートリアルと、その完成形のフォルダ
+# チュートリアルと、その完成形のフォルダと画面の名前（チュートリアルで作る順。表もこの順に並ぶ）
 TUTORIALS = [
-    (ROOT / "docs" / "tutorial.md", ROOT / "examples" / "tutorial" / "todo"),
-    (ROOT / "docs" / "tutorial-notes.md", ROOT / "examples" / "tutorial" / "notes"),
+    (ROOT / "docs" / "tutorial.md", ROOT / "examples" / "tutorial" / "todo", ["todo"]),
+    (ROOT / "docs" / "tutorial-notes.md", ROOT / "examples" / "tutorial" / "notes", ["notes"]),
+    (
+        ROOT / "docs" / "tutorial-parts.md",
+        ROOT / "examples" / "screens" / "ledger",
+        ["ledger", "tally"],
+    ),
 ]
-TUTORIAL_IDS = [folder.name for _, folder in TUTORIALS]
+TUTORIAL_IDS = [folder.name for _, folder, _ in TUTORIALS]
 
 
 def without_code(text):
@@ -76,38 +82,41 @@ def python_blocks(text):
     return "\n".join(re.findall(r"```python\n(.*?)```", text, re.S))
 
 
-@pytest.mark.parametrize(("tutorial", "folder"), TUTORIALS, ids=TUTORIAL_IDS)
-def test_tutorial_code_matches_the_finished_example(tutorial, folder):
+@pytest.mark.parametrize(("tutorial", "folder", "stems"), TUTORIALS, ids=TUTORIAL_IDS)
+def test_tutorial_code_matches_the_finished_example(tutorial, folder, stems):
     """完成形の関数が、どれもチュートリアルのどこかに同じ形で出てくる
     （save() の行だけは、保存の手順で足すので無くてもよい）"""
     blocks = python_blocks(tutorial.read_text(encoding="utf-8"))
-    src = (folder / f"{folder.name}_handlers.py").read_text(encoding="utf-8")
     missing = []
-    for node in ast.parse(src).body:
-        if isinstance(node, ast.FunctionDef):
-            code = ast.get_source_segment(src, node)
-            plain = "\n".join(line for line in code.splitlines() if line.strip() != "save()")
-            if code not in blocks and plain not in blocks:
-                missing.append(node.name)
+    for stem in stems:
+        src = (folder / f"{stem}_handlers.py").read_text(encoding="utf-8")
+        for node in ast.parse(src).body:
+            if isinstance(node, ast.FunctionDef):
+                code = ast.get_source_segment(src, node)
+                plain = "\n".join(line for line in code.splitlines() if line.strip() != "save()")
+                if code not in blocks and plain not in blocks:
+                    missing.append(f"{stem}.{node.name}")
     assert missing == []
 
 
-@pytest.mark.parametrize(("tutorial", "folder"), TUTORIALS, ids=TUTORIAL_IDS)
-def test_tutorial_widget_table_matches_the_finished_layout(tutorial, folder):
+@pytest.mark.parametrize(("tutorial", "folder", "stems"), TUTORIALS, ids=TUTORIAL_IDS)
+def test_tutorial_widget_table_matches_the_finished_layout(tutorial, folder, stems):
     text = tutorial.read_text(encoding="utf-8")
     rows = re.findall(
         r"^\| (.+?) \| `(\w+)` \| (.+?) \| (\d+), (\d+) \| (\d+) × (\d+) \|$", text, re.M
     )
-    doc = core.load(folder / f"{folder.name}.json")
-    expected = [
-        (core.WIDGET_TYPES[w["type"]][0], w["id"], w.get("text") or "（空）",
-         *(str(w[k]) for k in ("x", "y", "w", "h")))
-        for w in doc["panel"]["widgets"]
-    ]  # fmt: skip
+    expected = []
+    for stem in stems:
+        doc = core.load(folder / f"{stem}.json")
+        expected += [
+            (core.WIDGET_TYPES[w["type"]][0], w["id"], w.get("text") or "（空）",
+             *(str(w[k]) for k in ("x", "y", "w", "h")))
+            for w in doc["panel"]["widgets"]
+        ]  # fmt: skip
+        panel = doc["panel"]
+        assert f"「横マス」に `{panel['cols']}`、「縦マス」に `{panel['rows']}`" in text
+        assert f"`{doc['title']}`" in text
     assert rows == expected
-    panel = doc["panel"]
-    assert f"「横マス」に `{panel['cols']}`、「縦マス」に `{panel['rows']}`" in text
-    assert f"`{doc['title']}`" in text
 
 
 # ---------------------------------------------------------------- サンプルの一覧と画像
