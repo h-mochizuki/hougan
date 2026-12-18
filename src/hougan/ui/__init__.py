@@ -5,6 +5,7 @@ UI のメソッドは、役割ごとのファイルに分けてある（UI が�
   state   使えなくする・隠す・カーソルを移す、画面のタイトル
   keys    部品ごとのキー（ui.bind_key）と、右クリックメニュー（ui.popup）
   timers  タイマー（ui.every・ui.after）と、別スレッドの処理（ui.run_in_thread）
+  parts   埋め込んだパネル（別のファイルのレイアウト）とのやり取り（ui.part・ui.emit・ui.call）
   common  分けたファイルどうしで使う決まりと関数
 このファイルには、UI の本体（作るとき・ダイアログ・クリップボード・画面を開く・閉じる）を置く。
 """
@@ -24,6 +25,7 @@ from tkinter import filedialog, messagebox, simpledialog
 from hougan import errors
 from hougan.ui.common import INPUT_TYPES, KEY_TYPES, MENU_TYPES, POLL_MS, THREAD_WAIT_SECONDS
 from hougan.ui.keys import KeysMixin
+from hougan.ui.parts import PartsMixin
 from hougan.ui.state import StateMixin
 from hougan.ui.timers import TimersMixin
 from hougan.ui.values import ValuesMixin
@@ -50,7 +52,7 @@ __all__ = [
 ]
 
 
-class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin):
+class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin, PartsMixin):
     """1つの画面（ウィンドウ）に対応する、handlers 向けの窓口。
 
     root: その画面のウィンドウ（メイン画面は tk.Tk、ui.open で開いた画面は tk.Toplevel。
@@ -63,7 +65,11 @@ class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin):
         self.layout_path = layout_path
         self.data = data
         self.parent = parent  # 開いた側の画面の UI（メイン画面は None）
-        self.children = []  # この画面から開いて、まだ開いている画面の UI
+        self.children = []  # この画面から開いて、まだ開いている画面の UI（埋め込んだパーツも）
+        self._parts = {}  # 埋め込んだパーツ: パネルの id -> パーツの UI
+        self._parts_pending = []  # これから埋め込むパーツ: (パネルの id, 入れる枠, ファイル)
+        self.part_id = None  # パーツなら、埋め込んだ側のパネルの id（ふつうの画面は None）
+        self._handlers = None  # この画面の handlers（モジュール）。screen.open_window で設定する
         self.result = None  # ui.close(結果) で渡された結果
         self.items = {}  # id -> (type, tkウィジェット, 変数 or None)
         self.outer = {}  # id -> 部品のいちばん外側の tkウィジェット（画面に置いているもの）
@@ -242,6 +248,11 @@ class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin):
         """閉じるときに確認するなら True"""
         return self._close_confirm is not None
 
+    def _ask_parts_close(self):
+        """このパーツ（と、その中のパーツ）の閉じるときの確認を聞く。やめたら False"""
+        inner = [c for c in self.children if c.part_id is not None]
+        return all(p._ask_parts_close() for p in inner) and self._ask_close()
+
     def _ask_close(self):
         """閉じるときの確認。閉じてよければ True"""
         if self._close_confirm is None:
@@ -269,13 +280,23 @@ class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin):
         （メイン画面なら runner.run の戻り値）。"""
         if self._closed:
             return True
+        if self.part_id is not None and self.parent and not self.parent._closing:
+            return self.parent.close(result, confirm)  # パーツは、埋め込んだ側の画面ごと閉じる
         self._closing = True
         try:
-            for child in list(self.children):
+            parts = [c for c in self.children if c.part_id is not None]
+            for child in [c for c in self.children if c.part_id is None]:
                 if not child.close(confirm=confirm):
                     return False
+            # 埋め込んだパーツは、画面と一緒に閉じる。確認はパーツのものから聞く
+            # （やめたら何も閉じない）
+            if confirm and not all(p._ask_parts_close() for p in parts):
+                return False
             if confirm and not self._ask_close():
                 return False
+            for p in parts:
+                if not p.close(confirm=False):
+                    return False
             if self.shutdown:
                 try:
                     if self.shutdown(self) is False:

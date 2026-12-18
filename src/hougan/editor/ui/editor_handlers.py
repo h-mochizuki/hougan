@@ -15,7 +15,7 @@ import editor_draw
 from editor_props import MOVE_MESSAGE
 from editor_state import START_MESSAGE, EditState
 
-from hougan import menu
+from hougan import core, menu
 from hougan.editor import model
 
 state = EditState()
@@ -124,7 +124,7 @@ def on_grid_release(ui):
 def on_grid_double(ui):
     cv = ui.canvas("grid")
     wd = model.hit(state.panel(), *editor_draw.cell_at(ui, cv, state.doc))
-    if wd and wd["type"] in ("panel", "tabs"):
+    if wd and core.has_inner(wd):
         state.enter(wd["id"])
         refresh(ui)
 

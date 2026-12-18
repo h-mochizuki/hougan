@@ -619,7 +619,7 @@ def test_examples_have_no_problem(layout):
     """examples の画面はどれも、レイアウトの問題も handlers の書き間違いも無い"""
     path = str(EXAMPLES / layout)
     doc = core.load(path)
-    assert core.validate(doc) == []
+    assert core.validate(doc, path) == []  # 埋め込むパネルのファイルも読んで調べる
     assert screen.check_handlers(screen.load_handlers(path), doc) == []
     assert screen.check_handlers_file(core.handlers_path(path), doc) == []
 

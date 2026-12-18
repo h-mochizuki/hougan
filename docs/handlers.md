@@ -157,6 +157,7 @@ def on_add(ui):
 | 閉じるときに確認する | `ui.confirm_close()` / `ui.confirm_close(save=保存する関数)` / `ui.confirm_close(False)` | [画面](handlers-screens.md#閉じるときの確認) |
 | 閉じたときの後片付け | `ui.on_close(関数)` / `ui.remove_on_close(関数)` | [画面](handlers-screens.md#閉じたときの後片付け) |
 | 別の画面を開く | `ui.open_modal("settings.json", data=...)`（閉じるまで待つ）/ `ui.open(...)` | [画面](handlers-screens.md#別の画面を開く) |
+| パネルに別の画面を埋め込む（パーツ） | `ui.part("id")` / `ui.part("id").call("関数名")` / パーツから `ui.emit("名前")` | [画面](handlers-screens.md#パネルに別の画面を埋め込むパーツ) |
 | ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_text(...)` / `ui.ask_int(...)` / `ui.ask_open_file()` など | [画面](handlers-screens.md#ダイアログ) |
 | タイトルを変える・ブラウザで開く | `ui.set_title("...")` / `ui.open_url("https://...")` | [画面](handlers-screens.md#ウィンドウとそのほか) |
 | クリップボードにコピー・貼り付け | `ui.copy_text("...")` / `ui.paste_text()` | [画面](handlers-screens.md#ウィンドウとそのほか) |

@@ -394,6 +394,24 @@ def test_align_of_label(editor, tmp_path, monkeypatch):
     assert ui.get("prop_align") == "左"
 
 
+def test_part_panel_is_not_entered(editor, alerts, tmp_path):
+    """別のファイルを埋め込むパネルは、ダブルクリックしても中に入らない（中身は別のファイル）"""
+    ui, h = editor
+    part = core.new_doc(cols=4, rows=2)
+    core.save(tmp_path / "p.json", part)
+    doc = core.new_doc()
+    doc["panel"]["widgets"].append(
+        {"id": "box", "type": "panel", "text": "", "x": 0, "y": 0, "w": 5, "h": 3, "file": "p.json"}
+    )
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    assert alerts == [] and drawn_ids(ui) == ["box"]
+    click(ui, h, 1, 1)
+    click(ui, h, 1, 1, double=True)
+    assert h.state.stack == [] and h.state.selection == ["box"]
+    assert ui.get("inner_cols") == ""
+
+
 def test_apply_inner_and_panel_size(editor, alerts, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)

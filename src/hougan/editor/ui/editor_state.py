@@ -55,7 +55,7 @@ class EditState(MouseMixin, ClipboardMixin, ArrangeMixin, SettingsMixin, PropsMi
         doc = core.load(path)
         self.new()
         self.doc, self.path = doc, path
-        self.warned = core.validate(doc)
+        self.warned = core.validate(doc, path)
         return self.warned
 
     def save(self, path=None):
@@ -65,7 +65,7 @@ class EditState(MouseMixin, ClipboardMixin, ArrangeMixin, SettingsMixin, PropsMi
             self.path = path
         core.save(self.path, self.doc)
         self.dirty = False
-        problems = core.validate(self.doc) + screen.check_handlers_file(
+        problems = core.validate(self.doc, self.path) + screen.check_handlers_file(
             core.handlers_path(self.path), self.doc
         )
         new = any(x not in self.warned for x in problems)
@@ -102,7 +102,7 @@ class EditState(MouseMixin, ClipboardMixin, ArrangeMixin, SettingsMixin, PropsMi
     def enter(self, wid=None):
         """パネル・タブ wid（省略すると選んでいる部品）の中に入る。入れなければ、その理由"""
         wd = model.find(self.panel(), wid) if wid else self.widget()
-        if not wd or wd["type"] not in ("panel", "tabs"):
+        if not wd or not core.has_inner(wd):
             return "パネルかタブを選んでください"
         subs = core.child_panels(wd)
         self.stack.append((wd["id"], min(self.tab, len(subs) - 1)))

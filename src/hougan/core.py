@@ -197,7 +197,26 @@ def widget_rect(wd, xs, ys, cell):
     return x, y, w, h
 
 
+def is_part(wd):
+    """別のファイルのレイアウトを埋め込むパネル（"file" を書いたパネル）か。中身はそのファイルの
+    小さな画面（自分の id・handlers・ui を持つ）で、この画面の方眼には含めない"""
+    return wd["type"] == "panel" and "file" in wd
+
+
+def has_inner(wd):
+    """中に方眼を持つ部品（パネル・タブ）か。埋め込むパネル（中身は別のファイル）は含めない"""
+    return wd["type"] in ("panel", "tabs") and not is_part(wd)
+
+
+def part_path(layout_path, wd):
+    """埋め込むパネル wd のファイルのパス（レイアウト layout_path のフォルダからの相対）"""
+    folder = os.path.dirname(os.path.abspath(layout_path)) if layout_path else os.getcwd()
+    return os.path.normpath(os.path.join(folder, wd["file"]))
+
+
 def child_panels(wd):
+    if is_part(wd):
+        return []  # 中身は別のファイル（別の画面）
     if wd["type"] == "panel":
         return [wd["panel"]]
     if wd["type"] == "tabs":
@@ -348,7 +367,9 @@ def columns_problems(wd):
 def fix_children(wd):
     """panel / tabs 部品の中身(子パネル)を、文字や大きさに合わせて整える"""
     t = wd["type"]
-    if t == "panel":
+    if is_part(wd):
+        wd.pop("panel", None)  # 中身は別のファイル
+    elif t == "panel":
         if "panel" not in wd:
             wd["panel"] = new_panel(wd["w"], wd["h"])
     elif t == "tabs":
@@ -397,8 +418,9 @@ def can_place(panel, x, y, w, h, ignore=None):
     return fits(panel, x, y, w, h) and not overlaps(panel, x, y, w, h, ignore)
 
 
-def validate(doc):
-    """問題点を文章のリストで返す（空なら問題なし）"""
+def validate(doc, path=None, _opening=()):
+    """問題点を文章のリストで返す（空なら問題なし）。
+    path（このレイアウトのファイル）を渡すと、埋め込むパネルのファイルも読んで調べる"""
     errs, seen = [], set()
     for p in iter_panels(doc["panel"]):
         for axis, key in GROW_KEYS.items():
@@ -421,6 +443,8 @@ def validate(doc):
             errs.extend(columns_problems(wd))
             if align_problem(wd):
                 errs.append(align_problem(wd))
+            if "file" in wd:
+                errs.extend(part_problems(wd, path, _opening))
             if tips.tip_problem(wd):
                 errs.append(tips.tip_problem(wd))
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):
@@ -431,6 +455,38 @@ def validate(doc):
     if asked is not None and not isinstance(asked, bool | str):
         errs.append("confirm_close は true / false か、閉じるときに出す確認の文で書いてください")
     return errs + menu.validate_menu(doc, seen)
+
+
+def part_problems(wd, path, opening=()):
+    """埋め込むパネル wd（"file" を書いたパネル）の問題。path（このレイアウトのファイル）が
+    あれば、そのファイルを読んで中も調べる。
+    opening は読んでいる途中のファイル（読み合いを見つける）"""
+    wid, name = wd["id"], wd["file"]
+    if wd["type"] != "panel":
+        return [f"'{wid}' にはファイル（file）を書けません（パネルだけ）"]
+    if not isinstance(name, str) or not name.endswith(".json"):
+        return [
+            f"'{wid}' のファイル {name!r} は、レイアウトのファイル（.json）の名前で書いてください"
+        ]
+    if path is None:
+        return []
+    target = part_path(path, wd)
+    if target in opening or target == os.path.normpath(os.path.abspath(path)):
+        return [
+            f"'{wid}' のファイル {name} は、読み込んでいる途中のファイルをまた読み込みます"
+            "（読み合い）"
+        ]
+    try:
+        part = load(target)
+    except FileNotFoundError:
+        return [f"'{wid}' のファイル {name} が見つかりません"]
+    except (json.JSONDecodeError, KeyError, TypeError) as e:
+        return [f"'{wid}' のファイル {name} を読めません（{e}）"]
+    opening = (*opening, os.path.normpath(os.path.abspath(path)))
+    problems = validate(part, target, opening)
+    if part.get("menu"):
+        problems.append("メニューバー（menu）は、埋め込むと使われません")
+    return [f"{name}: {p}" for p in problems]
 
 
 def _fix_all(panel):

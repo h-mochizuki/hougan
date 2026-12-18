@@ -57,7 +57,7 @@ def resolve(doc, stack):
     valid, crumbs = [], ["画面"]
     for wid, idx in stack:
         wd = find(p, wid)
-        if wd is None or wd["type"] not in ("panel", "tabs"):
+        if wd is None or not core.has_inner(wd):
             break
         if wd["type"] == "panel":
             p = wd["panel"]

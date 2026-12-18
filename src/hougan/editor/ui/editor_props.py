@@ -118,7 +118,7 @@ class PropsMixin:
         """選んでいるパネル・タブ（いまのタブ番号）の中の大きさを変える。
         (問題の文, 下の欄に出す文) を返す（どちらも無ければ None）"""
         wd = self.widget()
-        if not wd or wd["type"] not in ("panel", "tabs"):
+        if not wd or not core.has_inner(wd):
             return "パネルかタブを選んでください", None
         try:
             cols, rows = int(cols), int(rows)

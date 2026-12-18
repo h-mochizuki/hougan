@@ -1,0 +1,201 @@
+"""別のファイルのレイアウトをパネルに埋め込む（パーツ）のテスト。
+画面は withdraw したまま（ウィンドウを出さない）。画面が無い環境ではスキップする。"""
+
+import textwrap
+import tkinter as tk
+
+import pytest
+
+from hougan import core, embed, errors, screen
+from hougan import ui as ui_module
+
+COUNTER = """
+    count = 0
+
+
+    def startup(ui):
+        ui.set("value", "0")
+
+
+    def on_plus(ui):
+        global count
+        count += 1
+        ui.set("value", str(count))
+        ui.emit("changed", count)
+
+
+    def reset(ui, to=0):
+        global count
+        count = to
+        ui.set("value", str(count))
+        return count
+
+
+    def shutdown(ui):
+        ui.parent.data.append(("shutdown", ui.part_id))
+"""
+MAIN = """
+    def startup(ui):
+        ui.data.append(("startup", sorted(ui.parts())))
+
+
+    def on_left_changed(ui, n):
+        ui.set("total", f"left {n}")
+
+
+    def on_right_changed(ui, n):
+        ui.set("total", f"right {n}")
+"""
+
+
+def write(folder, name, widgets, handlers=None, cols=10, rows=4):
+    doc = core.new_doc(title=name, cols=cols, rows=rows, cell=10)
+    doc["panel"]["widgets"] += widgets
+    core.save(folder / f"{name}.json", doc)
+    if handlers is not None:
+        (folder / f"{name}_handlers.py").write_text(textwrap.dedent(handlers), encoding="utf-8")
+    return str(folder / f"{name}.json")
+
+
+def w(wid, t, x, y, ww, h, **more):
+    return {"id": wid, "type": t, "text": "", "x": x, "y": y, "w": ww, "h": h, **more}
+
+
+class NoDialogs:
+    """本物のメッセージボックスの代わり。使われたら、画面に出さずに記録する"""
+
+    def __init__(self, shown):
+        self.shown = shown
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: self.shown.append((name, args))
+
+
+@pytest.fixture(autouse=True)
+def dialogs(monkeypatch):
+    """警告・エラーのダイアログを画面に出さず、記録する（終わりに、出ていないことを確かめる）"""
+    shown = []
+    monkeypatch.setattr(screen, "messagebox", NoDialogs(shown))
+    monkeypatch.setattr(ui_module, "messagebox", NoDialogs(shown))
+    monkeypatch.setattr(errors, "messagebox", NoDialogs(shown))
+    monkeypatch.setattr(errors, "report_error", lambda win, where, e: shown.append((where, e)))
+    yield shown
+    assert shown == [], f"ダイアログが出ました: {shown}"
+
+
+@pytest.fixture
+def app(make_root):
+    root = make_root()
+    root.withdraw()
+    yield root
+    try:
+        root.destroy()
+    except tk.TclError:
+        pass
+
+
+@pytest.fixture
+def made(app, tmp_path):
+    """カウンタ（parts/counter.json）を 2 つ埋め込んだ画面"""
+    (tmp_path / "parts").mkdir()
+    counter = [w("value", "display", 0, 0, 3, 1), w("plus", "button", 3, 0, 2, 1)]
+    write(tmp_path / "parts", "counter", counter, COUNTER, cols=5, rows=1)
+    path = write(tmp_path, "main", [
+        w("left", "panel", 0, 0, 6, 3, file="parts/counter.json"),
+        w("right", "panel", 6, 0, 6, 3, file="parts/counter.json"),
+        w("total", "display", 0, 3, 5, 1),
+    ], MAIN, cols=12)  # fmt: skip
+    log = []
+    ui = embed.frame(app, path, data=log)
+    return ui, log
+
+
+def test_parts_have_own_ids_and_handlers(made):
+    ui, log = made
+    left, right = ui.part("left"), ui.part("right")
+    assert log == [("startup", ["left", "right"])]  # パーツの startup のあとに、画面の startup
+    assert "value" not in ui.items and left.get("value") == "0"
+    left.items["plus"][1].invoke()
+    left.items["plus"][1].invoke()
+    right.items["plus"][1].invoke()
+    # 同じファイルでも、handlers のグローバル変数はパーツごとに別
+    assert (left.get("value"), right.get("value")) == ("2", "1")
+    assert ui.get("total") == "right 1"  # ui.emit("changed", 1) → on_right_changed(ui, 1)
+    assert right.call("reset", 5) == 5 and right.get("value") == "5"
+
+
+def test_closing_screen_closes_parts_first(made):
+    ui, log = made
+    ui.close()
+    assert log[1:] == [("shutdown", "left"), ("shutdown", "right")]
+    assert ui.part("left")._closed
+
+
+def test_part_close_closes_whole_screen(made):
+    ui, _ = made
+    ui.part("left").close()
+    assert ui._closed
+
+
+def test_part_errors(made):
+    ui, _ = made
+    with pytest.raises(KeyError, match="'nope'"):
+        ui.part("nope")
+    with pytest.raises(AttributeError, match="関数 nope"):
+        ui.part("left").call("nope")
+    with pytest.raises(RuntimeError, match="パーツ"):
+        ui.emit("x")
+
+
+def test_part_cell_follows_screen(app, tmp_path):
+    """パーツのマスの大きさは、埋め込む側の画面と同じ（パーツのファイルの cell は使わない）"""
+    part = core.new_doc(cols=4, rows=1, cell=50)
+    part["panel"]["widgets"].append(w("b", "button", 0, 0, 2, 1))
+    core.save(tmp_path / "p.json", part)
+    path = write(tmp_path, "main", [w("box", "panel", 0, 0, 5, 3, file="p.json")])
+    ui = embed.frame(app, path, scale=1)
+    assert ui.part("box")._cell == ui._cell == 10
+
+
+def test_validate_reads_part_files(tmp_path):
+    write(tmp_path, "inner", [w("a", "button", 0, 0, 1, 1)])  # 最小 2×1 より小さい
+    doc = core.new_doc(cols=10, rows=4)
+    doc["panel"]["widgets"] += [
+        w("ok", "panel", 0, 0, 3, 3, file="inner.json"),
+        w("lost", "panel", 3, 0, 3, 3, file="none.json"),
+        w("bad", "panel", 6, 0, 3, 3, file="inner.txt"),
+        w("btn", "button", 0, 3, 2, 1, file="inner.json"),
+    ]
+    path = tmp_path / "main.json"
+    core.save(path, doc)
+    problems = core.validate(core.load(path), str(path))
+    assert "inner.json: 'a' が最小サイズ 2x1 より小さいです" in problems
+    assert "'lost' のファイル none.json が見つかりません" in problems
+    assert any(p.startswith("'bad' のファイル 'inner.txt' は") for p in problems)
+    assert "'btn' にはファイル（file）を書けません（パネルだけ）" in problems
+    assert core.validate(core.load(path)) == [p for p in problems if "'bad'" in p or "'btn'" in p]
+
+
+def test_validate_finds_files_reading_each_other(tmp_path):
+    write(tmp_path, "a", [w("to_b", "panel", 0, 0, 3, 3, file="b.json")])
+    write(tmp_path, "b", [w("to_a", "panel", 0, 0, 3, 3, file="a.json")])
+    problems = core.validate(core.load(tmp_path / "a.json"), str(tmp_path / "a.json"))
+    assert problems == [
+        "b.json: 'to_a' のファイル a.json は、読み込んでいる途中のファイルをまた読み込みます"
+        "（読み合い）"
+    ]
+
+
+def test_part_panel_keeps_file_and_has_no_inner_panel(tmp_path):
+    path = write(tmp_path, "main", [w("box", "panel", 0, 0, 3, 3, file="p.json")])
+    doc = core.load(path)
+    box = doc["panel"]["widgets"][0]
+    core.fix_children(box)
+    assert "panel" not in box and core.child_panels(box) == []
+    assert core.is_part(box) and core.part_path(path, box) == str(tmp_path / "p.json")
+
+
+def test_check_handlers_accepts_emitted_names(tmp_path):
+    doc = core.new_doc(cols=10, rows=4)
+    doc["panel"]["widgets"].append(w("box", "panel", 0, 0, 3, 3, file="p.json"))
+    assert screen.check_handler_names(["on_box_changed", "on_box_anything"], doc) == []

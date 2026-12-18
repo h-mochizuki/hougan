@@ -429,7 +429,7 @@ class Editor:
 
     def on_double(self, ev):
         wd = model.hit(self.cur_panel(), *self.grid.pos(ev)[2:])
-        if wd and wd["type"] in ("panel", "tabs"):
+        if wd and core.has_inner(wd):
             self.sel_id = wd["id"]
             self.enter_selected()
 
@@ -607,7 +607,7 @@ class Editor:
 
     def enter_selected(self):
         wd = self.sel_widget()
-        if not wd or wd["type"] not in ("panel", "tabs"):
+        if not wd or not core.has_inner(wd):
             self.err("パネルかタブを選んでください")
             return
         idx = 0
@@ -771,7 +771,7 @@ class Editor:
 
     def apply_inner(self):
         wd = self.sel_widget()
-        if not wd or wd["type"] not in ("panel", "tabs"):
+        if not wd or not core.has_inner(wd):
             return self.err("パネルかタブを選んでください")
         try:
             cols, rows = int(self.vars["icols"].get()), int(self.vars["irows"].get())
@@ -1009,10 +1009,10 @@ class Editor:
         self.path = path
         self.reset_state()
         self.warn_problems("このファイルには問題があります:")
-        self.warned = core.validate(self.doc)
+        self.warned = core.validate(self.doc, self.path)
 
     def warn_problems(self, title, problems=None):
-        problems = core.validate(self.doc) if problems is None else problems
+        problems = core.validate(self.doc, self.path) if problems is None else problems
         if problems:
             more = f"\n（ほか {len(problems) - 8} 件）" if len(problems) > 8 else ""
             self.err(title + "\n" + "\n".join(problems[:8]) + more)
@@ -1020,7 +1020,7 @@ class Editor:
     def save_problems(self):
         """保存したレイアウトの問題（id の重複など）と、handlers ファイルの呼ばれない on_<id>"""
         handlers = core.handlers_path(self.path)
-        return core.validate(self.doc) + screen.check_handlers_file(handlers, self.doc)
+        return core.validate(self.doc, self.path) + screen.check_handlers_file(handlers, self.doc)
 
     def save(self):
         """保存する。問題があれば知らせる（保存はする）。

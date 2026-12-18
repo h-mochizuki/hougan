@@ -119,8 +119,9 @@ class _Build:
         path = self.ui.layout_path
         return os.path.dirname(os.path.abspath(path)) if path else None
 
-    def sub_area(self, master, sub):
-        """入れ子の方眼 sub（パネル・タブの中）を、スクロールできる場所に組み立てる"""
+    def sub_area(self, master, sub, build=True):
+        """入れ子の方眼 sub（パネル・タブの中）を、スクロールできる場所に組み立てる
+        （build=False なら場所だけ作る。埋め込むパーツは、あとで screen がこの中に作る）"""
         cell = self.cell
         sa = ScrollArea(
             master,
@@ -130,7 +131,8 @@ class _Build:
             _reach(sub, cell),
             PAD,
         )
-        build_panel(sa.inner, sub, cell, self.ui, self.handlers)
+        if build:
+            build_panel(sa.inner, sub, cell, self.ui, self.handlers)
         return sa
 
 
@@ -367,6 +369,18 @@ def _make_panel(b):
     else:
         w = tk.Frame(b.parent, relief="groove", borderwidth=2)
     w.pack_propagate(False)
+    if core.is_part(b.wd):  # 別のファイルのレイアウトを、小さな画面（パーツ）として埋め込む
+        path = core.part_path(b.ui.layout_path, b.wd)
+        try:
+            part = core.load(path)
+        except Exception as e:  # noqa: BLE001  読めなければ、枠の中にそう書いておく
+            text = f"{b.wd['file']} を読めません:\n{e}"
+            tk.Label(w, text=text, fg="#b00", justify="left").pack(fill="both", expand=True)
+            return _Made(w)
+        area = b.sub_area(w, part["panel"], build=False)
+        area.pack(fill="both", expand=True)
+        b.ui._parts_pending.append((b.id, area.inner, path))
+        return _Made(w)
     b.sub_area(w, b.wd["panel"]).pack(fill="both", expand=True)
     return _Made(w)
 

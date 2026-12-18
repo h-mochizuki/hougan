@@ -83,7 +83,10 @@ def check_handler_names(names, doc):
     menu_ids = {e["id"] for e in menu.menu_items(doc) if isinstance(e.get("id"), str)}
     ids = list(types) + sorted(menu_ids - set(types))
     problems = menu.check_key_handlers(names, doc, set(ids))
+    part_ids = [wd["id"] for wd in core.all_widgets(doc["panel"]) if core.is_part(wd)]
     for name in sorted(set(names)):
+        if any(name.startswith(f"on_{pid}_") for pid in part_ids):
+            continue  # パーツの ui.emit("名前") で呼ばれる on_<パネルのid>_<名前>
         if name.startswith(menu.HANDLER_PREFIX) and name[len("on_") :] not in ids:
             continue  # on_key_<キー>（check_key_handlers で調べた）
         if name.startswith("build_"):
@@ -178,20 +181,27 @@ def open_window(
     master=None,
     frame=False,
     scale=None,
+    owner=None,
+    part_id=None,
 ):
     """画面を開いて、その UI を返す。
       parent あり: parent の画面から開く画面（tk.Toplevel）
       master あり: 既存の tkinter アプリの master に、frame=True なら埋め込む（tk.Frame）、
                    frame=False なら別ウィンドウ（tk.Toplevel）で開く
       どちらも無し: メイン画面（tk.Tk）
+      owner あり: owner の画面のパネル part_id に埋め込むパーツ（master の中の tk.Frame）
     scale: 1 マスの大きさにかける倍率。None なら自動（cell_size を参照）。
-           parent から開く画面は、省略すると parent と同じ指定になる。
+           parent から開く画面・owner に埋め込むパーツは、省略すると同じ指定になる。
     レイアウトが読めなければ例外（画面は作らない）。"""
     doc = core.load(layout_path)
-    if scale is None and parent is not None:
-        scale = parent._scale
+    if scale is None and (parent or owner) is not None:
+        scale = (parent or owner)._scale
 
-    if parent is not None:
+    if owner is not None:
+        win = tk.Frame(master)  # パーツ: パネルの中に埋め込む
+        win.place(x=0, y=0, relwidth=1, relheight=1)
+        parent = owner
+    elif parent is not None:
         win = tk.Toplevel(parent.root)
     elif master is not None:
         # 既存のアプリのエラーの知らせ方（report_callback_exception）には手を付けない
@@ -210,6 +220,8 @@ def open_window(
         handlers = None  # 動作なしで画面だけ出す
 
     cell, p = cell_size(win, doc, scale), doc["panel"]
+    if owner is not None:
+        cell = owner._cell  # パーツは、埋め込む側の画面と同じマスの大きさで並べる
     W, H = p["cols"] * cell, p["rows"] * cell
     if isinstance(win, tk.Frame):
         win.configure(width=W, height=H)  # 置く場所（pack / grid / place）は呼んだ側が決める
@@ -222,7 +234,12 @@ def open_window(
         if grow_x or grow_y:
             win.minsize(W, H)
     ui = UI(win, layout_path=layout_path, data=data, parent=parent)
+    ui._handlers = handlers
+    if owner is not None:
+        ui.part_id = part_id
+        owner._parts[part_id] = ui
     ui._scale = scale  # この画面から開く画面にも同じ倍率の指定を引き継ぐ
+    ui._cell = cell  # 画面の 1 マスの px（埋め込むパーツも、この大きさで並べる）
     ui.scale = cell / doc["cell"]
     asked = doc.get("confirm_close")  # 閉じるときの確認（true か、確認の文）。startup で変えられる
     if isinstance(asked, str) and asked.strip():
@@ -241,6 +258,13 @@ def open_window(
     checks.setup(ui, doc)  # 入力チェックの決まりを付ける
     tips.setup(ui, doc)  # ツールチップ（説明と、入力チェックの理由）
     ui._run_builders()  # 自由枠の中身を作る
+    # 埋め込むパネルのパーツを作る（パーツの startup は、この画面の startup より先に呼ばれる）
+    pending, ui._parts_pending = ui._parts_pending, []
+    for pid, container, path in pending:
+        try:
+            open_window(path, master=container, frame=True, owner=ui, part_id=pid)
+        except Exception as e:
+            errors.report_error(win, f"パネル '{pid}' に埋め込むレイアウト", e)
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
     problems = core.validate(doc) + check_handlers(handlers, doc)
