@@ -72,6 +72,7 @@ from editor_menu_panel import (  # noqa: F401  画面の動作（on_<id>）と�
     on_embed_part,
     on_fit_part,
     on_inline_part,
+    on_new_part,
     on_open_part,
     on_part_data,
     on_split_part,

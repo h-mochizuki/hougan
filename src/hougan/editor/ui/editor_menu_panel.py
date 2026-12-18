@@ -87,6 +87,26 @@ def offer_move_handlers(ui, part_path):
     say(ui, f"動作 {len(plan['funcs'])} 個を {plan['to_name']} に移しました")
 
 
+def on_new_part(ui):
+    """選んでいるパネルに、空のレイアウトのファイルを作って埋め込む（今の中身は消える）"""
+    state = ui.edit_state
+    wd, problem = state.part_panel()
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    if not state.path and not save(ui):  # ファイルの場所は、この画面からの相対パスで書く
+        return
+    inner = [] if core.is_part(wd) else wd["panel"]["widgets"]
+    if inner and not ui.confirm(
+        f"パネルの中の部品 {len(inner)} 個は消えます（残すなら「中身を別のファイルに分ける...」）。"
+        "新しいパーツを作りますか？"
+    ):
+        return
+    path = ui.ask_save_file("新しいパーツのファイル", LAYOUT_TYPES, ".json")
+    if path:
+        finish_part(ui, *state.new_part(path))
+
+
 def on_embed_part(ui):
     """選んでいるパネルに、レイアウトのファイルを埋め込む（今の中身は消える）"""
     state = ui.edit_state

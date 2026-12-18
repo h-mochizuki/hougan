@@ -35,7 +35,7 @@ def refresh(ui):
     part = panel is not None and core.is_part(panel)
     (ui.enable if part else ui.disable)(["open_part", "inline_part", "part_data", "fit_part"])
     (ui.enable if panel is not None and not part else ui.disable)("split_part")
-    (ui.enable if panel is not None else ui.disable)("embed_part")
+    (ui.enable if panel is not None else ui.disable)(["embed_part", "new_part"])
     ui.set("crumb", "  >  ".join(state.crumbs))
     (ui.enable if state.stack else ui.disable)("go_up")
     ui.set_title(state.title())

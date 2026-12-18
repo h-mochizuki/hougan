@@ -54,6 +54,41 @@ class PartFilesMixin:
             f"中身を {name} に分けました。中の部品の動作は {stem}_handlers.py に書きます",
         )
 
+    def new_part(self, path):
+        """選んでいるパネルに、ファイル path の空のレイアウトを作って埋め込む（今の中身は消える）。
+        方眼は、パネルにちょうど入る大きさ（core.part_room）。handlers（<名前>_handlers.py）が
+        無ければ、説明だけのものを作る。(問題の文, 下の欄に出す文) を返す（どちらかは None）。
+        保存してから呼ぶ"""
+        wd, problem = self.part_panel()
+        if problem:
+            return problem, None
+        name = os.path.basename(path)
+        if os.path.exists(path):
+            return (
+                f"{name} はもうあります。あるファイルは「ファイルを埋め込む...」で埋め込めます",
+                None,
+            )
+        cols, rows = core.part_room(wd)
+        title = wd.get("text", "").strip() or wd["id"]
+        core.save(path, core.new_doc(title=title, cols=cols, rows=rows, cell=self.doc["cell"]))
+        handlers = core.handlers_path(path)
+        made = not os.path.exists(handlers)
+        if made:
+            stem = os.path.splitext(name)[0]
+            with open(handlers, "w", encoding="utf-8") as f:
+                f.write(core.handlers_header(stem))
+        self.will_change()
+        wd = self.widget()
+        wd["file"] = self._relative(path)
+        wd.pop("data", None)  # 前に埋め込んでいたファイルに渡す値は、新しいパーツには使わない
+        core.fix_children(wd)
+        h_name = os.path.basename(handlers)
+        return None, (
+            f"空のパーツ {name}（{cols}x{rows} マス）を作って埋め込みました"
+            + (f"（動作は {h_name}）" if made else f"（動作は、もとからある {h_name} を使います）")
+            + "。ダブルクリックで開いて、部品を置けます"
+        )
+
     def move_plan(self, part_path):
         """分けたファイル part_path の部品の動作を、この画面の handlers から移す計画。
         移すものが無ければ None。あれば move_handlers.plan の辞書に、

@@ -506,6 +506,48 @@ def test_split_embed_and_inline_part(editor, alerts, tmp_path, monkeypatch):
     assert alerts == []
 
 
+def test_new_part_makes_an_empty_layout_that_fits(editor, alerts, tmp_path, monkeypatch):
+    """新しいパーツを作って埋め込む: パネルにちょうど入る空のレイアウトと、handlers を作る"""
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 0, 0)  # パネル box（6x4、見出し「枠」、中にボタン inner）
+    assert ui.is_enabled("new_part")
+    asked = []
+    monkeypatch.setattr(ui, "confirm", lambda text, *a, **k: asked.append(text) or True)
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "card.json"))
+    h.on_new_part(ui)
+    assert "部品 1 個は消えます" in asked[0]
+    box = h.model.find(h.state.panel(), "box")
+    assert box["file"] == "card.json" and "panel" not in box
+    part = core.load(tmp_path / "card.json")
+    assert (part["title"], part["panel"]["cols"], part["panel"]["rows"]) == ("枠", 6, 3)
+    assert part["panel"]["widgets"] == [] and part["cell"] == h.state.doc["cell"]
+    handlers = (tmp_path / "card_handlers.py").read_text(encoding="utf-8")
+    assert handlers.startswith('"""card.json 用の動作')
+    assert "空のパーツ card.json（6x3 マス）を作って埋め込みました" in ui.get("status")
+    assert h.state.problems() == []  # 大きさの警告も出ない
+    h.on_undo(ui)
+    assert "file" not in h.model.find(h.state.panel(), "box")
+    assert alerts == []
+
+
+def test_new_part_keeps_existing_files(editor, alerts, tmp_path, monkeypatch):
+    """同じ名前のレイアウトがあれば作らない。handlers だけあれば、書き換えずに使う"""
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 0, 0)
+    monkeypatch.setattr(ui, "confirm", lambda *a, **k: True)
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "t.json"))
+    h.on_new_part(ui)  # 編集中のファイル（もうある）
+    assert "t.json はもうあります" in alerts[0]
+    assert "file" not in h.model.find(h.state.panel(), "box")
+    (tmp_path / "card_handlers.py").write_text("def on_x(ui):\n    pass\n", encoding="utf-8")
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "card.json"))
+    h.on_new_part(ui)
+    assert (tmp_path / "card_handlers.py").read_text(encoding="utf-8").startswith("def on_x")
+    assert "もとからある card_handlers.py を使います" in ui.get("status")
+
+
 def test_check_all_looks_into_part_files(editor, alerts, tmp_path):
     """「問題を調べる」は、埋め込んだファイルの中と、その handlers まで調べる"""
     ui, h = editor
@@ -650,7 +692,7 @@ def test_part_menu_needs_a_panel(editor, alerts, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
     click(ui, h, 9, 0)  # ボタン
-    assert not any(ui.is_enabled(i) for i in ("open_part", "split_part", "embed_part"))
+    assert not any(ui.is_enabled(i) for i in ("open_part", "split_part", "embed_part", "new_part"))
     h.on_split_part(ui)
     assert alerts == ["パネルを 1 つ選んでください"]
 
