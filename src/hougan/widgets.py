@@ -1147,6 +1147,8 @@ class CanvasArea:
             opts = {}
             if "width" in base:
                 opts["width"] = base["width"] * scale
+            if base.get("dash"):
+                opts["dash"] = self._tk_dash(base["dash"])
             if "size" in base:
                 opts["font"] = self._font(base["size"])
             if opts:
@@ -1162,35 +1164,73 @@ class CanvasArea:
             return ()
         return (tag,) if isinstance(tag, str) else tuple(tag)
 
-    def line(self, *xy, color="black", width=2, tag=None):
-        """線を引く。xy は x0, y0, x1, y1（さらに点を続けると折れ線）"""
+    DASH = (4, 3)  # dash=True のときの破線（線の長さ, すき間の長さ。px）
+
+    @classmethod
+    def _dash(cls, dash):
+        """dash（None・False なら実線、True なら DASH、(線, すき間, ...) の長さ）を、
+        長さの組にする（実線は ()）"""
+        if dash is None or dash is False:
+            return ()
+        if dash is True:
+            return cls.DASH
+        if isinstance(dash, (str, bytes)) or not hasattr(dash, "__iter__"):
+            raise TypeError(
+                "dash は True か、(線の長さ, すき間の長さ) のような数の組で書いてください: "
+                + repr(dash)
+            )
+        dash = tuple(dash)
+        if (
+            not dash
+            or len(dash) % 2
+            or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v <= 255
+                for v in dash
+            )
+        ):
+            raise ValueError(
+                "dash は、(線の長さ, すき間の長さ) を繰り返した 1〜255 の数の組で書いてください"
+                f"（(4, 3) や (6, 2, 2, 2) など）: {dash!r}"
+            )
+        return dash
+
+    def _tk_dash(self, dash):
+        """破線の長さの組を、いまの倍率の Tk の dash にする（実線は ""）"""
+        return tuple(min(255, max(1, round(v * self._z))) for v in dash) if dash else ""
+
+    def line(self, *xy, color="black", width=2, dash=None, tag=None):
+        """線を引く。xy は x0, y0, x1, y1（さらに点を続けると折れ線）。
+        dash=True で破線（(線の長さ, すき間の長さ) の px でも書ける）"""
+        dash = self._dash(dash)
         item = self.tk.create_line(
             *(v * self._z for v in xy),
             fill=color,
             width=width * self._z,
-            capstyle="round",
+            dash=self._tk_dash(dash),
+            capstyle="butt" if dash else "round",  # 丸いと、すき間が埋まる
             joinstyle="round",
             tags=self._tags(tag),
         )
-        return self._remember(item, width=width)
+        return self._remember(item, width=width, dash=dash)
 
-    def rect(self, x0, y0, x1, y1, color="black", fill="", width=1, tag=None):
-        """四角を描く（fill に色を書くと中を塗る）"""
-        z = self._z
+    def rect(self, x0, y0, x1, y1, color="black", fill="", width=1, dash=None, tag=None):
+        """四角を描く（fill に色を書くと中を塗る。dash=True で枠を破線に）"""
+        z, dash = self._z, self._dash(dash)
         item = self.tk.create_rectangle(
             x0 * z, y0 * z, x1 * z, y1 * z, outline=color, fill=fill, width=width * z,
-            tags=self._tags(tag),
+            dash=self._tk_dash(dash), tags=self._tags(tag),
         )  # fmt: skip
-        return self._remember(item, width=width)
+        return self._remember(item, width=width, dash=dash)
 
-    def oval(self, x0, y0, x1, y1, color="black", fill="", width=1, tag=None):
-        """(x0, y0)〜(x1, y1) の四角に収まる丸を描く（fill に色を書くと中を塗る）"""
-        z = self._z
+    def oval(self, x0, y0, x1, y1, color="black", fill="", width=1, dash=None, tag=None):
+        """(x0, y0)〜(x1, y1) の四角に収まる丸を描く
+        （fill に色を書くと中を塗る。dash=True で枠を破線に）"""
+        z, dash = self._z, self._dash(dash)
         item = self.tk.create_oval(
             x0 * z, y0 * z, x1 * z, y1 * z, outline=color, fill=fill, width=width * z,
-            tags=self._tags(tag),
+            dash=self._tk_dash(dash), tags=self._tags(tag),
         )  # fmt: skip
-        return self._remember(item, width=width)
+        return self._remember(item, width=width, dash=dash)
 
     def text(self, x, y, text, color="black", size=None, anchor="nw", tag=None):
         """文字を書く。(x, y) は anchor の位置（"nw" なら左上、"center" なら真ん中）"""
@@ -1241,8 +1281,11 @@ class CanvasArea:
         t = self.tk.type(item)
         return self.KINDS.get(t, t) if t else None
 
-    def change(self, item, color=None, fill=None, width=None, text=None, size=None):
-        """描いたもの item の色・塗り・太さ・文字・文字の大きさを変える（書いたものだけ変える）"""
+    def change(self, item, color=None, fill=None, width=None, text=None, size=None, dash=None):
+        """描いたもの item の色・塗り・太さ・文字・文字の大きさ・破線を変える
+        （書いたものだけ変える。破線をやめて実線にするときは dash=False）"""
+        if dash is not None:
+            dash = self._dash(dash)
         for i in self.tk.find_withtag(item):
             k = self.kind(i)
             opts = {}
@@ -1255,6 +1298,11 @@ class CanvasArea:
             if width is not None and k in ("line", "rect", "oval"):
                 opts["width"] = width * self._z
                 self._remember(i, width=width)
+            if dash is not None and k in ("line", "rect", "oval"):
+                opts["dash"] = self._tk_dash(dash)
+                if k == "line":
+                    opts["capstyle"] = "butt" if dash else "round"
+                self._remember(i, dash=dash)
             if text is not None and k == "text":
                 opts["text"] = str(text)
             if size is not None and k == "text":
@@ -1269,10 +1317,16 @@ class CanvasArea:
         get = lambda o: self.tk.itemcget(item, o)  # noqa: E731
         base = self._base.get(self.tk.find_withtag(item)[0], {}) if self.items(item) else {}
         width = base.get("width", float(get("width") or 0) / self._z) if k != "text" else None
+        dash = base.get("dash") or False
         if k in ("rect", "oval"):
-            return {"color": get("outline"), "fill": get("fill"), "width": float(width)}
+            return {
+                "color": get("outline"),
+                "fill": get("fill"),
+                "width": float(width),
+                "dash": dash,
+            }
         if k == "line":
-            return {"color": get("fill"), "width": float(width)}
+            return {"color": get("fill"), "width": float(width), "dash": dash}
         if k == "text":
             size = base.get("size") or round(
                 abs(tkfont.Font(root=self.tk, font=get("font")).actual("size")) / self._z

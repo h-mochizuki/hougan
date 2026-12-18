@@ -260,9 +260,58 @@ def test_change_and_style(root):
     cv.change(r, color="red", fill="blue", width=3)
     cv.change(t, color="green", text="い", size=20)
     cv.change(line, color="red", fill="blue")  # 線に fill は無いので変えない
-    assert cv.style(r) == {"color": "red", "fill": "blue", "width": 3.0}
+    assert cv.style(r) == {"color": "red", "fill": "blue", "width": 3.0, "dash": False}
     assert cv.style(t) == {"color": "green", "text": "い", "size": 20}
-    assert cv.style(line) == {"color": "red", "width": 2.0}
+    assert cv.style(line) == {"color": "red", "width": 2.0, "dash": False}
+
+
+def test_dash(root):
+    cv = build(root, panel_of()).canvas("cv")
+    line = cv.line(0, 0, 50, 0, dash=True)
+    box = cv.rect(0, 0, 10, 10, dash=(6, 2, 2, 2))
+    ring = cv.oval(0, 0, 10, 10)
+    assert cv.style(line)["dash"] == (4, 3)  # True は (4, 3)
+    assert cv.style(box)["dash"] == (6, 2, 2, 2)
+    assert cv.style(ring)["dash"] is False
+    assert cv.tk.itemcget(line, "capstyle") == "butt"  # 丸い端だと、すき間が埋まる
+    assert str(cv.tk.itemcget(ring, "dash")) == ""
+    cv.change(ring, dash=True)
+    cv.change(line, dash=False)  # 実線に戻す
+    assert cv.style(ring)["dash"] == (4, 3)
+    assert cv.style(line)["dash"] is False
+    assert cv.tk.itemcget(line, "capstyle") == "round"
+    cv.change(box, color="red")  # dash を書かなければ、破線のまま
+    assert cv.style(box)["dash"] == (6, 2, 2, 2)
+
+
+def test_dash_follows_zoom(root):
+    cv = build(root, panel_of()).canvas("cv")
+    box = cv.rect(0, 0, 10, 10, dash=(4, 3))
+    cv.set_zoom(2)
+    assert [int(v) for v in cv.tk.itemcget(box, "dash").split()] == [8, 6]
+    assert cv.style(box)["dash"] == (4, 3)  # style は等倍の長さ
+    cv.set_zoom(0.1)
+    assert [int(v) for v in cv.tk.itemcget(box, "dash").split()] == [1, 1]  # 1 より短くしない
+    late = cv.line(0, 0, 10, 0, dash=(10, 5))  # 拡大中に描いたものも倍率に合う
+    assert [int(v) for v in cv.tk.itemcget(late, "dash").split()] == [1, 1]
+
+
+@pytest.mark.parametrize(
+    ("dash", "error"),
+    [
+        ("-", TypeError),
+        (3, TypeError),
+        ((), ValueError),
+        ((4,), ValueError),
+        ((4, 0), ValueError),
+        ((4, 300), ValueError),
+        ((True, 2), ValueError),
+    ],
+)
+def test_bad_dash(root, dash, error):
+    cv = build(root, panel_of()).canvas("cv")
+    with pytest.raises(error, match="dash は"):
+        cv.line(0, 0, 10, 0, dash=dash)
 
 
 def test_tags(root):
