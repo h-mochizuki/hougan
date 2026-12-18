@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -24,6 +25,16 @@ def test_edit_with_and_without_layout(called):
     cli.main(["edit", "screen.json"])
     cli.main(["edit"])
     assert called == [("edit", "screen.json"), ("edit", None)]
+
+
+def test_edit_new_opens_the_editor_made_with_hougan(monkeypatch, tmp_path):
+    got = []
+    monkeypatch.setattr(runner, "run", lambda path, data=None: got.append((path, data)))
+    cli.main(["edit", "--new"])
+    cli.main(["edit", "screen.json", "--new"])
+    assert [path for path, _ in got] == [editor.NEW_EDITOR] * 2
+    assert got[0][1] == {"path": None}
+    assert got[1][1]["path"] == str(Path("screen.json").resolve())  # 開くレイアウト
 
 
 def test_run_with_handlers(called):

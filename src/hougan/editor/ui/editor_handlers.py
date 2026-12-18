@@ -22,11 +22,15 @@ state = EditState()
 def startup(ui):
     for key, (dx, dy) in ARROWS.items():  # 矢印キーで、選んでいる部品を 1 マス動かす
         ui.bind_key("grid", key, lambda ui, dx=dx, dy=dy: nudge(ui, dx, dy))
+    ui.bind_key("grid", "Escape", clear_selection)
     state.new()
     ui.set_items("palette", state.palette_names())
     ui.select_index("palette", 0)
     ui.set("status", START_MESSAGE)
     refresh(ui)
+    path = (ui.data or {}).get("path")  # hougan edit --new レイアウト.json で開いたとき
+    if path:
+        load_path(ui, path)
 
 
 MENU_EXAMPLE = (
@@ -36,6 +40,18 @@ MENU_EXAMPLE = (
 POPUP_EXAMPLE = "例:\nshape_menu\n  塗る = paint\n  手前へ = front\n  -\n  消す = remove"
 PASTE_NOTE = "（Ctrl+V で貼り付け。別のパネルやタブ、別に開いたエディタにも貼れます）"
 ARROWS = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}
+
+
+def clear_selection(ui):
+    """Esc: 選択を外す"""
+    state.selection = []
+    refresh(ui)
+    say(ui, START_MESSAGE)
+
+
+def on_key_ctrl_shift_z(ui):
+    """Ctrl+Shift+Z でも、やり直す（Ctrl+Y と同じ）"""
+    on_redo(ui)
 
 
 def nudge(ui, dx, dy):
@@ -351,8 +367,12 @@ def on_open(ui):
     if not confirm_discard(ui):
         return
     path = ui.ask_open_file(filetypes=[("レイアウト", "*.json"), ("すべて", "*")])
-    if not path:
-        return
+    if path:
+        load_path(ui, path)
+
+
+def load_path(ui, path):
+    """レイアウト path を開く。開けなければ知らせる。問題があれば知らせる（開きはする）"""
     try:
         problems = state.load(path)
     except Exception as e:  # noqa: BLE001

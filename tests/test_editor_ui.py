@@ -59,6 +59,15 @@ def editor(root, tmp_path):
     return ui, h
 
 
+def test_opens_the_layout_given_in_data(root, tmp_path, editor):
+    """hougan edit --new レイアウト.json: 起動したときに、渡されたレイアウトを開く"""
+    ui, h = editor
+    ui.data = {"path": str(tmp_path / "t.json")}
+    h.startup(ui)
+    assert drawn_ids(ui) == ["box", "ok", "tbl"]
+    assert ui.root.title() == "方眼GUIエディタ - t.json"
+
+
 def open_sample(ui, h, tmp_path, monkeypatch):
     monkeypatch.setattr(ui, "ask_open_file", lambda **k: str(tmp_path / "t.json"))
     h.on_open(ui)
@@ -648,6 +657,18 @@ def test_write_handlers(editor, alerts, tmp_path, monkeypatch):
     assert "on_tbl" in ui.get("status") and "on_ok" not in ui.get("status")
     src = (tmp_path / "t_handlers.py").read_text(encoding="utf-8")
     assert "def on_ok(ui):" in src and "def on_inner(ui):" in src
+
+
+def test_escape_and_ctrl_shift_z(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 0)
+    h.clear_selection(ui)  # Esc
+    assert h.state.selection == [] and ui.get("prop_id") == ""
+    drag(ui, h, (9, 0), (9, 8))
+    h.on_undo(ui)
+    h.on_key_ctrl_shift_z(ui)  # やり直す
+    assert rect_of(h, "ok")[1] == 8
 
 
 def test_zoom(editor):
