@@ -1,14 +1,12 @@
 """入力チェック（hougan.checks と ui.check）のテスト。
 ダイアログはすべて差し替える。画面は withdraw したまま（ウィンドウを出さない）。"""
 
-import shutil
 from pathlib import Path
 
 import pytest
 
 from hougan import checks, core, screen
 from hougan import ui as ui_module
-from hougan.editor import app as editor
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -278,42 +276,6 @@ def test_set_check(ui):
         ui.set_check("free", kind="date")
     with pytest.raises(KeyError):
         ui.check_errors("nothing")
-
-
-# ---------------------------------------------------------------- エディタ
-@pytest.fixture
-def ed(tmp_path, monkeypatch, make_root):
-    r = make_root()
-    r.withdraw()
-    warnings = []
-    monkeypatch.setattr(editor.messagebox, "showwarning", lambda t, m, **k: warnings.append(m))
-    layout = tmp_path / "settings.json"
-    shutil.copy(EXAMPLES / "screens" / "windows" / "settings.json", layout)
-    e = editor.Editor(r, str(layout))
-    e.warnings = warnings
-    yield e
-    r.destroy()
-
-
-def test_editor_apply_check(ed):
-    ed.sel_id = "name"
-    form = checks.rules_to_form(None) | {"required": True, "max_len": "10"}
-    assert ed.apply_check(form) is None
-    assert ed.sel_widget()["check"] == {"required": True, "max_len": 10}
-    assert "最小値" in ed.apply_check(form | {"min": "1"})  # 誤りは知らせて、変えない
-    assert ed.sel_widget()["check"] == {"required": True, "max_len": 10}
-    assert ed.apply_check(None) is None
-    assert "check" not in ed.sel_widget()
-    ed.undo()
-    assert ed.sel_widget()["check"] == {"required": True, "max_len": 10}
-
-
-def test_editor_check_only_for_input_widgets(ed):
-    ed.sel_id = "ok"
-    ed.edit_check()
-    assert ed.warnings == [
-        "入力チェックを付けられるのは、入力欄・複数行入力・選択肢・数値入力だけです"
-    ]
 
 
 # ------------------------------- サンプル（examples/screens/windows/settings.json）

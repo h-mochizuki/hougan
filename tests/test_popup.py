@@ -2,7 +2,6 @@
 画面は withdraw したまま（ウィンドウを出さない）。
 メニューを本当に出すと画面に出るので、tk.Menu.tk_popup は差し替えて、呼ばれたことだけ確かめる。"""
 
-import shutil
 import tkinter as tk
 import types
 from pathlib import Path
@@ -11,7 +10,6 @@ import pytest
 
 from hougan import core, menu, screen
 from hougan import errors as error_mod
-from hougan.editor import app as editor
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -222,35 +220,3 @@ def test_popup_errors(root, tmp_path, shown):
     with pytest.raises(TypeError, match="右クリックメニューだけ"):
         ui.popup("board")
     assert shown == []
-
-
-# ---------------------------------------------------------------- エディタ
-@pytest.fixture
-def ed(tmp_path, monkeypatch, make_root):
-    r = make_root()
-    r.withdraw()
-    monkeypatch.setattr(editor.messagebox, "showwarning", lambda *a, **k: None)
-    layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
-    e = editor.Editor(r, str(layout))
-    yield e
-    r.destroy()
-
-
-def test_editor_apply_popups_text(ed):
-    assert ed.apply_popups_text(TEXT) is None
-    assert ed.doc["popups"] == POPUPS
-    assert "右クリックメニューを変えました（1 個）" in ed.msg.get()
-    ed.undo()
-    assert "popups" not in ed.doc
-    ed.redo()
-    assert ed.apply_popups_text("") is None  # 空にすると popups ごと消す
-    assert "popups" not in ed.doc
-
-
-def test_editor_apply_popups_text_errors(ed):
-    assert "2 行目" in ed.apply_popups_text("m\n  塗る")
-    some_id = next(core.all_widgets(ed.doc["panel"]))["id"]
-    assert "重複" in ed.apply_popups_text(f"{some_id}\n  塗る = paint_it")
-    assert "重複" in ed.apply_popups_text(f"m\n  塗る = {some_id}")
-    assert "popups" not in ed.doc  # 誤りがあれば変えない

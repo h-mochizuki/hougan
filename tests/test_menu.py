@@ -3,7 +3,6 @@
 画面が無い環境では、画面を使うテストはスキップする。"""
 
 import re
-import shutil
 import tkinter as tk
 import types
 from pathlib import Path
@@ -11,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from hougan import core, menu, screen
-from hougan.editor import app as editor
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -385,43 +383,6 @@ def test_frame_has_no_menubar(root, tmp_path):
     core.save(str(layout), doc_with())
     ui = screen.open_window(str(layout), master=root, frame=True)
     assert ui._menubar is None and "open" not in ui.items
-
-
-# ---------------------------------------------------------------- エディタ
-@pytest.fixture
-def ed(tmp_path, monkeypatch, make_root):
-    root = make_root()
-    root.withdraw()
-    monkeypatch.setattr(editor.messagebox, "showwarning", lambda *a, **k: None)
-    layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
-    e = editor.Editor(root, str(layout))
-    yield e
-    root.destroy()
-
-
-def test_editor_apply_menu_text(ed):
-    assert ed.apply_menu_text(TEXT) is None
-    assert ed.doc["menu"] == MENU
-    ed.undo()
-    assert "menu" not in ed.doc
-    ed.redo()
-    assert ed.apply_menu_text("") is None  # 空にすると menu ごと消す
-    assert "menu" not in ed.doc
-
-
-def test_editor_apply_menu_text_errors(ed):
-    assert "2 行目" in ed.apply_menu_text("ファイル\n  開く")
-    some_id = next(core.all_widgets(ed.doc["panel"]))["id"]
-    assert "重複" in ed.apply_menu_text(f"ファイル\n  開く = {some_id}")
-    assert "menu" not in ed.doc  # 誤りがあれば変えない
-
-
-def test_editor_write_all_handlers_includes_menu(ed):
-    ed.apply_menu_text(TEXT)
-    ed.write_handlers(every=True)
-    src = Path(core.handlers_path(ed.path)).read_text(encoding="utf-8")
-    assert "def on_open(ui):" in src and "def on_wrap(ui):" in src
 
 
 @pytest.mark.window

@@ -1,14 +1,12 @@
 """ツールチップ（hougan.tips と ui.set_tip）のテスト。
 ツールチップのウィンドウを作る所は差し替える（画面に出さない）。最後のテストだけ、本物のウィンドウを出す。"""
 
-import shutil
 from pathlib import Path
 
 import pytest
 
 from hougan import core, screen, tips
 from hougan import ui as ui_module
-from hougan.editor import app as editor
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -154,47 +152,6 @@ def test_set_check_prepares_tip(ui):
     ui.set_check("free", required=True)  # 入力チェックを付けたら、理由を出せるように用意する
     ui.check(alert=False)
     assert ui._tips["free"].message() == [("error", "「free」を入力してください")]
-
-
-# ---------------------------------------------------------------- エディタ
-@pytest.fixture
-def ed(tmp_path, monkeypatch, make_root):
-    r = make_root()
-    r.withdraw()
-    warnings = []
-    monkeypatch.setattr(editor.messagebox, "showwarning", lambda t, m, **k: warnings.append(m))
-    layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
-    e = editor.Editor(r, str(layout))
-    e.warnings = warnings
-    yield e
-    r.destroy()
-
-
-def test_editor_tip_field(ed):
-    ed.sel_id = "greet"
-    ed.update_props()
-    assert ed.vars["tip"].get().startswith("左の名前であいさつします")  # サンプルの説明
-    ed.vars["tip"].set(" 名前を入れてから押します ")
-    ed.apply_props()
-    assert ed.sel_widget()["tip"] == "名前を入れてから押します"
-    ed.update_props()
-    assert ed.vars["tip"].get() == "名前を入れてから押します"
-    ed.vars["tip"].set("")
-    ed.apply_props()
-    assert "tip" not in ed.sel_widget()
-    ed.undo()
-    assert ed.sel_widget()["tip"] == "名前を入れてから押します"
-
-
-def test_editor_no_tip_on_panel(ed):
-    panel = next(w for w in core.all_widgets(ed.doc["panel"]) if w["type"] in ("panel", "tabs"))
-    ed.sel_id = panel["id"]
-    ed.update_props()
-    ed.vars["tip"].set("説明")
-    ed.apply_props()
-    assert ed.warnings == ["パネル・タブには説明を付けられません（中の部品に付けてください）"]
-    assert "tip" not in panel
 
 
 # ---------------------------------------------------------------- 本物のウィンドウ（CI で）

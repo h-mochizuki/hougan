@@ -7,17 +7,17 @@ src/hougan/    本体
   cli.py         コマンド hougan（edit / run）の入り口
   core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり・伸びる列と行・倍率の計算）
   editor/        エディタ
-    app.py         前のエディタの本体（hougan edit --old。しばらく残す）
-    grid.py        方眼の色などの決まり（両方のエディタで使う）と、前のエディタの方眼の描画
-    sidebar.py     前のエディタの、左の部品の一覧と右の欄
+    grid.py        方眼の色などの決まり（描くのは ui/editor_draw.py）
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
     move_handlers.py  パネルを別のファイルに分けるとき、中の部品の動作を移す（tkinter 不要）
-    ui/            hougan で作ったエディタ（hougan edit の標準。画面 editor.json、動作 editor_handlers.py、
+    ui/            hougan で作ったエディタ（hougan edit の標準。画面 editor.json、動作 editor_handlers.py
+                   （方眼のマウスとキー・起動。ほかの動作は editor_side.py・editor_menu_*.py・
+                   editor_common.py に分け、editor_handlers.py で import して並べる。分担はその冒頭）、
                    編集の状態 editor_state.py（役割ごとに editor_mouse.py などに分けてある。分担は
                    editor_state.py の冒頭）、方眼を描く editor_draw.py、ダイアログ
                    menu_dialog・check_dialog）。左の部品の一覧と右の欄は、パネルに埋め込んだ別のファイル
                    （パーツ）: editor_palette・editor_props・editor_columns・editor_inner・editor_panel。
-                   パーツの handlers は ui.emit で知らせるだけで、決める処理は editor_handlers.py の
+                   パーツの handlers は ui.emit で知らせるだけで、決める処理は editor_side.py の
                    on_<パネルのid>_<名前> にある。
                    エディタの画面そのものを直すときは
                    uv run hougan edit src/hougan/editor/ui/editor.json

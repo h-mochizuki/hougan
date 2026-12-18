@@ -121,20 +121,6 @@ def fixed_scale(monkeypatch):
     monkeypatch.setenv(core.SCALE_ENV, "1")
 
 
-@pytest.fixture(autouse=True)
-def editor_clipboard(monkeypatch):
-    """エディタのコピー・貼り付けに、本物のクリップボードを使わない
-    （手元でテストを流したときに、クリップボードの中身が消えないように）。
-    入っている文字は、戻り値の ["text"] で読み書きできる。
-    本物のクリップボードを使うテストは、置き換える前の関数を自分で呼ぶ"""
-    from hougan.editor import app
-
-    store = {"text": ""}
-    monkeypatch.setattr(app.Editor, "clip_put", lambda self, text: store.update(text=text))
-    monkeypatch.setattr(app.Editor, "clip_get", lambda self: store["text"])
-    return store
-
-
 # 1×1 の PNG 画像（Tk が PNG を読めるか確かめるのに使う）
 TINY_PNG = (
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4"

@@ -1,8 +1,7 @@
 """コマンド hougan の入り口
 
   hougan --version                               版を表示する
-  hougan edit [layout.json] [--old]              エディタでレイアウトを作る・直す
-                                                 （--old: 前のエディタ。しばらく残す）
+  hougan edit [layout.json]                      エディタでレイアウトを作る・直す
   hougan run layout.json [--handlers xxx.py] [--scale 1.5]
                                                  レイアウトを画面として動かす
   hougan new フォルダ [--from サンプル]          新しい画面（と handlers）を作る
@@ -15,6 +14,8 @@ python -m hougan ... でも同じ。
 
 import argparse
 import sys
+
+OLD_EDITOR_GONE = "前のエディタ（--old）は 0.13.0 で無くなりました。新しいエディタで開きます"
 
 
 def _scale(text):
@@ -41,13 +42,10 @@ def build_parser():
 
     edit = sub.add_parser("edit", help="エディタでレイアウトを作る・直す")
     edit.add_argument("layout", nargs="?", help="レイアウト（JSON）ファイル。省略すると新規")
-    edit.add_argument(
-        "--old",
-        action="store_true",
-        help="前のエディタで開く（hougan で作り直したエディタが標準。前のものもしばらく残す）",
-    )
-    # 標準になる前の試しの指定。今は何もしない（前からの書き方でも動くように残す）
+    # 前の版の指定。--new は何もせず、--old は前のエディタが無くなったことを知らせる
+    # （前からの書き方でもエラーにしないように残す）
     edit.add_argument("--new", action="store_true", help=argparse.SUPPRESS)
+    edit.add_argument("--old", action="store_true", help=argparse.SUPPRESS)
 
     run = sub.add_parser("run", help="レイアウトを画面として動かす")
     run.add_argument("layout", help="レイアウト（JSON）ファイル")
@@ -110,9 +108,8 @@ def main(argv=None):
         from hougan import editor
 
         if args.old:
-            editor.open_editor(args.layout)
-        else:
-            editor.open_new_editor(args.layout)
+            print(OLD_EDITOR_GONE, file=sys.stderr)
+        editor.open_new_editor(args.layout)
     elif args.command in ("new", "examples"):
         from hougan import samples
 

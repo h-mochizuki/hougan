@@ -87,15 +87,14 @@ class _Wrapped:
 
 
 def test_tk_is_replaced_everywhere(make_root):
-    """hougan の中で作る Tk（runner.run・open_window・エディタ）も作り直せるよう、
+    """hougan の中で作る Tk（runner.run・open_window）も作り直せるよう、
     tk.Tk は差し替えてある"""
     from hougan import screen
-    from hougan.editor import app
 
     root = make_root()
     try:
         assert type(root) is tk.Tk and tk.Tk.__name__ == "RetryingTk"
-        assert screen.tk.Tk is tk.Tk and app.tk.Tk is tk.Tk
+        assert screen.tk.Tk is tk.Tk
         assert isinstance(root, tk.Tk.__mro__[1])  # 本物の tkinter.Tk の子クラス
     finally:
         root.destroy()

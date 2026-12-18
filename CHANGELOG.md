@@ -4,6 +4,16 @@
 
 ## 未リリース
 
+### 変更
+
+- 前のエディタ（`hougan edit --old`）を無くした。`--old` を付けても、知らせてから hougan で作ったエディタで開く
+
+### その他
+
+- hougan で作ったエディタの動作（editor_handlers.py）を、役割ごとのファイルに分けた（editor_side.py・
+  editor_menu_file.py・editor_menu_edit.py・editor_menu_panel.py・editor_menu_settings.py・editor_common.py）。
+  動きは変えていない
+
 ## 0.12.0（2026-12-18）
 
 ### 追加

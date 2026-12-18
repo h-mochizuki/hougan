@@ -1,7 +1,6 @@
 """閉じるときの確認（ui.confirm_close）のテスト。
 ダイアログは差し替えて答えを決める。画面は withdraw したまま（ウィンドウを出さない）。"""
 
-import shutil
 import tkinter as tk
 from pathlib import Path
 
@@ -9,7 +8,6 @@ import pytest
 
 from hougan import core, screen
 from hougan import ui as ui_module
-from hougan.editor import app as editor
 from hougan.ui import UI
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -193,25 +191,3 @@ def test_validate_confirm_close():
     assert any("confirm_close" in p for p in core.validate(doc))
     doc["confirm_close"] = "閉じますか？"
     assert core.validate(doc) == []
-
-
-# ---------------------------------------------------------------- エディタ
-@pytest.fixture
-def ed(tmp_path, monkeypatch, make_root):
-    r = make_root()
-    r.withdraw()
-    monkeypatch.setattr(editor.messagebox, "showwarning", lambda *a, **k: None)
-    layout = tmp_path / "sample.json"
-    shutil.copy(EXAMPLES / "screens" / "windows" / "windows.json", layout)
-    e = editor.Editor(r, str(layout))
-    yield e
-    r.destroy()
-
-
-def test_editor_sets_confirm_close(ed):
-    ed.apply_confirm_close(" 終了しますか？ ")
-    assert ed.doc["confirm_close"] == "終了しますか？"
-    ed.apply_confirm_close("")
-    assert "confirm_close" not in ed.doc
-    ed.undo()
-    assert ed.doc["confirm_close"] == "終了しますか？"

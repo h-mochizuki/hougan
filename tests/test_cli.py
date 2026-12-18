@@ -12,7 +12,6 @@ from hougan import cli, editor, runner
 @pytest.fixture
 def called(monkeypatch):
     got = []
-    monkeypatch.setattr(editor, "open_editor", lambda path: got.append(("edit_old", path)))
     monkeypatch.setattr(editor, "open_new_editor", lambda path: got.append(("edit", path)))
     monkeypatch.setattr(
         runner,
@@ -28,10 +27,13 @@ def test_edit_with_and_without_layout(called):
     assert called == [("edit", "screen.json"), ("edit", None)]
 
 
-def test_edit_old_opens_the_previous_editor(called):
+def test_edit_old_and_new_are_still_accepted(called, capsys):
+    """前の版の --old・--new でもエラーにしない。--old は、前のエディタが無くなったことを知らせる"""
     cli.main(["edit", "screen.json", "--old"])
-    cli.main(["edit", "screen.json", "--new"])  # 前からの書き方。今は標準と同じ
-    assert called == [("edit_old", "screen.json"), ("edit", "screen.json")]
+    assert cli.OLD_EDITOR_GONE in capsys.readouterr().err
+    cli.main(["edit", "screen.json", "--new"])
+    assert capsys.readouterr().err == ""
+    assert called == [("edit", "screen.json"), ("edit", "screen.json")]
 
 
 def test_edit_opens_the_editor_made_with_hougan(monkeypatch, tmp_path):
