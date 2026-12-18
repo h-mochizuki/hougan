@@ -1531,8 +1531,16 @@ def _auto_bar(bar):
     return set_
 
 
+def _text_align(wd):
+    """ラベル・表示欄の寄せ方 "align" を、tk.Label の anchor・justify にする"""
+    align = wd.get("align", "left")
+    if align not in core.ALIGNS:
+        align = "left"
+    return {"anchor": _ANCHORS[align], "justify": align}
+
+
 def _make_label(b):
-    return _Made(tk.Label(b.parent, text=b.text, anchor="w"))
+    return _Made(tk.Label(b.parent, text=b.text, **_text_align(b.wd)))
 
 
 def _make_button(b):
@@ -1549,7 +1557,9 @@ def _make_entry(b):
 
 def _make_display(b):
     var = tk.StringVar(b.parent, value=b.text)
-    w = tk.Label(b.parent, textvariable=var, anchor="w", bg="white", relief="sunken", borderwidth=1)
+    w = tk.Label(
+        b.parent, textvariable=var, bg="white", relief="sunken", borderwidth=1, **_text_align(b.wd)
+    )
     return _Made(w, var)
 
 

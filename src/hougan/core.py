@@ -227,6 +227,22 @@ def unique_id(doc, t):
 
 # 表の列の寄せ方（columns の "align"）。左が既定
 ALIGNS = ("left", "center", "right")
+ALIGN_TYPES = ("label", "display")  # 文字の寄せ方（"align"）を決められる部品
+
+
+def align_problem(wd):
+    """ラベル・表示欄の文字の寄せ方 "align" の問題（無ければ None）"""
+    if "align" not in wd:
+        return None
+    if wd["type"] not in ALIGN_TYPES:
+        return f"'{wd['id']}' には寄せ方（align）を付けられません（ラベル・表示欄だけ）"
+    if wd["align"] not in ALIGNS:
+        return (
+            f"'{wd['id']}' の寄せ方 {wd['align']!r} は、"
+            + "・".join(f'"{a}"' for a in ALIGNS)
+            + " のどれかで書いてください"
+        )
+    return None
 
 
 class Column(NamedTuple):
@@ -403,6 +419,8 @@ def validate(doc):
                 errs.append(f"'{wid}' が最小サイズ {mw}x{mh} より小さいです")
             errs.extend(checks.rule_problems(wd))
             errs.extend(columns_problems(wd))
+            if align_problem(wd):
+                errs.append(align_problem(wd))
             if tips.tip_problem(wd):
                 errs.append(tips.tip_problem(wd))
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):

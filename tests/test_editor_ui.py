@@ -376,6 +376,24 @@ def test_table_column_cells_apply_at_once(editor, alerts, tmp_path, monkeypatch)
     assert ui.items_of("columns") == [["b", "3", "中央"], ["c", "", "左"]]
 
 
+def test_align_of_label(editor, tmp_path, monkeypatch):
+    """ラベル・表示欄だけ、右の欄の「寄せ方」を選ぶと、すぐ文字の寄せ方が変わる"""
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 0)  # ボタン
+    assert not ui.is_enabled("prop_align") and ui.get("prop_align") == ""
+    ui.select_index("palette", 1)  # ラベルを置く
+    h.on_palette(ui)
+    drag(ui, h, (0, 8), (3, 8))
+    assert ui.is_enabled("prop_align") and ui.get("prop_align") == "左"
+    ui.set("prop_align", "右")
+    h.on_prop_align(ui)
+    assert h.model.find(h.state.panel(), "label1")["align"] == "right"
+    h.on_undo(ui)
+    assert "align" not in h.model.find(h.state.panel(), "label1")
+    assert ui.get("prop_align") == "左"
+
+
 def test_apply_inner_and_panel_size(editor, alerts, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)

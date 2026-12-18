@@ -578,3 +578,15 @@ def test_every_widget_type_can_be_made():
     from hougan import widgets
 
     assert set(widgets._MAKERS) == set(core.WIDGET_TYPES)
+
+
+def test_validate_align():
+    lbl = widget("a", 0, 0, 2, 1)
+    lbl["type"] = "label"
+    lbl["align"] = "right"
+    assert core.validate(doc_with(lbl)) == []
+    lbl["align"] = "middle"
+    assert "'a' の寄せ方 'middle' は" in core.validate(doc_with(lbl))[0]
+    btn = widget("b", 0, 0, 2, 1)
+    btn["type"], btn["align"] = "button", "right"
+    assert "ラベル・表示欄だけ" in core.validate(doc_with(btn))[0]

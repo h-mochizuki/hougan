@@ -7,7 +7,7 @@ from hougan import core
 
 SELECT_TOOL = "▶ 選択・移動"  # 部品の一覧の先頭（置く部品ではなく、選択・移動に戻す）
 HINT = "#555"  # 説明の文字の色
-ALIGN_LABELS = {"left": "左", "center": "中央", "right": "右"}  # 表の列の寄せ方の、欄に出す名前
+ALIGN_LABELS = {"left": "左", "center": "中央", "right": "右"}  # 寄せ方の、欄に出す名前
 PROP_FIELDS = (
     ("id", "id"),
     ("文字", "text"),
@@ -18,7 +18,7 @@ PROP_FIELDS = (
     ("縦マス", "h"),
 )
 VAR_NAMES = (
-    "id", "text", "tip", "x", "y", "w", "h",  # 選択中の部品
+    "id", "text", "tip", "align", "x", "y", "w", "h",  # 選択中の部品
     "icols", "irows", "itab",  # 中身（パネル／タブ）
     "pcols", "prows", "pgcols", "pgrows",  # いま編集中のパネル
 )  # fmt: skip
@@ -51,9 +51,17 @@ def build_props(parent, ed):
 
     box = tk.LabelFrame(frame, text="選択中の部品")
     box.pack(fill="x", pady=2)
-    _fields(box, v, PROP_FIELDS, ed.apply_props, width=16)
+    # 文字・説明の下に、ラベル・表示欄の文字の寄せ方（ほかの部品では使えない）
+    _fields(box, v, PROP_FIELDS[:3], ed.apply_props, width=16)
+    tk.Label(box, text="寄せ方").grid(row=3, column=0, sticky="e")
+    ed.align_box = ttk.Combobox(
+        box, textvariable=v["align"], values=list(ALIGN_LABELS.values()), state="disabled", width=6
+    )
+    ed.align_box.grid(row=3, column=1, sticky="w")
+    _fields(box, v, PROP_FIELDS[3:], ed.apply_props, start=4, width=16)
+    end = len(PROP_FIELDS) + 1  # 欄の行の次
     btns = tk.Frame(box)
-    btns.grid(row=len(PROP_FIELDS), column=0, columnspan=2, pady=2)
+    btns.grid(row=end, column=0, columnspan=2, pady=2)
     for text, command in (
         ("適用 (Enter)", ed.apply_props),
         ("削除", ed.delete_selected),
@@ -66,13 +74,13 @@ def build_props(parent, ed):
         "数値入力・スライダーは「最小,最大」。\n"
         "パネルの文字は見出し（空なら見出し無し）。\n"
         "ツリーは「親/子,親/子2」",
-        len(PROP_FIELDS) + 1,
+        end + 1,
     )
     tk.Button(box, text="動作を書く (Ctrl+E)", command=ed.write_handlers).grid(
-        row=len(PROP_FIELDS) + 2, column=0, columnspan=2, pady=2
+        row=end + 2, column=0, columnspan=2, pady=2
     )
     tk.Button(box, text="入力チェック...", command=ed.edit_check).grid(
-        row=len(PROP_FIELDS) + 3, column=0, columnspan=2, pady=2
+        row=end + 3, column=0, columnspan=2, pady=2
     )
 
     ed.colbox = tk.LabelFrame(frame, text="表の列（幅はマス）")

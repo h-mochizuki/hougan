@@ -11,7 +11,7 @@ from hougan import checks, core, menu, screen, tips
 from hougan.editor import model
 from hougan.ui import CLOSE_MESSAGE
 
-ALIGN_NAMES = {"left": "左", "center": "中央", "right": "右"}  # 「表の列」の寄せ方の文字
+ALIGN_NAMES = {"left": "左", "center": "中央", "right": "右"}  # 寄せ方の、欄に出す文字
 START_MESSAGE = "部品を選んで方眼をクリック／ドラッグ"
 MOVE_MESSAGE = "部品をドラッグで移動、右下の赤い■で大きさ変更（Shift+クリックで複数選択）"
 
@@ -542,6 +542,8 @@ class EditState:
         }
         for k in ("id", "text", "tip", "x", "y", "w", "h"):
             out["prop_" + k] = "" if wd is None else str(wd.get(k, ""))
+        can = self.can_align()
+        out["prop_align"] = ALIGN_NAMES[wd.get("align", "left")] if can else ""
         subs = core.child_panels(wd) if wd else []
         if subs:
             self.tab = min(self.tab, len(subs) - 1)
@@ -555,6 +557,11 @@ class EditState:
             out["inner_cols"] = out["inner_rows"] = ""
         return out
 
+    def can_align(self):
+        """選んでいる部品が、文字の寄せ方を決められる部品（ラベル・表示欄）か"""
+        wd = self.widget()
+        return bool(wd) and wd["type"] in core.ALIGN_TYPES
+
     def columns_rows(self):
         """「表の列」の表の行（表を選んでいなければ空）"""
         wd = self.widget()
@@ -567,8 +574,9 @@ class EditState:
 
     # ---- 右の欄の「適用」
     def apply_props(self, values, column_rows=()):
-        """選んでいる部品を、右の欄の値 values（{"id", "text", "tip", "x", "y", "w", "h"} の文字）
-        にする。表なら「表の列」の行 column_rows（[見出し, 幅, 寄せ方]）も使う。
+        """選んでいる部品を、右の欄の値 values（{"id", "text", "tip", "x", "y", "w", "h"} の文字。
+        "align"（寄せ方の欄の文字）もあれば使う）にする。
+        表なら「表の列」の行 column_rows（[見出し, 幅, 寄せ方]）も使う。
         変えられなければ問題の文を、変えたら None を返す"""
         wd = self.widget()
         if not wd:
@@ -598,6 +606,12 @@ class EditState:
             wd["tip"] = tip
         else:
             wd.pop("tip", None)
+        aligns = {name: a for a, name in ALIGN_NAMES.items()}
+        align = aligns.get(values.get("align", ""), "left")
+        if wd["type"] in core.ALIGN_TYPES and align != "left":
+            wd["align"] = align
+        else:
+            wd.pop("align", None)
         core.fix_children(wd)
         self.selection = [new_id]
         return None

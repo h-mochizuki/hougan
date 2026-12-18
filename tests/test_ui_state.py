@@ -333,3 +333,16 @@ def test_real_scrollbars_follow_contents(root):
     u.set_items("lst", ["x"])
     root.update()
     assert not lb_bar.winfo_ismapped()
+
+
+@pytest.mark.parametrize(("align", "anchor"), [(None, "w"), ("center", "center"), ("right", "e")])
+def test_label_and_display_align(root, align, anchor):
+    u = UI(root)
+    extra = {} if align is None else {"align": align}
+    layout = sub_panel(
+        wd("label", "l", 0, 0, 3, 1, "見出し", **extra), wd("display", "d", 3, 0, 3, 1, **extra)
+    )
+    widgets.build_panel(root, layout, CELL, u, types.SimpleNamespace())
+    for wid in ("l", "d"):
+        w = u.items[wid][1]
+        assert (str(w.cget("anchor")), str(w.cget("justify"))) == (anchor, align or "left")

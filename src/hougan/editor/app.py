@@ -634,13 +634,16 @@ class Editor:
         v["pgcols"].set(",".join(map(str, core.grow_list(p, "cols"))))
         v["pgrows"].set(",".join(map(str, core.grow_list(p, "rows"))))
         sidebar.show_columns(self, wd)
+        can_align = bool(wd) and wd["type"] in core.ALIGN_TYPES
+        self.align_box.configure(state="readonly" if can_align else "disabled")
         if not wd:
-            for k in ("id", "text", "tip", "x", "y", "w", "h", "icols", "irows"):
+            for k in ("id", "text", "tip", "align", "x", "y", "w", "h", "icols", "irows"):
                 v[k].set("")
             return
         for k in ("id", "text", "x", "y", "w", "h"):
             v[k].set(str(wd[k]))
         v["tip"].set(wd.get("tip", ""))
+        v["align"].set(sidebar.ALIGN_LABELS[wd.get("align", "left")] if can_align else "")
         subs = core.child_panels(wd)
         if subs:
             i = model.tab_index(v["itab"].get(), len(subs))
@@ -684,6 +687,11 @@ class Editor:
             wd["tip"] = tip
         else:
             wd.pop("tip", None)
+        align = sidebar.align_of(v["align"].get())
+        if wd["type"] in core.ALIGN_TYPES and align != "left":
+            wd["align"] = align
+        else:
+            wd.pop("align", None)
         core.fix_children(wd)
         self.sel_id = new_id
         self.refresh()

@@ -491,3 +491,20 @@ def test_panel_title_is_shown_on_the_grid(ed):
     box["text"] = "選択中の部品"
     ed.redraw()
     assert "選択中の部品\n[panel1]" in canvas_texts(ed)
+
+
+def test_align_of_label_and_display(ed):
+    """ラベル・表示欄は、右の欄の「寄せ方」で文字の寄せ方を決められる（左なら書かない）"""
+    find = lambda wid: next(w for w in core.all_widgets(ed.doc["panel"]) if w["id"] == wid)  # noqa: E731
+    ed.sel_id = "lbl_name"
+    ed.update_props()
+    assert str(ed.align_box.cget("state")) == "readonly" and ed.vars["align"].get() == "左"
+    ed.vars["align"].set("右")
+    ed.apply_props()
+    assert find("lbl_name")["align"] == "right"
+    ed.vars["align"].set("左")
+    ed.apply_props()
+    assert "align" not in find("lbl_name")
+    ed.sel_id = "greet"  # ボタンには使えない
+    ed.update_props()
+    assert str(ed.align_box.cget("state")) == "disabled" and ed.vars["align"].get() == ""

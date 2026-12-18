@@ -65,6 +65,7 @@ def refresh(ui):
     for wid, value in state.props().items():
         ui.set(wid, value)
     ui.set_items("columns", state.columns_rows())
+    (ui.enable if state.can_align() else ui.disable)("prop_align")
     ui.set("crumb", "  >  ".join(state.crumbs))
     (ui.enable if state.stack else ui.disable)("go_up")
     ui.set_title(state.title())
@@ -172,6 +173,10 @@ def on_prop_tip(ui):
     on_btn_apply(ui)
 
 
+def on_prop_align(ui):  # 寄せ方を選んだら、すぐ変える
+    on_btn_apply(ui)
+
+
 def on_prop_x(ui):
     on_btn_apply(ui)
 
@@ -194,7 +199,7 @@ def on_btn_apply(ui):
     if not wd:
         return False
     old_id = wd["id"]
-    values = {k: ui.get("prop_" + k) for k in ("id", "text", "tip", "x", "y", "w", "h")}
+    values = {k: ui.get("prop_" + k) for k in ("id", "text", "tip", "align", "x", "y", "w", "h")}
     problem = state.apply_props(values, ui.items_of("columns"))
     if problem:
         ui.alert(problem, "確認")
