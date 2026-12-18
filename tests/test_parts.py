@@ -296,8 +296,7 @@ def test_emit_received_by_an_imported_function(app, tmp_path, dialogs):
         from main_box import on_box_pressed  # noqa: F401
     """)  # fmt: skip
     doc = core.load(main)
-    assert screen.check_parts(main, doc) == []
-    assert screen.check_handlers_file(core.handlers_path(main), doc) == []
+    assert screen.layout_problems(main, doc) == []
     ui = embed.frame(app, main)  # 開いても、警告は出ない（dialogs が確かめる）
     try:
         ui.part("box").call("on_x")

@@ -79,11 +79,7 @@ class EditState(
         その handlers も、中の中までたどって調べる（handlers は保存してあるファイルを読む）"""
         if not self.path:
             return core.validate(self.doc)
-        return (
-            core.validate(self.doc, self.path)
-            + screen.check_handlers_file(core.handlers_path(self.path), self.doc)
-            + screen.check_parts(self.path, self.doc)
-        )
+        return screen.layout_problems(self.path, self.doc)
 
     # ---- 元に戻す・やり直す
     def undo(self):

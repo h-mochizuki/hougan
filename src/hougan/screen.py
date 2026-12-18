@@ -144,6 +144,29 @@ def check_parts(layout_path, doc, deep=True, _opening=()):
     return problems
 
 
+READ_FILE = object()  # layout_problems の handlers を省いたとき: ファイルを実行せずに読む
+
+
+def layout_problems(layout_path, doc=None, handlers=READ_FILE, deep=True):
+    """画面 layout_path（中身 doc。省くと読む）の問題を、文章のリストで返す（空なら問題なし）。
+    レイアウトの問題（core.validate）・handlers の書き間違い・パーツの ui.emit を受ける関数が
+    無いこと。画面を開くとき・エディタの「問題を調べる」・テストは、どれもこれで調べる
+    （調べ方をそろえるため）。
+
+    handlers: 読み込んだ handlers のモジュール（画面を開くとき。None は handlers の無い画面）。
+      省くと、handlers のファイルを実行せずに読んで調べる
+    deep: 埋め込むファイル（パーツ）の中と、その handlers まで調べる。画面を開くときは、
+      パーツはパーツを開くときに調べるので False（パーツの ui.emit を受ける関数だけ調べる）"""
+    if doc is None:
+        doc = core.load(layout_path)
+    problems = core.validate(doc, layout_path if deep else None)
+    if handlers is READ_FILE:
+        problems += check_handlers_file(core.handlers_path(layout_path), doc)
+    else:
+        problems += check_handlers(handlers, doc)
+    return problems + check_parts(layout_path, doc, deep=deep)
+
+
 def check_handler_names(names, doc):
     """on_ / build_ で始まる関数名 names のうち、呼ばれないものと、
     自由枠なのに build_<id> が無いものを文章のリストで返す"""
@@ -345,8 +368,7 @@ def open_window(
         menu.guard_inputs(win)
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
-    problems = core.validate(doc) + check_handlers(handlers, doc)
-    problems += check_parts(layout_path, doc, deep=False)  # パーツの ui.emit を受ける関数
+    problems = layout_problems(layout_path, doc, handlers, deep=False)
     for msg in problems:
         print("警告:", msg, file=sys.stderr)
     if problems:

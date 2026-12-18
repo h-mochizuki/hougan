@@ -66,9 +66,9 @@ def test_copy_does_not_overwrite(tmp_path):
 
 def check_project(layout):
     doc = core.load(layout)
-    assert core.validate(doc) == []
-    assert screen.check_handlers(screen.load_handlers(str(layout)), doc) == []
-    assert screen.check_handlers_file(core.handlers_path(str(layout)), doc) == []
+    assert screen.layout_problems(str(layout), doc) == []
+    loaded = screen.load_handlers(str(layout))
+    assert screen.layout_problems(str(layout), doc, handlers=loaded, deep=False) == []
     return doc
 
 

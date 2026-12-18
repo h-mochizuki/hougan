@@ -618,10 +618,9 @@ def test_check_handlers_file_missing_or_broken(tmp_path):
 def test_examples_have_no_problem(layout):
     """examples の画面はどれも、レイアウトの問題も handlers の書き間違いも無い"""
     path = str(EXAMPLES / layout)
-    doc = core.load(path)
-    assert core.validate(doc, path) == []  # 埋め込むパネルのファイルも読んで調べる
-    assert screen.check_handlers(screen.load_handlers(path), doc) == []
-    assert screen.check_handlers_file(core.handlers_path(path), doc) == []
+    assert screen.layout_problems(path) == []  # エディタの「問題を調べる」と同じ
+    # 開いたときに知らせるもの（読み込んだ handlers で調べる）
+    assert screen.layout_problems(path, handlers=screen.load_handlers(path), deep=False) == []
 
 
 def test_widgets_example_opens(root):

@@ -21,10 +21,9 @@ PARTS = ["editor_palette", "editor_props", "editor_columns", "editor_inner", "ed
 def test_layout_and_handlers_have_no_problem(name):
     path = str(Path(LAYOUT).with_name(name + ".json"))
     doc = core.load(path)
-    assert core.validate(doc, path) == []
-    assert screen.check_handlers(screen.load_handlers(path), doc) == []
-    assert screen.check_handlers_file(core.handlers_path(path), doc) == []
-    assert screen.check_parts(path, doc) == []  # パーツの ui.emit を、どれも受け取れる
+    assert screen.layout_problems(path, doc) == []  # 「問題を調べる」と同じ
+    # 開いたときに知らせるもの（読み込んだ handlers で調べる）
+    assert screen.layout_problems(path, doc, handlers=screen.load_handlers(path), deep=False) == []
 
 
 def test_palette_lists_every_widget_type():
