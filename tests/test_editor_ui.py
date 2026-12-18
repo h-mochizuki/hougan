@@ -434,6 +434,71 @@ def test_duplicate(editor, alerts, tmp_path, monkeypatch):
     assert "複製を置く空きがありません" in alerts[-1]
 
 
+def test_align(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 0)
+    h.on_align_left(ui)
+    assert "2 個以上選んでから" in ui.get("status")  # 1 つではそろえられない
+    click(ui, h, 9, 3, shift=True)
+    h.on_align_left(ui)
+    assert ui.get("status") == "もうそろっています"
+    h.on_popup_align_right(ui)  # 右クリックメニューからも同じ
+    assert rect_of(h, "ok")[0] == 11  # 右端（14）にそろう
+    assert "2 個を「右端をそろえる」でそろえました" in ui.get("status")
+    h.on_undo(ui)
+    assert rect_of(h, "ok")[0] == 8
+    h.on_align_width(ui)  # 表は 4×3 マスより小さくできない
+    assert ui.get("status") == "tbl は 4×3 マスより小さくできません"
+
+
+def test_tab_order(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    cv = ui.canvas("grid")
+    assert cv.items("tab_number") == []
+    h.on_tab_first(ui)
+    assert "Tab キーで止まる部品" in ui.get("status")
+    assert ui.get("show_tab") and cv.items("tab_number")  # 番号を出す
+    click(ui, h, 9, 3)
+    h.on_tab_first(ui)
+    assert drawn_ids(ui) == ["tbl", "box", "ok"]
+    assert ui.get("status") == "tbl は Tab で 1 番目です"
+    h.on_tab_first(ui)
+    assert ui.get("status") == "tbl は Tab で 1 番目です（これ以上動かせません）"
+    h.on_tab_sort(ui)  # 位置の順（上の行から、左から右へ）
+    assert drawn_ids(ui) == ["box", "ok", "tbl"]
+    ui.set("show_tab", False)
+    h.on_show_tab(ui)
+    assert cv.items("tab_number") == []
+
+
+def test_right_click_menu(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    shown = []
+    monkeypatch.setattr(ui, "popup", shown.append)
+    cv = ui.canvas("grid")
+    s = h.editor_draw.cell_px(ui, h.state.doc)
+    cv.mouse = (3 * s + 1, 2 * s + 1)
+    h.on_grid_right(ui)
+    assert shown == ["grid_menu"]
+    assert not ui.get("grow_col") and not ui.is_enabled("popup_align_left")
+    ui.set("grow_col", True)
+    h.on_grow_col(ui)  # 列 3 を伸ばす
+    assert h.state.panel()["grow_cols"] == [3]
+    assert "列 3 を伸ばす設定にしました" in ui.get("status")
+    h.on_grid_right(ui)
+    assert ui.get("grow_col")
+    cv.mouse = (100 * s, 1)  # パネルの外: メニューを出さない
+    h.on_grid_right(ui)
+    assert shown == ["grid_menu", "grid_menu"]
+    h.state.select_all()
+    cv.mouse = (1, 1)
+    h.on_grid_right(ui)
+    assert ui.is_enabled("popup_align_left")  # 2 つ以上選んでいれば整列できる
+
+
 def test_zoom(editor):
     ui, h = editor
     cv = ui.canvas("grid")

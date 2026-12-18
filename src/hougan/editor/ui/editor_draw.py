@@ -16,6 +16,7 @@ from hougan.editor.grid import (
     LINE,
     SELECTED,
     SHOW_TEXT,
+    TAB_NUMBER,
     shade,
 )
 
@@ -44,9 +45,12 @@ def draw(ui, cv, state):
         cv.line(i * s, 0, i * s, H, color=LINE, width=1)
     for j in range(1, panel["rows"]):
         cv.line(0, j * s, W, j * s, color=LINE, width=1)
+    numbers = state.tab_numbers()
     for wd in panel["widgets"]:
         sel = wd["id"] in selected
         _draw_widget(cv, s, panel, wd, sel, sel and len(selected) == 1)
+        if numbers and wd["id"] in numbers:
+            _draw_number(cv, s, wd, numbers[wd["id"]])
     cv.set_scroll_area(W + 2, H + 2)
 
 
@@ -74,6 +78,15 @@ def _draw_widget(cv, s, panel, wd, sel, handle):
         cv.text(x1 - HANDLE - 3, y1 - 2, mark, color="#1a5fb4", anchor="se")
     if handle:
         cv.rect(x1 - HANDLE, y1 - HANDLE, x1, y1, color="", fill=SELECTED, tag="handle")
+
+
+def _draw_number(cv, s, wd, n):
+    """部品の右上に、Tab キーで移る順番を描く（紫の地に白い数字）"""
+    x1, y0 = (wd["x"] + wd["w"]) * s - 3, wd["y"] * s + 3
+    t = cv.text(x1 - 4, y0 + 1, str(n), color="white", anchor="ne", tag="tab_number")
+    bx0, by0, bx1, by1 = cv.bbox(t)
+    cv.rect(bx0 - 4, by0 - 1, bx1 + 4, by1 + 1, color="", fill=TAB_NUMBER, tag="tab_number")
+    cv.to_front(t)
 
 
 def draw_ghosts(ui, cv, state):

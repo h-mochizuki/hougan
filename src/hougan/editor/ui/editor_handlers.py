@@ -46,6 +46,7 @@ def refresh(ui):
     ui.set("crumb", "  >  ".join(state.crumbs))
     (ui.enable if state.stack else ui.disable)("go_up")
     ui.set_title(state.title())
+    ui.set("show_tab", state.show_tab)
     # 変えたあとは、閉じるときに「保存しますか？」と聞く
     ui.confirm_close(state.dirty, message="変更を保存しますか？", save=save)
 
@@ -110,6 +111,21 @@ def on_grid_wheel(ui):
         zoom(ui, model.next_zoom(cv.zoom, cv.wheel), *cv.mouse)
     else:
         cv.scroll_wheel()
+
+
+def on_grid_right(ui):
+    """右クリック: その列・行を伸ばすかの切り替えと、整列（2 つ以上選んでいるとき）のメニュー"""
+    cv = ui.canvas("grid")
+    cx, cy = editor_draw.cell_at(ui, cv, state.doc)
+    grow = state.grow_at(cx, cy)
+    if grow is None:
+        return
+    state.context = (cx, cy)
+    ui.set("grow_col", grow[0])
+    ui.set("grow_row", grow[1])
+    aligns = [f"popup_align_{how}" for how in model.ALIGNS]
+    (ui.enable if len(state.selected()) > 1 else ui.disable)(aligns)
+    ui.popup("grid_menu")
 
 
 def zoom(ui, factor, x=None, y=None):
@@ -451,84 +467,82 @@ def on_write_all_handlers(ui):
     pass
 
 
+def align(ui, how):
+    message = state.align(how)
+    refresh(ui)
+    say(ui, message)
+
+
 def on_align_left(ui):
-    # メニューの「左端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "left")
 
 
 def on_align_right(ui):
-    # メニューの「右端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "right")
 
 
 def on_align_hcenter(ui):
-    # メニューの「左右の中央をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "hcenter")
 
 
 def on_align_top(ui):
-    # メニューの「上端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "top")
 
 
 def on_align_bottom(ui):
-    # メニューの「下端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "bottom")
 
 
 def on_align_vcenter(ui):
-    # メニューの「上下の中央をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "vcenter")
 
 
 def on_align_width(ui):
-    # メニューの「幅をそろえる（最初に選んだ部品に合わせる）」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "width")
 
 
 def on_align_height(ui):
-    # メニューの「高さをそろえる（最初に選んだ部品に合わせる）」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "height")
 
 
 def on_align_hspace(ui):
-    # メニューの「横に等間隔に並べる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "hspace")
 
 
 def on_align_vspace(ui):
-    # メニューの「縦に等間隔に並べる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "vspace")
 
 
 def on_show_tab(ui):
-    # メニューの「Tab の順番を表示」: 選ばれたときに呼ばれる
-    pass
+    state.show_tab = ui.get("show_tab")
+    redraw(ui)
 
 
 def on_tab_first(ui):
-    # メニューの「選択中の部品を最初にする」: 選ばれたときに呼ばれる
-    pass
+    tab_changed(ui, state.reorder_tab("first"))
 
 
 def on_tab_prev(ui):
-    # メニューの「選択中の部品を1 つ前にする」: 選ばれたときに呼ばれる
-    pass
+    tab_changed(ui, state.reorder_tab("prev"))
 
 
 def on_tab_next(ui):
-    # メニューの「選択中の部品を1 つ後にする」: 選ばれたときに呼ばれる
-    pass
+    tab_changed(ui, state.reorder_tab("next"))
 
 
 def on_tab_last(ui):
-    # メニューの「選択中の部品を最後にする」: 選ばれたときに呼ばれる
-    pass
+    tab_changed(ui, state.reorder_tab("last"))
 
 
 def on_tab_sort(ui):
-    # メニューの「位置の順に並べ直す（上の行から、左から右へ）」: 選ばれたときに呼ばれる
-    pass
+    tab_changed(ui, state.sort_tab())
+
+
+def tab_changed(ui, message):
+    ui.set("show_tab", True)  # 順番を変えたら、番号を出す
+    refresh(ui)
+    if message:
+        say(ui, message)
 
 
 def on_set_title(ui):
@@ -569,60 +583,50 @@ def on_zoom_auto(ui):
 
 
 def on_grow_col(ui):
-    # メニューの「この列を伸ばす」: 選ばれたときに呼ばれる
-    pass
+    say(ui, state.toggle_grow("cols", state.context[0]))
+    refresh(ui)
 
 
 def on_grow_row(ui):
-    # メニューの「この行を伸ばす」: 選ばれたときに呼ばれる
-    pass
+    say(ui, state.toggle_grow("rows", state.context[1]))
+    refresh(ui)
 
 
 def on_popup_align_left(ui):
-    # メニューの「左端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "left")
 
 
 def on_popup_align_right(ui):
-    # メニューの「右端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "right")
 
 
 def on_popup_align_hcenter(ui):
-    # メニューの「左右の中央をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "hcenter")
 
 
 def on_popup_align_top(ui):
-    # メニューの「上端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "top")
 
 
 def on_popup_align_bottom(ui):
-    # メニューの「下端をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "bottom")
 
 
 def on_popup_align_vcenter(ui):
-    # メニューの「上下の中央をそろえる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "vcenter")
 
 
 def on_popup_align_width(ui):
-    # メニューの「幅をそろえる（最初に選んだ部品に合わせる）」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "width")
 
 
 def on_popup_align_height(ui):
-    # メニューの「高さをそろえる（最初に選んだ部品に合わせる）」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "height")
 
 
 def on_popup_align_hspace(ui):
-    # メニューの「横に等間隔に並べる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "hspace")
 
 
 def on_popup_align_vspace(ui):
-    # メニューの「縦に等間隔に並べる」: 選ばれたときに呼ばれる
-    pass
+    align(ui, "vspace")
