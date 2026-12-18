@@ -7,6 +7,7 @@ import copy
 import os
 
 from hougan import core
+from hougan.editor import move_handlers
 
 
 class PartFilesMixin:
@@ -21,7 +22,7 @@ class PartFilesMixin:
     def part_file(self, wd=None):
         """埋め込むパネル wd（省略すると選んでいる部品）のファイルのパス。埋め込みでなければ None"""
         wd = wd or self.widget()
-        if not wd or not core.is_part(wd):
+        if not wd or not core.is_part(wd) or not self.path:
             return None
         return core.part_path(self.path, wd)
 
@@ -47,10 +48,54 @@ class PartFilesMixin:
         core.fix_children(wd)
         name = os.path.basename(path)
         stem = os.path.splitext(name)[0]
-        return None, (
-            f"中身を {name} に分けました。中の部品の動作（on_<id>）は {stem}_handlers.py に書きます"
-            "（この画面の handlers にあるものは移してください）"
+        return (
+            None,
+            f"中身を {name} に分けました。中の部品の動作は {stem}_handlers.py に書きます",
         )
+
+    def move_plan(self, part_path):
+        """分けたファイル part_path の部品の動作を、この画面の handlers から移す計画。
+        移すものが無ければ None。あれば move_handlers.plan の辞書に、
+        from_path・to_path（handlers ファイル）・from_name・to_name を足したもの。
+        handlers が文法エラーなら、その説明の文字（移さない）"""
+        if not self.path:
+            return None
+        src_path = core.handlers_path(self.path)
+        if not os.path.exists(src_path):
+            return None
+        with open(src_path, encoding="utf-8") as f:
+            src = f.read()
+        part = core.load(part_path)
+        ids = [w["id"] for w in core.all_widgets(part["panel"])]
+        all_ids = [w["id"] for w in core.all_widgets(self.doc["panel"])] + ids
+        try:
+            plan = move_handlers.plan(src, ids, all_ids)
+        except SyntaxError as e:
+            name = os.path.basename(src_path)
+            return f"{name} に文法エラーがあるため（{e.lineno} 行目）、動作は移しません"
+        if plan is None:
+            return None
+        to_path = core.handlers_path(part_path)
+        plan.update(
+            from_path=src_path,
+            to_path=to_path,
+            from_name=os.path.basename(src_path),
+            to_name=os.path.basename(to_path),
+            part_name=os.path.basename(part_path),
+        )
+        return plan
+
+    def move_handlers(self, plan):
+        """move_plan の計画どおりに、2 つの handlers ファイルを書き換える（元に戻すでは戻らない）"""
+        old = None
+        if os.path.exists(plan["to_path"]):
+            with open(plan["to_path"], encoding="utf-8") as f:
+                old = f.read()
+        new = move_handlers.part_source(old, plan, plan["part_name"], plan["from_name"])
+        with open(plan["to_path"], "w", encoding="utf-8") as f:
+            f.write(new)
+        with open(plan["from_path"], "w", encoding="utf-8") as f:
+            f.write(plan["kept"])
 
     def embed_part(self, path):
         """選んでいるパネルに、ファイル path を埋め込む（中身は消える）。

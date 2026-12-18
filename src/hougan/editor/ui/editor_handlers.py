@@ -436,8 +436,49 @@ def on_split_part(ui):
     if not state.path and not save(ui):  # ファイルの場所は、この画面からの相対パスで書く
         return
     path = ui.ask_save_file("中身を分けるファイル", LAYOUT_TYPES, ".json")
-    if path:
-        finish_part(ui, *state.split_part(path))
+    if not path:
+        return
+    problem, message = state.split_part(path)
+    finish_part(ui, problem, message)
+    if not problem:
+        offer_move_handlers(ui, path)
+
+
+def offer_move_handlers(ui, part_path):
+    """分けたパネルの中の部品の動作（on_<id>）が handlers にあれば、パーツの handlers に
+    移すか聞く"""
+    plan = state.move_plan(part_path)
+    if plan is None:
+        return
+    if isinstance(plan, str):
+        ui.alert(plan, "確認")
+        return
+    funcs = "\n".join("・" + f for f in plan["funcs"][:10])
+    if len(plan["funcs"]) > 10:
+        funcs += f"\n（ほか {len(plan['funcs']) - 10} 個）"
+    notes = ""
+    if plan["missing"]:
+        notes += (
+            f"\n\n移す関数が {plan['from_name']} の {', '.join(plan['missing'])} を使っています。"
+            "これは移さないので、移したあとで直してください"
+        )
+    if plan["left"]:
+        notes += (
+            f"\n\n{plan['from_name']} に残る所が {', '.join(plan['left'])} を呼んでいます。"
+            "移すと呼べなくなります（パーツの関数は ui.part(...).call で呼ぶ）"
+        )
+    if not ui.confirm(
+        f"分けた部品の動作 {len(plan['funcs'])} 個を、{plan['from_name']} から "
+        f"{plan['to_name']} に移しますか？\n\n{funcs}{notes}\n\n（元に戻すでは戻りません）",
+        "動作も移しますか？",
+    ):
+        say(
+            ui,
+            f"動作は {plan['from_name']} に残しました（実行すると警告します）",
+        )
+        return
+    state.move_handlers(plan)
+    say(ui, f"動作 {len(plan['funcs'])} 個を {plan['to_name']} に移しました")
 
 
 def on_embed_part(ui):

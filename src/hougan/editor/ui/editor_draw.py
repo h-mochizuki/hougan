@@ -4,6 +4,8 @@
 表示の拡大・縮小は、キャンバスの倍率（cv.set_zoom）で変える。
 """
 
+import os
+
 from hougan import core
 from hougan.editor import model
 from hougan.editor.grid import (
@@ -48,13 +50,13 @@ def draw(ui, cv, state):
     numbers = state.tab_numbers()
     for wd in panel["widgets"]:
         sel = wd["id"] in selected
-        _draw_widget(cv, s, panel, wd, sel, sel and len(selected) == 1)
+        _draw_widget(cv, s, panel, wd, sel, sel and len(selected) == 1, state.part_file(wd))
         if numbers and wd["id"] in numbers:
             _draw_number(cv, s, wd, numbers[wd["id"]])
     cv.set_scroll_area(W + 2, H + 2)
 
 
-def _draw_widget(cv, s, panel, wd, sel, handle):
+def _draw_widget(cv, s, panel, wd, sel, handle, part_path=None):
     x0, y0 = wd["x"] * s, wd["y"] * s
     x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
     color = COLORS[wd["type"]]
@@ -73,14 +75,61 @@ def _draw_widget(cv, s, panel, wd, sel, handle):
     text = wd.get("text", "")
     shown = text if wd["type"] in SHOW_TEXT and text else core.WIDGET_TYPES[wd["type"]][0]
     label = f"{shown}\n[{wd['id']}]"
-    if core.is_part(wd):  # 別のファイルを埋め込むパネル: ファイル名も出す
+    if core.is_part(wd):  # 別のファイルを埋め込むパネル: 中身を薄く描き、ファイル名も出す
         label += f"\n→ {wd['file']}"
-    cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
+        part = load_part(part_path) if part_path else None
+        if part is not None:
+            top = y0 + (s if text.strip() else 0)  # 見出しがあれば、縦に 1 マス下から
+            _draw_preview(cv, s, part, x0, top, x1, y1)
+            t = cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
+            bx0, by0, bx1, by1 = cv.bbox(t)  # 中身に重なっても読めるように、文字の後ろを塗る
+            cv.rect(bx0 - 2, by0 - 1, bx1 + 2, by1 + 1, color="", fill=color, tag="part_label")
+            cv.to_front(t)
+            label = None
+    if label is not None:
+        cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
     mark = model.grow_mark(panel, wd)
     if mark:
         cv.text(x1 - HANDLE - 3, y1 - 2, mark, color="#1a5fb4", anchor="se")
     if handle:
         cv.rect(x1 - HANDLE, y1 - HANDLE, x1, y1, color="", fill=SELECTED, tag="handle")
+
+
+PREVIEW_FILL, PREVIEW_LINE, PREVIEW_TEXT = "#eeeeee", "#9a9a9a", "#777"
+_parts = {}  # 埋め込むファイルの path → (更新日時, レイアウト)。描くたびに読み直さない
+
+
+def load_part(path):
+    """埋め込むファイル path のレイアウト（読めなければ None）。変わっていなければ前に読んだもの"""
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return None
+    hit = _parts.get(path)
+    if hit and hit[0] == mtime:
+        return hit[1]
+    try:
+        doc = core.load(path)
+    except Exception:  # noqa: BLE001  読めないことは、保存・問題を調べるときに知らせる
+        doc = None
+    _parts[path] = (mtime, doc)
+    return doc
+
+
+def _draw_preview(cv, s, part, left, top, right, bottom):
+    """埋め込むファイル part の部品を、パネルの中（left, top から。right, bottom で切る）に
+    灰色で描く（見るだけ。選んだり動かしたりはできない）"""
+    for q in part["panel"]["widgets"]:
+        x0, y0 = left + q["x"] * s, top + q["y"] * s
+        x1, y1 = min(right, x0 + q["w"] * s), min(bottom, y0 + q["h"] * s)
+        if x0 + 4 >= x1 or y0 + 4 >= y1:
+            continue  # パネルの外（スクロールしないと見えない所）
+        cv.rect(x0 + 2, y0 + 2, x1 - 2, y1 - 2, color=PREVIEW_LINE, fill=PREVIEW_FILL,
+                tag="part_preview")  # fmt: skip
+        text = q.get("text", "")
+        shown = text if q["type"] in SHOW_TEXT and text else core.WIDGET_TYPES[q["type"]][0]
+        cv.text(x0 + 5, y0 + 4, shown, color=PREVIEW_TEXT, width=max(10, x1 - x0 - 10),
+                tag="part_preview")  # fmt: skip
 
 
 def _draw_number(cv, s, wd, n):

@@ -482,6 +482,10 @@ def test_split_embed_and_inline_part(editor, alerts, tmp_path, monkeypatch):
     assert [w["id"] for w in part["panel"]["widgets"]] == ["inner"]
     assert "box.json に分けました" in ui.get("status")
     assert ui.is_enabled("inline_part") and not ui.is_enabled("split_part")
+    cv = ui.canvas("grid")  # 分けたファイルの中身（ボタン inner）を、灰色で描く
+    assert [cv.style(i).get("text") for i in cv.items("part_preview") if cv.kind(i) == "text"] == [
+        "中"
+    ]
     assert any("→ parts/box.json" in ui.canvas("grid").style(i).get("text", "")
                for i in ui.canvas("grid").items())  # fmt: skip
     opened = []
@@ -527,6 +531,29 @@ def test_check_all_looks_into_part_files(editor, alerts, tmp_path):
     core.save(tmp_path / "p.json", part)
     h.on_check_all(ui)
     assert alerts[-1] == "問題はありません（埋め込んだファイルも調べました）"
+
+
+def test_split_part_moves_handlers(editor, alerts, tmp_path, monkeypatch):
+    """パネルを分けたら、中の部品の動作を、パーツの handlers に移すか聞いて移す"""
+    ui, h = editor
+    (tmp_path / "t_handlers.py").write_text(
+        "def on_inner(ui):\n    ui.set('inner', 'x')\n\n\ndef on_ok(ui):\n    pass\n",
+        encoding="utf-8",
+    )
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 0, 0)  # パネル box（中にボタン inner）
+    asked = []
+    monkeypatch.setattr(ui, "confirm", lambda msg, *a, **k: asked.append(msg) or True)
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "box.json"))
+    h.on_split_part(ui)
+    assert "on_inner" in asked[0] and "t_handlers.py から box_handlers.py に移しますか" in asked[0]
+    moved = (tmp_path / "box_handlers.py").read_text(encoding="utf-8")
+    assert moved.startswith('"""box.json の動作（t_handlers.py から移した）"""')
+    assert "def on_inner(ui):" in moved
+    kept = (tmp_path / "t_handlers.py").read_text(encoding="utf-8")
+    assert "on_inner" not in kept and "def on_ok(ui):" in kept
+    assert "動作 1 個を box_handlers.py に移しました" in ui.get("status")
+    assert alerts == []
 
 
 def test_part_menu_needs_a_panel(editor, alerts, tmp_path, monkeypatch):
