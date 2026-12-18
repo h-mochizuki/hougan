@@ -21,14 +21,26 @@ from hougan.editor import model
 
 state = EditState()
 
+# 右の欄は、パネルに埋め込んだ別のファイル（パーツ）。欄の id の頭で、どのパーツのものかが決まる
+FIELD_PARTS = {"prop_": "props", "inner_": "inner_box", "panel_": "panel_box"}
+
+
+def field(ui, wid):
+    """右の欄の欄 wid があるパーツの ui"""
+    return ui.part(next(pid for pre, pid in FIELD_PARTS.items() if wid.startswith(pre)))
+
+
+def palette(ui):
+    return ui.part("palette_box")
+
 
 def startup(ui):
     for key, (dx, dy) in ARROWS.items():  # 矢印キーで、選んでいる部品を 1 マス動かす
         ui.bind_key("grid", key, lambda ui, dx=dx, dy=dy: nudge(ui, dx, dy))
     ui.bind_key("grid", "Escape", clear_selection)
     state.new()
-    ui.set_items("palette", state.palette_names())
-    ui.select_index("palette", 0)
+    palette(ui).set_items("palette", state.palette_names())
+    palette(ui).select_index("palette", 0)
     ui.set("status", START_MESSAGE)
     refresh(ui)
     path = (ui.data or {}).get("path")  # hougan edit --new レイアウト.json で開いたとき
@@ -66,9 +78,10 @@ def refresh(ui):
     """方眼・右の欄・タイトル・パンくずを、いまの状態に合わせる"""
     redraw(ui)
     for wid, value in state.props().items():
-        ui.set(wid, value)
-    ui.set_items("columns", state.columns_rows())
-    (ui.enable if state.can_align() else ui.disable)("prop_align")
+        field(ui, wid).set(wid, value)
+    ui.part("columns_box").set_items("columns", state.columns_rows())
+    props = ui.part("props")
+    (props.enable if state.can_align() else props.disable)("prop_align")
     panel, _ = state.part_panel()
     part = panel is not None and core.is_part(panel)
     (ui.enable if part else ui.disable)(["open_part", "inline_part"])
@@ -95,8 +108,8 @@ def on_go_up(ui):
     refresh(ui)
 
 
-def on_palette(ui):
-    say(ui, state.set_tool(ui.selected_index("palette") or 0))
+def on_palette_box_select(ui, index):  # 部品の一覧（パーツ）で選んだとき
+    say(ui, state.set_tool(index))
 
 
 def on_grid(ui):
@@ -120,8 +133,8 @@ def on_grid_drag(ui):
 
 def on_grid_release(ui):
     message = state.release()
-    if state.tool is None and ui.selected_index("palette") != 0:
-        ui.select_index("palette", 0)  # 置いたら「選択・移動」に戻る
+    if state.tool is None and palette(ui).selected_index("palette") != 0:
+        palette(ui).select_index("palette", 0)  # 置いたら「選択・移動」に戻る
     refresh(ui)
     if message:
         say(ui, message)
@@ -171,46 +184,15 @@ def zoom(ui, factor, x=None, y=None):
     say(ui, f"表示の倍率: {round(cv.zoom * 100)}%（Ctrl++ / Ctrl+- / Ctrl+0）")
 
 
-def on_prop_id(ui):
-    on_btn_apply(ui)
-
-
-def on_prop_text(ui):
-    on_btn_apply(ui)
-
-
-def on_prop_tip(ui):
-    on_btn_apply(ui)
-
-
-def on_prop_align(ui):  # 寄せ方を選んだら、すぐ変える
-    on_btn_apply(ui)
-
-
-def on_prop_x(ui):
-    on_btn_apply(ui)
-
-
-def on_prop_y(ui):
-    on_btn_apply(ui)
-
-
-def on_prop_w(ui):
-    on_btn_apply(ui)
-
-
-def on_prop_h(ui):
-    on_btn_apply(ui)
-
-
-def on_btn_apply(ui):
+def on_props_apply(ui):
     """選んでいる部品を、右の欄の値にする（入力欄で Enter を押しても）。変えたら True"""
     wd = state.widget()
     if not wd:
         return False
     old_id = wd["id"]
-    values = {k: ui.get("prop_" + k) for k in ("id", "text", "tip", "align", "x", "y", "w", "h")}
-    problem = state.apply_props(values, ui.items_of("columns"))
+    props = ui.part("props")
+    values = {k: props.get("prop_" + k) for k in ("id", "text", "tip", "align", "x", "y", "w", "h")}
+    problem = state.apply_props(values, ui.part("columns_box").items_of("columns"))
     if problem:
         ui.alert(problem, "確認")
         return False
@@ -250,15 +232,15 @@ def rename_in_handlers(ui, old_id, new_id):
     )
 
 
-def on_btn_delete(ui):
+def on_props_delete(ui):
     on_delete(ui)
 
 
-def on_btn_duplicate(ui):
+def on_props_duplicate(ui):
     on_duplicate(ui)
 
 
-def on_btn_write_handlers(ui):
+def on_props_write_handlers(ui):
     write_handlers(ui)
 
 
@@ -273,7 +255,7 @@ def write_handlers(ui, every=False):
     say(ui, state.write_stubs(widgets))
 
 
-def on_btn_edit_check(ui):
+def on_props_edit_check(ui):
     """選択中の部品の入力チェックを決めるダイアログ（check_dialog.json）を開く"""
     wd, problem = state.check_target()
     if problem:
@@ -294,33 +276,21 @@ def on_btn_edit_check(ui):
             say(ui, said[-1])
 
 
-def on_columns(ui):
-    # 表: 行が選ばれたときに呼ばれる
-    pass
+def on_columns_box_edit(ui):  # 表の列の幅・寄せ方を書き換えたら、すぐ決める
+    if not on_props_apply(ui):  # 決められなければ、表を元に戻す
+        ui.part("columns_box").set_items("columns", state.columns_rows())
 
 
-def on_columns_edit(ui):
-    if not on_btn_apply(ui):  # 幅・寄せ方を書き換えたら、すぐ決める
-        ui.set_items("columns", state.columns_rows())  # 決められなければ、表を元に戻す
-
-
-def on_inner_tab(ui):
-    state.tab = int(ui.get("inner_tab")) - 1
+def on_inner_box_tab(ui, number):  # タブ番号を変えたとき
+    state.tab = number - 1
     for wid, value in state.props().items():
         if wid.startswith("inner_"):
-            ui.set(wid, value)
+            field(ui, wid).set(wid, value)
 
 
-def on_inner_cols(ui):
-    on_btn_apply_inner(ui)
-
-
-def on_inner_rows(ui):
-    on_btn_apply_inner(ui)
-
-
-def on_btn_apply_inner(ui):
-    problem, message = state.apply_inner(ui.get("inner_cols"), ui.get("inner_rows"))
+def on_inner_box_apply(ui):
+    inner = ui.part("inner_box")
+    problem, message = state.apply_inner(inner.get("inner_cols"), inner.get("inner_rows"))
     if problem:
         ui.alert(problem, "確認")
         return
@@ -329,7 +299,7 @@ def on_btn_apply_inner(ui):
         say(ui, message)
 
 
-def on_btn_enter_inner(ui):
+def on_inner_box_enter(ui):
     problem = state.enter()
     if problem:
         ui.alert(problem)
@@ -337,26 +307,11 @@ def on_btn_enter_inner(ui):
     refresh(ui)
 
 
-def on_panel_cols(ui):
-    on_btn_apply_panel(ui)
-
-
-def on_panel_rows(ui):
-    on_btn_apply_panel(ui)
-
-
-def on_panel_grow_cols(ui):
-    on_btn_apply_panel(ui)
-
-
-def on_panel_grow_rows(ui):
-    on_btn_apply_panel(ui)
-
-
-def on_btn_apply_panel(ui):
+def on_panel_box_apply(ui):
+    box = ui.part("panel_box")
     problem = state.apply_panel(
-        ui.get("panel_cols"), ui.get("panel_rows"),
-        ui.get("panel_grow_cols"), ui.get("panel_grow_rows"),
+        box.get("panel_cols"), box.get("panel_rows"),
+        box.get("panel_grow_cols"), box.get("panel_grow_rows"),
     )  # fmt: skip
     if problem:
         ui.alert(problem, "確認")

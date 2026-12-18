@@ -1,0 +1,39 @@
+{
+  "title": "右の欄: 表の列",
+  "cell": 28,
+  "panel": {
+    "cols": 10,
+    "rows": 3,
+    "widgets": [
+      {
+        "id": "columns",
+        "type": "table",
+        "text": "見出し,幅,寄せ方",
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 3,
+        "columns": [
+          "見出し",
+          {
+            "title": "幅",
+            "width": 2,
+            "align": "right",
+            "edit": true
+          },
+          {
+            "title": "寄せ方",
+            "width": 2.5,
+            "align": "center",
+            "edit": [
+              "左",
+              "中央",
+              "右"
+            ]
+          }
+        ],
+        "tip": "表を選ぶと列が並ぶ。幅（マス。空なら残りを分け合う）と寄せ方は、ダブルクリックで書き換える"
+      }
+    ]
+  }
+}

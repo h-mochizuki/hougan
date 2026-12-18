@@ -172,6 +172,16 @@ def cell_size(win, doc, scale=None):
     return core.scaled_cell(doc["cell"], core.auto_scale(win.winfo_fpixels("1i")), fit)
 
 
+def open_parts(ui):
+    """組み立てた画面 ui の、埋め込むパネルのパーツを作る（組み立てたあと・startup の前に呼ぶ）"""
+    pending, ui._parts_pending = ui._parts_pending, []
+    for pid, container, path in pending:
+        try:
+            open_window(path, master=container, frame=True, owner=ui, part_id=pid)
+        except Exception as e:
+            errors.report_error(ui.root, f"パネル '{pid}' に埋め込むレイアウト", e)
+
+
 def open_window(
     layout_path,
     *,
@@ -258,13 +268,7 @@ def open_window(
     checks.setup(ui, doc)  # 入力チェックの決まりを付ける
     tips.setup(ui, doc)  # ツールチップ（説明と、入力チェックの理由）
     ui._run_builders()  # 自由枠の中身を作る
-    # 埋め込むパネルのパーツを作る（パーツの startup は、この画面の startup より先に呼ばれる）
-    pending, ui._parts_pending = ui._parts_pending, []
-    for pid, container, path in pending:
-        try:
-            open_window(path, master=container, frame=True, owner=ui, part_id=pid)
-        except Exception as e:
-            errors.report_error(win, f"パネル '{pid}' に埋め込むレイアウト", e)
+    open_parts(ui)  # パーツの startup は、この画面の startup より先に呼ばれる
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
     problems = core.validate(doc) + check_handlers(handlers, doc)

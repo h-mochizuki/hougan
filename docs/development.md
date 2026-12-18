@@ -14,7 +14,10 @@ src/hougan/    本体
     ui/            hougan で作り直しているエディタ（画面 editor.json、動作 editor_handlers.py、
                    編集の状態 editor_state.py（役割ごとに editor_mouse.py などに分けてある。分担は
                    editor_state.py の冒頭）、方眼を描く editor_draw.py、ダイアログ
-                   menu_dialog・check_dialog）。
+                   menu_dialog・check_dialog）。左の部品の一覧と右の欄は、パネルに埋め込んだ別のファイル
+                   （パーツ）: editor_palette・editor_props・editor_columns・editor_inner・editor_panel。
+                   パーツの handlers は ui.emit で知らせるだけで、決める処理は editor_handlers.py の
+                   on_<パネルのid>_<名前> にある。
                    作りかけ（開く・描く・選ぶ・パネルの出入り・拡大縮小・置く・動かす・大きさ・
                    範囲で選ぶ・削除・元に戻す・保存・実行・右の欄の適用・複製・コピー・貼り付け・
                    整列・Tab の順番・右クリックメニュー・設定・入力チェック・動作の雛形まで）で、
