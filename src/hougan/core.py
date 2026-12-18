@@ -17,31 +17,12 @@ import re
 import unicodedata
 from typing import NamedTuple
 
-from . import checks, menu, tips
+from . import checks, menu, tips, widget_types
 
+# 部品の種類の表は、登録表（widget_types.py）から作るビュー。拡張が後から登録した種類も見える
 # type: (表示名, 最小の横マス, 最小の縦マス, 初期の文字)
-WIDGET_TYPES = {
-    "label": ("ラベル", 1, 1, "ラベル"),
-    "button": ("ボタン", 2, 1, "ボタン"),
-    "entry": ("入力欄", 3, 1, ""),
-    "display": ("表示欄", 3, 1, ""),
-    "checkbox": ("チェック", 2, 1, "チェック"),
-    "combobox": ("選択肢", 3, 1, "A,B,C"),
-    "listbox": ("リスト", 3, 3, "A,B,C"),
-    "table": ("表", 4, 3, "列1,列2,列3"),
-    "tree": ("ツリー", 3, 3, "フォルダ/ファイル"),
-    "text": ("複数行入力", 4, 3, ""),
-    "progress": ("進捗バー", 3, 1, ""),
-    "radio": ("ラジオ", 3, 1, "A,B,C"),
-    "spinbox": ("数値入力", 2, 1, "0,100"),
-    "scale": ("スライダー", 3, 1, "0,100"),
-    "panel": ("パネル", 3, 3, ""),
-    "tabs": ("タブ", 4, 4, "タブ1,タブ2"),
-    "image": ("画像", 1, 1, ""),
-    "canvas": ("キャンバス", 3, 3, ""),
-    "custom": ("自由枠", 2, 2, ""),
-}
-ORDER = list(WIDGET_TYPES)
+WIDGET_TYPES = widget_types.table_view()
+ORDER = widget_types.order_view()
 
 
 def min_size(t):
@@ -116,7 +97,7 @@ def fit_cell(panel, screen_w, screen_h):
 GROW_KEYS = {"cols": "grow_cols", "rows": "grow_rows"}
 
 # 縦に伸びる部品（ほかの部品は、伸びる行をまたいでも縦は元の高さのまま上に寄せる）
-GROW_TALL = {"listbox", "table", "tree", "text", "panel", "tabs", "image", "canvas", "custom"}
+GROW_TALL = widget_types.tall_view()
 
 
 def grow_list(panel, axis):
@@ -245,7 +226,7 @@ def unique_id(doc, t):
 
 # 表の列の寄せ方（columns の "align"）。左が既定
 ALIGNS = ("left", "center", "right")
-ALIGN_TYPES = ("label", "display")  # 文字の寄せ方（"align"）を決められる部品
+ALIGN_TYPES = widget_types.align_view()  # 文字の寄せ方（"align"）を決められる部品
 
 
 def align_problem(wd):
@@ -558,39 +539,10 @@ def save(path, doc):
 
 # ---------------------------------------------------------------- handlers のひな形
 # 操作したときに on_<id>(ui) が呼ばれる部品と、呼ばれるタイミング（runner の make_widget と対応）
-EVENTS = {
-    "button": "押されたとき",
-    "entry": "Enter キーが押されたとき",
-    "checkbox": "チェックが切り替わったとき",
-    "combobox": "項目が選ばれたとき",
-    "listbox": "項目が選ばれたとき",
-    "table": "行が選ばれたとき",
-    "tree": "項目が選ばれたとき",
-    "radio": "項目が選ばれたとき",
-    "spinbox": "値が変わったとき（矢印・Enter キー）",
-    "scale": "動かしたとき（動かしている間ずっと）",
-    "image": "クリックされたとき",
-    "canvas": "マウスの左ボタンが押されたとき",
-}
+EVENTS = widget_types.events_view()
 
 # on_<id>_<名前>(ui) で呼ばれる追加のイベント: 名前 → (使える部品, 呼ばれるタイミング)
-EXTRA_EVENTS = {
-    "change": (("entry", "text"), "文字が変わるたびに"),
-    "double": (
-        ("listbox", "table", "tree", "canvas"),
-        "ダブルクリックされたとき（リスト・ツリーは項目、表は行）",
-    ),
-    "drag": (("canvas",), "ボタンを押したままマウスを動かしたとき"),
-    "release": (("canvas",), "マウスのボタンを離したとき"),
-    "right": (
-        ("listbox", "table", "tree", "canvas"),
-        "マウスの右ボタンが押されたとき（リスト・表・ツリーは、押した行・項目を選んでから）",
-    ),
-    "wheel": (("canvas",), "マウスのホイールが回されたとき"),
-    "edit": (("table",), "セルが書き換えられたとき（どのセルかは ui.edited で読む）"),
-    "open": (("tree",), "項目が開かれたとき（▷・ダブルクリック・→ キー）"),
-    "move": (("canvas",), "ボタンを押さずにマウスを動かしたとき"),
-}
+EXTRA_EVENTS = widget_types.extra_events_view()
 
 
 def split_handler_name(name, ids):

@@ -6,6 +6,8 @@
 
 ### その他
 
+- 部品の種類の登録表（widget_types.py）を作り、core の部品の種類の表（WIDGET_TYPES・EVENTS・EXTRA_EVENTS・
+  GROW_TALL・ALIGN_TYPES）をそこから作るようにした（拡張ポイントの最初の一歩。docs/design-extensions.md）
 - 画面の問題の調べ方を screen.layout_problems にまとめ、画面を開くとき・エディタの「問題を調べる」・テストで
   同じものを使うようにした。サンプルのテストも、パーツの `ui.emit` を受ける関数まで調べる
 

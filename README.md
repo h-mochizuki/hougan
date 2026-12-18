@@ -84,7 +84,7 @@ ToDo 帳を作りながら、この流れを順に試せる [チュートリア�
 | 自分の Python プログラムや既存の tkinter アプリから画面を出す | [Python から使う](docs/python.md) |
 | WSL2 での日本語表示・日本語入力 | [WSL2 の環境設定](docs/wsl2-setup.md) |
 | ファイル構成・テスト・CI | [開発](docs/development.md) |
-| これから作る拡張の仕組み（動画・帳票など）の仕様 | [設計メモ: 拡張の仕組み](docs/design-extensions.md) |
+| hougan を使って動画プレーヤーや帳票のアプリを作るための、拡張ポイントの仕様 | [設計メモ: 拡張ポイント](docs/design-extensions.md) |
 | 版ごとの変更 | [変更履歴](CHANGELOG.md) |
 
 ## ライセンス

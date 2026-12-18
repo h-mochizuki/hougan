@@ -6,6 +6,8 @@
 src/hougan/    本体
   cli.py         コマンド hougan（edit / run）の入り口
   core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり・伸びる列と行・倍率の計算）
+  widget_types.py  部品の種類の登録表（組み込みの部品の宣言。core の WIDGET_TYPES などはここから作る。
+                 設計は docs/design-extensions.md）
   editor/        エディタ
     grid.py        方眼の色などの決まり（描くのは ui/editor_draw.py）
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
