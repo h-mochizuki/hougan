@@ -1,0 +1,74 @@
+{
+  "title": "家計簿（パーツ）",
+  "cell": 32,
+  "panel": {
+    "cols": 20,
+    "rows": 9,
+    "widgets": [
+      {
+        "id": "income",
+        "type": "panel",
+        "text": "",
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 7,
+        "file": "tally.json",
+        "data": {
+          "title": "収入"
+        }
+      },
+      {
+        "id": "spending",
+        "type": "panel",
+        "text": "",
+        "x": 10,
+        "y": 0,
+        "w": 10,
+        "h": 7,
+        "file": "tally.json",
+        "data": {
+          "title": "支出"
+        }
+      },
+      {
+        "id": "lbl_balance",
+        "type": "label",
+        "text": "残り",
+        "x": 0,
+        "y": 7,
+        "w": 3,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "balance",
+        "type": "display",
+        "text": "",
+        "x": 3,
+        "y": 7,
+        "w": 7,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "reset",
+        "type": "button",
+        "text": "全部消す",
+        "x": 14,
+        "y": 7,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "note",
+        "type": "label",
+        "text": "左右は同じ tally.json を、見出しだけ変えて（data）埋め込んだもの",
+        "x": 0,
+        "y": 8,
+        "w": 20,
+        "h": 1
+      }
+    ]
+  }
+}

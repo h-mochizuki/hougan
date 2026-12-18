@@ -147,7 +147,8 @@ def on_cancel(ui):
 {"id": "right", "type": "panel", "text": "", "x": 6, "y": 0, "w": 6, "h": 3, "file": "parts/counter.json"}
 ```
 
-パーツは、自分の部品の id・handlers（`counter.json` なら `counter_handlers.py`）・`ui` を持つ画面です。
+パーツは、自分の部品の id・handlers（`counter.json` なら `counter_handlers.py`）・`ui` を持つ画面です
+（動くサンプルは [examples/screens/ledger](../examples/screens/ledger/)）。
 id はパーツの中だけで決まるので、同じファイルを 1 つの画面に何回でも埋め込めます（上の例は 2 回）。
 画面とパーツは、次の窓口でやり取りします。
 
@@ -267,6 +268,7 @@ def on_save(ui):
 | サンプル | 見どころ |
 |---|---|
 | examples/screens/windows | 別の画面を開く（`on_sb2` がモーダル、`on_sb3` が非モーダル）。開かれる側は settings.json と about.json |
+| examples/screens/ledger | パネルに同じ tally.json をパーツとして 2 つ埋め込む（`data`・`ui.emit`・`ui.part(...).call`・パーツのキー） |
 | examples/apps/memo | 保存していない変更があるときだけ閉じるときに確認する、ファイルを開く・保存するダイアログ |
 | examples/widgets/image | `ui.open_url` でブラウザを開く |
 | examples/apps/calc | Ctrl+C / Ctrl+V で、表示している数をコピー・貼り付けする（`ui.copy_text` / `ui.paste_text`） |

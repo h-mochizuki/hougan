@@ -8,7 +8,7 @@
 | [apps](#apps-小さなアプリ) | 小さなアプリ。1 本のアプリが、どう組み立ててあるかをまるごと読める |
 | [widgets](#widgets-部品の使い方) | 部品の使い方 |
 | [canvas](#canvas-キャンバス) | キャンバスに描く・マウスで図形を扱う |
-| [screens](#screens-画面の作り) | 別の画面を開く・重い処理・広げられる画面など、画面全体の作り |
+| [screens](#screens-画面の作り) | 別の画面を開く・重い処理・広げられる画面・パネルに別のファイルを埋め込む（パーツ）など、画面全体の作り |
 
 どれも `<分類>/<名前>/<名前>.json`（画面）と `<名前>_handlers.py`（動作）の組です。
 リポジトリのフォルダで、次のように動かします。
@@ -63,6 +63,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 |---|---|
 | [windows](screens/windows/)<br><img src="../docs/images/examples/windows.png" alt="windows の画面" width="240"> | 別の画面を開く（`settings.json` はモーダル、`about.json` は非モーダルで開かれる側。`settings.json` は入力チェックの例でもある）。重い処理を別スレッドで動かす・進捗バー・入力内容をまとめて保存して読み込む・閉じるときに確かめる（`shutdown`）。タブとパネルもある |
 | [resize](screens/resize/)<br><img src="../docs/images/examples/resize.png" alt="resize の画面" width="240"> | ウィンドウを広げると伸びる画面と、表（テーブル）の絞り込み・列の幅と寄せ方 |
+| [ledger](screens/ledger/)<br><img src="../docs/images/examples/ledger.png" alt="ledger の画面" width="240"> | 家計簿。収入と支出のパネルに、同じ `tally.json` をパーツとして埋め込む（見出しはパネルの `data` で変える）。パーツの合計が変わったら `ui.emit` で知らせ、「全部消す」は `ui.part(...).call` でパーツの関数を呼ぶ。パーツの中だけで効くキー（Ctrl+D で最後の金額を消す） |
 
 ## やりたいこと別
 
@@ -89,6 +90,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | 画像を出す・差し替える | [widgets/image](widgets/image/) |
 | マウスで描く・図形を動かす | [canvas/paint](canvas/paint/)・[canvas/shapes](canvas/shapes/)・[apps/layout](apps/layout/) |
 | hougan に無い部品を tkinter で作る | [widgets/custom](widgets/custom/) |
+| 画面の一部を別のファイルに分けて、使い回す（パーツ） | [screens/ledger](screens/ledger/)（`ui.part`・`ui.emit`・パネルの `data`） |
 
 ## サンプルを足すときは
 

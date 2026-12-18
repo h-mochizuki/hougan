@@ -225,6 +225,15 @@ def windows_after(ui, h):
     settle(ui.root, 3.0)  # 重い処理が終わってから閉じる
 
 
+def ledger(ui, h):
+    for pid, amounts in [("income", ["250000", "12000"]), ("spending", ["80000", "45000", "6800"])]:
+        part = ui.part(pid)
+        for a in amounts:
+            part.set("amount", a)
+            part.call("on_add")
+    ui.root.update()
+
+
 def resize(ui, h):
     ui.items["q"][1].insert("end", "山")  # 打ち込んだことにして、絞り込む（on_q_change）
     ui.root.update()
@@ -249,6 +258,7 @@ EXAMPLES = {
     "shapes": shapes,
     "windows": windows,
     "resize": resize,
+    "ledger": ledger,
 }
 AFTER = {"windows": windows_after}  # 撮ったあと、閉じる前にすること
 

@@ -3,6 +3,7 @@
 
 import textwrap
 import tkinter as tk
+from pathlib import Path
 
 import pytest
 
@@ -391,3 +392,28 @@ def test_part_keys_win_inside_the_part(keyed):
         w_.event_generate(seq)
         ui.root.update()
         assert log == expect
+
+
+LEDGER = str(
+    Path(__file__).resolve().parent.parent / "examples" / "screens" / "ledger" / "ledger.json"
+)
+
+
+def test_ledger_example(app, monkeypatch):
+    """サンプル examples/screens/ledger: 同じ tally.json を、見出し（data）を変えて 2 つ埋め込む"""
+    ui = embed.frame(app, LEDGER)
+    try:
+        income, spending = ui.part("income"), ui.part("spending")
+        assert (income.get("title"), spending.get("title")) == ("収入", "支出")
+        for part, amount in [(income, "250,000"), (income, "12000"), (spending, "80000")]:
+            part.set("amount", amount)
+            part.call("on_amount")  # 入力欄で Enter
+        assert income.get("sum") == "合計 262,000 円" and spending.get("sum") == "合計 80,000 円"
+        assert ui.get("balance") == "182,000 円"  # パーツの ui.emit("changed", 合計) で
+        income._key_handlers[menu.parse_key("Ctrl+D")]()  # パーツのキー: 最後の 12,000 円を消す
+        assert income.items_of("items") == ["250,000 円"] and ui.get("balance") == "170,000 円"
+        monkeypatch.setattr(ui, "confirm", lambda *a, **k: True)
+        ui._handlers.on_reset(ui)  # ui.part(...).call("reset")
+        assert income.items_of("items") == [] and ui.get("balance") == "0 円"
+    finally:
+        ui.close()

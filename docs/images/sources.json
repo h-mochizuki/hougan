@@ -23,6 +23,10 @@
     "example": "layout",
     "fingerprint": "74a732f410f5ec6c"
   },
+  "examples/ledger": {
+    "example": "ledger",
+    "fingerprint": "e394c8ad968a6925"
+  },
   "examples/memo": {
     "example": "memo",
     "fingerprint": "0d84df47e0bc011a"

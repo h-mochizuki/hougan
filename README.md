@@ -47,7 +47,7 @@ uv run hougan edit examples/tutorial/todo/todo.json    # エディタで開く�
 | `examples/apps/` | 小さなアプリ。電卓・ストップウォッチ・メモ帳・hougan だけで作ったレイアウトエディタ |
 | `examples/widgets/` | 部品の使い方。入力する部品（ラジオ・数値・スライダーなど）・画像・自由枠（tkinter で作る部品） |
 | `examples/canvas/` | キャンバス。マウスで絵を描く・図形を選んで動かす |
-| `examples/screens/` | 画面の作り。別の画面を開く・重い処理・入力内容の保存と、ウィンドウを広げると伸びる画面 |
+| `examples/screens/` | 画面の作り。別の画面を開く・重い処理・入力内容の保存と、ウィンドウを広げると伸びる画面、パネルに別のファイルを埋め込む（パーツ） |
 
 サンプルごとの説明と、どの順に見るとよいかは [examples/README.md](examples/README.md) にあります。
 

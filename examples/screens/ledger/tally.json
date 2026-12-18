@@ -1,0 +1,58 @@
+{
+  "title": "収支の一覧（パーツ）",
+  "cell": 32,
+  "panel": {
+    "cols": 10,
+    "rows": 7,
+    "widgets": [
+      {
+        "id": "title",
+        "type": "label",
+        "text": "（見出し）",
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 1
+      },
+      {
+        "id": "amount",
+        "type": "entry",
+        "text": "",
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 1,
+        "tip": "金額（円）を入れて Enter か「足す」"
+      },
+      {
+        "id": "add",
+        "type": "button",
+        "text": "足す",
+        "x": 6,
+        "y": 1,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "items",
+        "type": "listbox",
+        "text": "",
+        "x": 0,
+        "y": 2,
+        "w": 10,
+        "h": 4,
+        "tip": "Ctrl+D で、最後に足した金額を消す"
+      },
+      {
+        "id": "sum",
+        "type": "display",
+        "text": "",
+        "x": 0,
+        "y": 6,
+        "w": 10,
+        "h": 1,
+        "align": "right"
+      }
+    ]
+  }
+}

@@ -47,6 +47,7 @@ SHOTS = {
     "shapes": ("examples/shapes", "shapes"),
     "windows": ("examples/windows", "windows"),
     "resize": ("examples/resize", "resize"),
+    "ledger": ("examples/ledger", "ledger"),
     "editor": ("tutorial/editor", "todo"),  # チュートリアル: エディタで ToDo 帳を開いたところ
 }
 
