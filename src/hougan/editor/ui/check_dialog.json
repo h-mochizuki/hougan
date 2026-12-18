@@ -1,0 +1,199 @@
+{
+  "title": "入力チェック",
+  "cell": 28,
+  "panel": {
+    "cols": 14,
+    "rows": 13,
+    "widgets": [
+      {
+        "id": "required",
+        "type": "checkbox",
+        "text": "必須（空のままにできない）",
+        "x": 0,
+        "y": 0,
+        "w": 14,
+        "h": 1
+      },
+      {
+        "id": "lbl_kind",
+        "type": "label",
+        "text": "種類",
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "kind",
+        "type": "combobox",
+        "text": "",
+        "x": 6,
+        "y": 1,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lbl_min",
+        "type": "label",
+        "text": "最小値",
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "min",
+        "type": "entry",
+        "text": "",
+        "x": 6,
+        "y": 2,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lbl_max",
+        "type": "label",
+        "text": "最大値",
+        "x": 0,
+        "y": 3,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "max",
+        "type": "entry",
+        "text": "",
+        "x": 6,
+        "y": 3,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lbl_min_len",
+        "type": "label",
+        "text": "最小の文字数",
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "min_len",
+        "type": "entry",
+        "text": "",
+        "x": 6,
+        "y": 4,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lbl_max_len",
+        "type": "label",
+        "text": "最大の文字数",
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "max_len",
+        "type": "entry",
+        "text": "",
+        "x": 6,
+        "y": 5,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lbl_pattern",
+        "type": "label",
+        "text": "形式（正規表現）",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "pattern",
+        "type": "entry",
+        "text": "",
+        "x": 6,
+        "y": 6,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lbl_name",
+        "type": "label",
+        "text": "名前（エラーの文に使う）",
+        "x": 0,
+        "y": 7,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "name",
+        "type": "entry",
+        "text": "",
+        "x": 6,
+        "y": 7,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "lbl_message",
+        "type": "label",
+        "text": "エラーの文（省略可）",
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 1
+      },
+      {
+        "id": "message",
+        "type": "entry",
+        "text": "",
+        "x": 6,
+        "y": 8,
+        "w": 8,
+        "h": 1
+      },
+      {
+        "id": "hint",
+        "type": "label",
+        "text": "",
+        "x": 0,
+        "y": 9,
+        "w": 14,
+        "h": 2
+      },
+      {
+        "id": "remove",
+        "type": "button",
+        "text": "チェックを外す",
+        "x": 0,
+        "y": 12,
+        "w": 5,
+        "h": 1
+      },
+      {
+        "id": "ok",
+        "type": "button",
+        "text": "OK",
+        "x": 6,
+        "y": 12,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "cancel",
+        "type": "button",
+        "text": "キャンセル",
+        "x": 10,
+        "y": 12,
+        "w": 4,
+        "h": 1
+      }
+    ]
+  }
+}

@@ -1,10 +1,12 @@
 """hougan で作り直しているエディタの画面（src/hougan/editor/ui/editor.json）のテスト"""
 
+import tkinter as tk
 from pathlib import Path
 
 import pytest
 
 from hougan import core, menu, screen, widgets
+from hougan import ui as ui_module
 from hougan.ui import UI
 
 LAYOUT = str(
@@ -12,11 +14,13 @@ LAYOUT = str(
 )
 
 
-def test_layout_and_handlers_have_no_problem():
-    doc = core.load(LAYOUT)
+@pytest.mark.parametrize("name", ["editor", "menu_dialog", "check_dialog"])
+def test_layout_and_handlers_have_no_problem(name):
+    path = str(Path(LAYOUT).with_name(name + ".json"))
+    doc = core.load(path)
     assert core.validate(doc) == []
-    assert screen.check_handlers(screen.load_handlers(LAYOUT), doc) == []
-    assert screen.check_handlers_file(core.handlers_path(LAYOUT), doc) == []
+    assert screen.check_handlers(screen.load_handlers(path), doc) == []
+    assert screen.check_handlers_file(core.handlers_path(path), doc) == []
 
 
 def test_palette_lists_every_widget_type():
@@ -278,10 +282,27 @@ def test_new_asks_before_discarding(editor, tmp_path, monkeypatch):
     assert core.load(str(tmp_path / "t.json"))["panel"]["widgets"][1]["y"] == 0
 
 
+class NoDialogs:
+    """本物のメッセージボックスの代わり。使われたら、画面に出さずにテストを失敗させる
+    （出すと、閉じるまでテストが止まるため）"""
+
+    def __getattr__(self, name):
+        def fail(*args, **kwargs):
+            raise AssertionError(f"テストで messagebox.{name} が使われました: {args}")
+
+        return fail
+
+
+@pytest.fixture(autouse=True)
+def no_real_dialogs(monkeypatch):
+    monkeypatch.setattr(ui_module, "messagebox", NoDialogs())
+
+
 @pytest.fixture
-def alerts(editor, monkeypatch):
+def alerts(monkeypatch):
+    """ui.alert で出した文（エディタからも、エディタから開いたダイアログからも）"""
     got = []
-    monkeypatch.setattr(editor[0], "alert", lambda msg, *a, **k: got.append(msg))
+    monkeypatch.setattr(ui_module.UI, "alert", lambda self, msg, *a, **k: got.append(msg))
     return got
 
 
@@ -497,6 +518,136 @@ def test_right_click_menu(editor, tmp_path, monkeypatch):
     cv.mouse = (1, 1)
     h.on_grid_right(ui)
     assert ui.is_enabled("popup_align_left")  # 2 つ以上選んでいれば整列できる
+
+
+@pytest.fixture
+def modal(monkeypatch):
+    """ダイアログ（ui.open_modal で開く画面）を、待たずに操作する。
+    actions に関数 action(ダイアログの ui, ダイアログの handlers) を入れておくと、
+    開いたときに呼ぶ"""
+    actions = []
+
+    class HiddenToplevel(tk.Toplevel):  # ダイアログのウィンドウは、作ったらすぐ隠す
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.withdraw()
+
+    monkeypatch.setattr(screen.tk, "Toplevel", HiddenToplevel)
+
+    def wait(owner, child):
+        assert child.root.state() == "withdrawn"  # 画面に出していない
+        actions.pop(0)(child, screen.load_handlers(child.layout_path))
+
+    monkeypatch.setattr(ui_module, "wait_modal", wait)
+    return actions
+
+
+def test_settings(editor, alerts, monkeypatch):
+    ui, h = editor
+    answers = iter(["新しい画面", "閉じますか？", "", "40", "8"])
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
+    h.on_set_title(ui)
+    assert h.state.doc["title"] == "新しい画面"
+    h.on_set_confirm_close(ui)
+    assert h.state.doc["confirm_close"] == "閉じますか？"
+    h.on_set_confirm_close(ui)  # 空にすると確認しない
+    assert "confirm_close" not in h.state.doc
+    assert ui.get("status") == "閉じるときに確認しません"
+    h.on_set_cell(ui)
+    assert h.state.doc["cell"] == 40
+    h.on_set_cell(ui)
+    assert "16〜96" in alerts[-1] and h.state.doc["cell"] == 40
+    for _ in range(4):
+        h.on_undo(ui)
+    assert h.state.doc["title"] == core.new_doc()["title"]
+
+
+def test_menu_dialog(editor, alerts, modal):
+    ui, h = editor
+
+    def write(text):
+        def action(dialog, dh):
+            assert dialog.get("body") == ""  # 初めはメニューが無い
+            assert "1 行に 1 つ書きます" in dialog.get("help")
+            dialog.set("body", "表示\n  拡大 = 1bad")
+            dh.on_ok(dialog)  # 誤り: 開いたまま知らせる
+            assert alerts and not dialog._closed
+            dialog.set("body", text)
+            dh.on_ok(dialog)
+
+        return action
+
+    modal.append(write("ファイル\n  開く... = open [Ctrl+O]"))
+    h.on_edit_menu(ui)
+    assert h.state.doc["menu"][0]["items"][0] == {"id": "open", "label": "開く...", "key": "Ctrl+O"}
+    assert "メニューバーを変えました（項目 1 個）" in ui.get("status")
+    modal.append(lambda dialog, dh: dh.on_cancel(dialog))
+    h.on_edit_popups(ui)
+    assert "popups" not in h.state.doc
+
+
+def test_check_dialog(editor, alerts, modal, tmp_path, monkeypatch):
+    ui, h = editor
+    h.on_btn_edit_check(ui)
+    assert alerts[-1] == "入力チェックを付ける部品を 1 つ選んでください"
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 0)
+    h.on_btn_edit_check(ui)
+    assert "入力欄・複数行入力・選択肢・数値入力だけ" in alerts[-1]
+    ui.select_index("palette", 3)  # 入力欄を置く
+    h.on_palette(ui)
+    drag(ui, h, (0, 8), (3, 8))
+
+    def fill(dialog, dh):
+        assert dialog.root.title() == "入力チェック（entry1）"
+        assert dialog.is_shown("min_len")
+        dialog.set("required", True)
+        dialog.set("kind", "整数")
+        dialog.set("max", "10")
+        dh.on_ok(dialog)
+
+    modal.append(fill)
+    h.on_btn_edit_check(ui)
+    assert h.model.find(h.state.panel(), "entry1")["check"] == {
+        "required": True, "kind": "int", "max": 10,
+    }  # fmt: skip
+    assert "入力チェックを付けました" in ui.get("status")
+
+    def remove(dialog, dh):
+        assert dialog.get("max") == "10"  # 今の決まりが入っている
+        dh.on_remove(dialog)
+
+    modal.append(remove)
+    h.on_btn_edit_check(ui)
+    assert "check" not in h.model.find(h.state.panel(), "entry1")
+
+
+def test_check_dialog_hides_rules_the_widget_cannot_use(editor, modal, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    ui.select_index("palette", 6)  # 選択肢
+    h.on_palette(ui)
+    drag(ui, h, (0, 8), (3, 8))
+    seen = []
+    modal.append(lambda dialog, dh: seen.append(
+        (dialog.is_shown("required"), dialog.is_shown("kind"), dialog.is_shown("lbl_max"))
+    ) or dh.on_cancel(dialog))  # fmt: skip
+    h.on_btn_edit_check(ui)
+    assert seen == [(True, False, False)]
+
+
+def test_write_handlers(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    h.on_write_handlers(ui)
+    assert "動作を書く部品を 1 つ選んでください" in alerts[-1]
+    click(ui, h, 9, 0)
+    h.on_btn_write_handlers(ui)
+    assert ui.get("status").startswith("t_handlers.py に on_ok を追加しました")
+    h.on_write_all_handlers(ui)
+    assert "on_tbl" in ui.get("status") and "on_ok" not in ui.get("status")
+    src = (tmp_path / "t_handlers.py").read_text(encoding="utf-8")
+    assert "def on_ok(ui):" in src and "def on_inner(ui):" in src
 
 
 def test_zoom(editor):

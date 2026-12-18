@@ -1,0 +1,61 @@
+{
+  "title": "メニューバー",
+  "cell": 28,
+  "panel": {
+    "cols": 20,
+    "rows": 15,
+    "grow_cols": [
+      10
+    ],
+    "grow_rows": [
+      11
+    ],
+    "widgets": [
+      {
+        "id": "help",
+        "type": "label",
+        "text": "（書き方の説明）",
+        "x": 0,
+        "y": 0,
+        "w": 20,
+        "h": 6
+      },
+      {
+        "id": "example",
+        "type": "label",
+        "text": "（例）",
+        "x": 0,
+        "y": 6,
+        "w": 20,
+        "h": 3
+      },
+      {
+        "id": "body",
+        "type": "text",
+        "text": "",
+        "x": 0,
+        "y": 9,
+        "w": 20,
+        "h": 5
+      },
+      {
+        "id": "ok",
+        "type": "button",
+        "text": "OK",
+        "x": 12,
+        "y": 14,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "cancel",
+        "type": "button",
+        "text": "キャンセル",
+        "x": 16,
+        "y": 14,
+        "w": 4,
+        "h": 1
+      }
+    ]
+  }
+}

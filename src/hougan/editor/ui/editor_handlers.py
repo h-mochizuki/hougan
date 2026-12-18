@@ -13,6 +13,7 @@ import sys
 import editor_draw
 from editor_state import MOVE_MESSAGE, START_MESSAGE, EditState
 
+from hougan import menu
 from hougan.editor import model
 
 state = EditState()
@@ -28,6 +29,11 @@ def startup(ui):
     refresh(ui)
 
 
+MENU_EXAMPLE = (
+    "例:\nファイル\n  開く... = open [Ctrl+O]\n  -\n  終了 = quit [Ctrl+Q]\n"
+    "表示\n  [x] 折り返す = wrap"
+)
+POPUP_EXAMPLE = "例:\nshape_menu\n  塗る = paint\n  手前へ = front\n  -\n  消す = remove"
 PASTE_NOTE = "（Ctrl+V で貼り付け。別のパネルやタブ、別に開いたエディタにも貼れます）"
 ARROWS = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}
 
@@ -220,13 +226,39 @@ def on_btn_duplicate(ui):
 
 
 def on_btn_write_handlers(ui):
-    # ボタン「動作を書く (Ctrl+E)」: 押されたときに呼ばれる
-    pass
+    write_handlers(ui)
+
+
+def write_handlers(ui, every=False):
+    """handlers ファイルに on_<id>(ui) のひな形を書き足す（選択中の部品、または全部品）"""
+    widgets, problem = state.stub_targets(every)
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    if not state.path and not save(ui):  # ファイル名はレイアウトの保存先で決まる
+        return
+    say(ui, state.write_stubs(widgets))
 
 
 def on_btn_edit_check(ui):
-    # ボタン「入力チェック...」: 押されたときに呼ばれる
-    pass
+    """選択中の部品の入力チェックを決めるダイアログ（check_dialog.json）を開く"""
+    wd, problem = state.check_target()
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    said = []
+
+    def try_apply(form):
+        problem, message = state.apply_check(form)
+        if message:
+            said.append(message)
+        return problem
+
+    data = {"id": wd["id"], "type": wd["type"], "rules": wd.get("check"), "apply": try_apply}
+    if ui.open_modal("check_dialog.json", data=data):
+        refresh(ui)
+        if said:
+            say(ui, said[-1])
 
 
 def on_columns(ui):
@@ -458,13 +490,11 @@ def on_select_all(ui):
 
 
 def on_write_handlers(ui):
-    # メニューの「動作を書く（選択中の部品）」: 選ばれたときに呼ばれる（Ctrl+E でも）
-    pass
+    write_handlers(ui)
 
 
 def on_write_all_handlers(ui):
-    # メニューの「動作をまとめて書く（全部品）」: 選ばれたときに呼ばれる
-    pass
+    write_handlers(ui, every=True)
 
 
 def align(ui, how):
@@ -546,28 +576,69 @@ def tab_changed(ui, message):
 
 
 def on_set_title(ui):
-    # メニューの「画面のタイトル...」: 選ばれたときに呼ばれる
-    pass
+    title = ui.ask_text("ウィンドウのタイトル:", "画面のタイトル", state.doc["title"])
+    if state.set_title(title):
+        refresh(ui)
 
 
 def on_edit_menu(ui):
-    # メニューの「メニューバー...」: 選ばれたときに呼ばれる
-    pass
+    """メニューバーを、字下げした文章の形で編集するダイアログを開く"""
+    edit_menu_text(ui, "メニューバー", menu.TEXT_HELP, MENU_EXAMPLE, state.menu_text(),
+                   state.apply_menu_text)  # fmt: skip
+
+
+def edit_menu_text(ui, title, help_text, example, text, apply):
+    """メニューを文章で書くダイアログ（menu_dialog.json）を開き、OK なら apply(文章) で変える"""
+    said = []
+
+    def try_apply(new_text):
+        problem, message = apply(new_text)
+        if message:
+            said.append(message)
+        return problem
+
+    data = {"title": title, "help": help_text, "example": example, "text": text}
+    if ui.open_modal("menu_dialog.json", data={**data, "apply": try_apply}):
+        refresh(ui)
+        if said:
+            say(ui, said[-1])
 
 
 def on_edit_popups(ui):
-    # メニューの「右クリックメニュー...」: 選ばれたときに呼ばれる
-    pass
+    """右クリックメニューを、字下げした文章の形で編集するダイアログを開く"""
+    edit_menu_text(ui, "右クリックメニュー", menu.POPUP_HELP, POPUP_EXAMPLE, state.popups_text(),
+                   state.apply_popups_text)  # fmt: skip
 
 
 def on_set_confirm_close(ui):
-    # メニューの「閉じるときの確認...」: 選ばれたときに呼ばれる
-    pass
+    """閉じるときに出す確認の文を決める（空にすると確認しない）"""
+    text = ui.ask_text(
+        "画面を閉じるときに出す確認の文（空にすると確認しない）:\n"
+        "動作の中で ui.confirm_close() / ui.confirm_close(False) で切り替えることもできます",
+        "閉じるときの確認",
+        state.close_message(),
+    )
+    if text is None:
+        return  # キャンセル
+    message = state.set_confirm_close(text)
+    if message:
+        refresh(ui)
+        say(ui, message)
 
 
 def on_set_cell(ui):
-    # メニューの「1マスの大きさ(px)...」: 選ばれたときに呼ばれる
-    pass
+    text = ui.ask_text(
+        "1マスのピクセル数 (16〜96、96dpi の画面での大きさ):",
+        "1マスの大きさ",
+        str(state.doc["cell"]),
+    )
+    if text is None:
+        return
+    changed, problem = state.set_cell(text)
+    if problem:
+        ui.alert(problem, "確認")
+    elif changed:
+        refresh(ui)
 
 
 def on_zoom_in(ui):

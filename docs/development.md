@@ -12,10 +12,12 @@ src/hougan/    本体
     sidebar.py     左の部品の一覧と、右の欄
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
     ui/            hougan で作り直しているエディタ（画面 editor.json、動作 editor_handlers.py、
-                   編集の状態 editor_state.py、方眼を描く editor_draw.py）。
+                   編集の状態 editor_state.py、方眼を描く editor_draw.py、ダイアログ
+                   menu_dialog・check_dialog）。
                    作りかけ（開く・描く・選ぶ・パネルの出入り・拡大縮小・置く・動かす・大きさ・
                    範囲で選ぶ・削除・元に戻す・保存・実行・右の欄の適用・複製・コピー・貼り付け・
-                   整列・Tab の順番・右クリックメニューまで）で、まだ hougan edit からは使わない。
+                   整列・Tab の順番・右クリックメニュー・設定・入力チェック・動作の雛形まで）で、
+                   まだ hougan edit からは使わない。
                    動かして見るには
                    uv run hougan run src/hougan/editor/ui/editor.json
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
