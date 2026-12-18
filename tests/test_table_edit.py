@@ -216,6 +216,9 @@ def test_editor_sits_on_the_cell_and_keys_work(made, root):
     pump(root)
     assert w.editor is None and ui.items_of("tbl")[1][1] == "青みかん"
     assert [c[0] for c in calls] == [(0, 1), (1, 1)]
+    if root.tk.call("tk", "windowingsystem") == "aqua":
+        # macOS の選択肢の一覧は OS のメニューで、出すと閉じるまで戻らない（フォーカスも移らない）
+        return
     w.start_edit(0, 2)
     pump(root)
     root.tk.call("ttk::combobox::Post", w.editor)  # 選択肢の一覧を出しても、編集は続く
