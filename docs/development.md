@@ -7,23 +7,20 @@ src/hougan/    本体
   cli.py         コマンド hougan（edit / run）の入り口
   core.py        レイアウトデータの扱い（読み書き・検査・ひな形づくり・伸びる列と行・倍率の計算）
   editor/        エディタ
-    app.py         本体（メニュー・マウスとキーの操作・ファイル）
-    grid.py        真ん中の方眼の描画と、表示の拡大・縮小
-    sidebar.py     左の部品の一覧と、右の欄
+    app.py         前のエディタの本体（hougan edit --old。しばらく残す）
+    grid.py        方眼の色などの決まり（両方のエディタで使う）と、前のエディタの方眼の描画
+    sidebar.py     前のエディタの、左の部品の一覧と右の欄
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
-    ui/            hougan で作り直しているエディタ（画面 editor.json、動作 editor_handlers.py、
+    move_handlers.py  パネルを別のファイルに分けるとき、中の部品の動作を移す（tkinter 不要）
+    ui/            hougan で作ったエディタ（hougan edit の標準。画面 editor.json、動作 editor_handlers.py、
                    編集の状態 editor_state.py（役割ごとに editor_mouse.py などに分けてある。分担は
                    editor_state.py の冒頭）、方眼を描く editor_draw.py、ダイアログ
                    menu_dialog・check_dialog）。左の部品の一覧と右の欄は、パネルに埋め込んだ別のファイル
                    （パーツ）: editor_palette・editor_props・editor_columns・editor_inner・editor_panel。
                    パーツの handlers は ui.emit で知らせるだけで、決める処理は editor_handlers.py の
                    on_<パネルのid>_<名前> にある。
-                   作りかけ（開く・描く・選ぶ・パネルの出入り・拡大縮小・置く・動かす・大きさ・
-                   範囲で選ぶ・削除・元に戻す・保存・実行・右の欄の適用・複製・コピー・貼り付け・
-                   整列・Tab の順番・右クリックメニュー・設定・入力チェック・動作の雛形まで）で、
-                   まだ hougan edit からは使わない。
-                   動かして見るには
-                   uv run hougan run src/hougan/editor/ui/editor.json
+                   エディタの画面そのものを直すときは
+                   uv run hougan edit src/hougan/editor/ui/editor.json
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
   embed.py       既存の tkinter アプリに画面を出す入り口
 examples/      サンプル。目的ごとの分類に分け、<分類>/<名前>/<名前>.json とその動作 <名前>_handlers.py を置く

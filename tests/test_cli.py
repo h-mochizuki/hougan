@@ -12,7 +12,8 @@ from hougan import cli, editor, runner
 @pytest.fixture
 def called(monkeypatch):
     got = []
-    monkeypatch.setattr(editor, "open_editor", lambda path: got.append(("edit", path)))
+    monkeypatch.setattr(editor, "open_editor", lambda path: got.append(("edit_old", path)))
+    monkeypatch.setattr(editor, "open_new_editor", lambda path: got.append(("edit", path)))
     monkeypatch.setattr(
         runner,
         "run",
@@ -27,11 +28,17 @@ def test_edit_with_and_without_layout(called):
     assert called == [("edit", "screen.json"), ("edit", None)]
 
 
-def test_edit_new_opens_the_editor_made_with_hougan(monkeypatch, tmp_path):
+def test_edit_old_opens_the_previous_editor(called):
+    cli.main(["edit", "screen.json", "--old"])
+    cli.main(["edit", "screen.json", "--new"])  # 前からの書き方。今は標準と同じ
+    assert called == [("edit_old", "screen.json"), ("edit", "screen.json")]
+
+
+def test_edit_opens_the_editor_made_with_hougan(monkeypatch, tmp_path):
     got = []
     monkeypatch.setattr(runner, "run", lambda path, data=None: got.append((path, data)))
-    cli.main(["edit", "--new"])
-    cli.main(["edit", "screen.json", "--new"])
+    cli.main(["edit"])
+    cli.main(["edit", "screen.json"])
     assert [path for path, _ in got] == [editor.NEW_EDITOR] * 2
     assert got[0][1] == {"path": None}
     assert got[1][1]["path"] == str(Path("screen.json").resolve())  # 開くレイアウト

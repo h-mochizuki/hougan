@@ -342,6 +342,8 @@ def open_window(
     tips.setup(ui, doc)  # ツールチップ（説明と、入力チェックの理由）
     ui._run_builders()  # 自由枠の中身を作る
     open_parts(ui)  # パーツの startup は、この画面の startup より先に呼ばれる
+    if not isinstance(win, tk.Frame):  # ショートカットキーを、入力欄のもともとの動きより先に
+        menu.guard_inputs(win)
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
     problems = core.validate(doc) + check_handlers(handlers, doc, part=owner is not None)

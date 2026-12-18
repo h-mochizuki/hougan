@@ -444,3 +444,34 @@ def test_real_key_presses_reach_handlers(made, root):
     entry.event_generate("<Key-F1>", when="now")
     root.update()
     assert log == ["open", "open", "f1", "ctrl_l", "f1"]
+
+
+def test_menu_keys_come_before_the_input_own_keys(made, root):
+    """入力欄では、ショートカットキーを入力欄のもともとの動き（Text の Ctrl+O は改行を入れる、
+    Entry の Ctrl+D は 1 文字消す など）より先に受ける。名札は部品のクラスの直前に 1 つだけ入る"""
+    text, entry, button = tk.Text(root), tk.Entry(root), tk.Button(root)
+    menu.guard_inputs(root)
+    menu.guard_inputs(root)  # 2 回呼んでも 1 つだけ
+    tag = menu.input_key_tag(root)
+    for w in (text, entry):
+        tags = w.bindtags()
+        assert tags.count(tag) == 1 and tags.index(tag) == tags.index(w.winfo_class()) - 1
+    assert tag not in button.bindtags()  # 入力欄だけ
+    assert "<Control-Key-o>" in root.bind_class(tag)
+
+
+@pytest.mark.window
+def test_menu_key_in_text_does_not_run_the_text_own_key(made, root):
+    ui, log = made
+    text = tk.Text(root)
+    text.pack()
+    menu.guard_inputs(root)
+    text.insert("1.0", "abc")
+    text.mark_set("insert", "1.1")
+    root.deiconify()
+    text.focus_force()
+    root.update()
+    text.event_generate("<Control-o>")
+    root.update()
+    assert log == ["open"]
+    assert text.get("1.0", "end-1c") == "abc"  # Text の Ctrl+O（改行を入れる）は動かない

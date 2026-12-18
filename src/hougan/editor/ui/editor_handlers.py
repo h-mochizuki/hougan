@@ -43,7 +43,7 @@ def startup(ui):
     palette(ui).select_index("palette", 0)
     ui.set("status", START_MESSAGE)
     refresh(ui)
-    path = (ui.data or {}).get("path")  # hougan edit --new レイアウト.json で開いたとき
+    path = (ui.data or {}).get("path")  # hougan edit レイアウト.json で開いたとき
     if path:
         load_path(ui, path)
 

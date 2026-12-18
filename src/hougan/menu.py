@@ -537,8 +537,33 @@ def _bind_key(win, key, aqua, action, ui):
         return "break"
 
     ui._key_handlers[key] = handle
+    tag = input_key_tag(win)
     for seq in key.sequences(aqua):
         win.bind(seq, handle)
+        # 入力欄では、入力欄のもともとの動き（Ctrl+D で 1 文字消すなど）より先に呼ぶ
+        # （guard_inputs で、入力欄の名札の前にこの名札を入れる。呼んだら入力欄の動きはしない）
+        win.bind_class(tag, seq, handle)
+
+
+def input_key_tag(win):
+    """画面 win のショートカットキーを、入力欄で先に受ける名札（bindtags）の名前"""
+    return f"hougan_keys{win.winfo_id()}"
+
+
+def guard_inputs(win):
+    """画面 win の中の入力欄（文字を入力する部品）に、ショートカットキーを先に受ける名札を入れる。
+    部品を作り終えてから呼ぶ（埋め込んだパーツの中の入力欄にも入れる）"""
+    tag = input_key_tag(win)
+    todo = [win]
+    while todo:
+        w = todo.pop()
+        todo.extend(w.winfo_children())
+        if w.winfo_class() in TEXT_INPUT_CLASSES:
+            tags = list(w.bindtags())
+            if tag not in tags:  # 部品のクラスの名札の直前（ui.bind_key で付けたキーは先のまま）
+                cls = w.winfo_class()
+                tags.insert(tags.index(cls) if cls in tags else 0, tag)
+                w.bindtags(tuple(tags))
 
 
 def check_key_handlers(names, doc, ids):
