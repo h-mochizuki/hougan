@@ -67,7 +67,7 @@ hougan は tkinter のほかに使うパッケージが無いので、入れる�
    ```powershell
    py -m venv .venv
    .venv\Scripts\Activate.ps1
-   pip install https://github.com/h-mochizuki/hougan/archive/refs/tags/v0.10.0.zip
+   pip install https://github.com/h-mochizuki/hougan/archive/refs/tags/v0.11.0.zip
    ```
 
 3. **使う**:
@@ -83,13 +83,13 @@ hougan は tkinter のほかに使うパッケージが無いので、入れる�
 - `Activate.ps1` が「このシステムではスクリプトの実行が無効になっている」と止められたら、
   先に `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を実行します
 - `hougan` が見つからないときは、`py -m hougan edit` のようにしても同じです
-- 上の zip の形なら Git は要りません。Git が入っていれば `pip install git+https://github.com/h-mochizuki/hougan.git@v0.10.0` でも同じです
+- 上の zip の形なら Git は要りません。Git が入っていれば `pip install git+https://github.com/h-mochizuki/hougan.git@v0.11.0` でも同じです
 - 入れるときはインターネットが要ります。pip が組み立て用のパッケージ（`hatchling`）を
   PyPI から取ってきて使います。組み立てが終われば残りません
 - [リリースページ](https://github.com/h-mochizuki/hougan/releases) の Assets にある
   `hougan-<版>-py3-none-any.whl`（組み立て済みのファイル）を落として `pip install hougan-0.2.1-py3-none-any.whl`
   とすれば、組み立てが要らないので、インターネットにつながらない PC にも入れられます
-- 最新にする・版を変えるときは、URL の版（`v0.10.0`）を変えて、`pip install --force-reinstall --no-deps` で入れ直します
+- 最新にする・版を変えるときは、URL の版（`v0.11.0`）を変えて、`pip install --force-reinstall --no-deps` で入れ直します
 
 ## 最新にする・版を固定する
 
@@ -97,5 +97,5 @@ hougan は tkinter のほかに使うパッケージが無いので、入れる�
   pip なら `pip install --force-reinstall --no-deps git+https://github.com/h-mochizuki/hougan.git`
   （版の番号が同じだと、`--force-reinstall` を付けないと入れ直されない）
 - **版を固定する**: uv は `uv.lock` に使ったコミットを記録するので、`uv sync` するだけなら同じ版が入る。
-  URL の後ろに `@タグ`（例: `git+https://github.com/h-mochizuki/hougan.git@v0.10.0`）や `@コミットID` を付けて固定することもできる。
+  URL の後ろに `@タグ`（例: `git+https://github.com/h-mochizuki/hougan.git@v0.11.0`）や `@コミットID` を付けて固定することもできる。
   版ごとの変更は [変更履歴](../CHANGELOG.md) を見てください
