@@ -96,6 +96,29 @@ def startup(ui):
     ui.sort("items", "値段")              # 初めから値段の安い順に
 ```
 
+### 表のセルの編集
+
+列に `"edit"` を書いた表（[表のセルの編集](widgets.md#表のセルの編集)）は、使う人がセルを書き換えると
+`on_<id>_edit(ui)` が呼ばれます。そのとき、表の行（`ui.items_of`）はもう新しい値になっています。
+
+| 書き方 | すること |
+|---|---|
+| `ui.edited(id)` | 書き換えられたセルの `(行の番号, 列の番号)`。行の番号は、並べ替えていても入れた順の番号（`ui.items_of` と同じ） |
+| `ui.set_cell(id, 行, 列, 値)` | セルを書き換える（列は番号か見出しの文字）。`on_<id>_edit` は呼ばれない |
+
+入力を確かめて、だめなら元に戻すこともできます。
+
+```python
+def on_items_edit(ui):
+    row, col = ui.edited("items")
+    value = ui.items_of("items")[row][col]
+    if col == 2 and not value.isdigit():
+        ui.set_cell("items", row, col, prices[row])   # 元の値に戻す
+        ui.set("message", "値段は数で入れてください")
+        return
+    prices[row] = value
+```
+
 ### ツリー
 
 ツリーは、フォルダの中身のような、階層のある項目を出す部品です。

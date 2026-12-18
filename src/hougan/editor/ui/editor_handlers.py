@@ -108,6 +108,12 @@ def on_columns(ui):
     pass
 
 
+def on_columns_edit(ui):
+    # 表: 列の幅・寄せ方のセルが書き換えられたときに呼ばれる
+    row, col = ui.edited("columns")
+    pass
+
+
 def on_inner_tab(ui):
     # 数値入力: 値が変わったとき（矢印・Enter キー）に呼ばれる
     pass

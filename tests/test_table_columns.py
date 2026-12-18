@@ -3,6 +3,7 @@
 import pytest
 
 from hougan import core, widgets
+from hougan.core import Column as C
 from hougan.editor import app as editor
 from hougan.ui import UI
 
@@ -23,20 +24,20 @@ def table(columns=None, text="コード,名前,値段", w=10):
 # --- レイアウトの読み書き -------------------------------------------------------
 def test_columns_from_text_or_list():
     assert core.table_columns(table()) == [
-        ("コード", None, "left"),
-        ("名前", None, "left"),
-        ("値段", None, "left"),
+        C("コード", None, "left"),
+        C("名前", None, "left"),
+        C("値段", None, "left"),
     ]
-    assert core.table_columns(table(text="")) == [("列1", None, "left")]
+    assert core.table_columns(table(text="")) == [C("列1", None, "left")]
     assert core.table_columns(table(CODE_NAME_PRICE, text="")) == [
-        ("コード", 2, "left"),
-        ("名前", None, "left"),
-        ("値段", 2.5, "right"),
+        C("コード", 2, "left"),
+        C("名前", None, "left"),
+        C("値段", 2.5, "right"),
     ]
     # 見出しには「,」も「:」も書ける
     assert core.table_columns(table(["a,b", {"title": "比率:1", "align": "center"}])) == [
-        ("a,b", None, "left"),
-        ("比率:1", None, "center"),
+        C("a,b", None, "left"),
+        C("比率:1", None, "center"),
     ]
 
 
@@ -47,6 +48,11 @@ def test_set_columns_writes_columns_only_when_a_width_or_align_is_given():
     assert wd["text"] == "コード,名前"
     core.set_table_columns(wd, [("コード", None, "left"), ("値段", None, "right")])
     assert wd["columns"] == ["コード", {"title": "値段", "align": "right"}]  # 左は書かない
+    core.set_table_columns(wd, [("コード", None, "left", ["a", "b"]), ("名前", None, "left", True)])
+    assert wd["columns"] == [
+        {"title": "コード", "edit": ["a", "b"]},
+        {"title": "名前", "edit": True},
+    ]
     core.set_table_columns(wd, [("コード", None, "left"), ("名前", None, "left")])
     assert "columns" not in wd  # 幅も寄せ方も無ければ、今までと同じ文字だけの形
     assert wd["text"] == "コード,名前"
@@ -65,6 +71,10 @@ def test_set_columns_writes_columns_only_when_a_width_or_align_is_given():
         (table([{"title": "b", "width": 0}]), "列「b」の幅 0 は"),
         (table([{"title": "b", "width": True}]), "列「b」の幅 True は"),
         (table([{"title": "b", "width": "2"}]), "列「b」の幅 '2' は"),
+        (table([{"title": "b", "edit": True}, {"title": "c", "edit": ["左", "右"]}]), None),
+        (table([{"title": "b", "edit": "yes"}]), "列「b」の edit 'yes' は"),
+        (table([{"title": "b", "edit": []}]), "列「b」の edit [] は"),
+        (table([{"title": "b", "edit": [1, 2]}]), "列「b」の edit [1, 2] は"),
         ({**table(), "type": "listbox", "columns": ["a"]}, "表にだけ書けます"),
     ],
 )
@@ -227,6 +237,19 @@ def test_editor_rejects_bad_width(ed, bad):
     assert "columns" not in ed.sel_widget()
 
 
+def test_editor_keeps_cell_edit_settings(ed):
+    """エディタの欄に無いセルの編集（edit）も、幅や寄せ方を変えたとき・列を並べ替えたとき残る"""
+    wd = ed.sel_widget()
+    wd["columns"] = ["コード", {"title": "名前", "edit": True}, {"title": "値段", "edit": ["a"]}]
+    ed.update_props()
+    ed.col_vars[0][1].set("2")
+    ed.apply_props()
+    assert [c.edit for c in core.table_columns(wd)] == [False, True, ["a"]]
+    ed.vars["text"].set("値段,名前")
+    ed.apply_props()
+    assert [c.edit for c in core.table_columns(wd)] == [["a"], True]
+
+
 def test_editor_keeps_titles_with_commas(ed):
     """JSON に書いた「a,b」のような見出しは、文字を変えなければそのまま（幅だけ変えられる）"""
     wd = ed.sel_widget()
@@ -235,7 +258,7 @@ def test_editor_keeps_titles_with_commas(ed):
     assert ed.vars["text"].get() == "a,b,c"
     ed.col_vars[0][1].set("3")
     ed.apply_props()
-    assert core.table_columns(wd) == [("a,b", 3, "left"), ("c", 2, "right")]
+    assert core.table_columns(wd) == [C("a,b", 3, "left"), C("c", 2, "right")]
 
 
 def test_editor_sets_align_and_keeps_it_when_columns_change(ed):
@@ -251,7 +274,7 @@ def test_editor_sets_align_and_keeps_it_when_columns_change(ed):
     assert aligns(ed) == ["左", "中央", "右"]
     ed.vars["text"].set("値段,備考")
     ed.apply_props()
-    assert core.table_columns(wd) == [("値段", None, "right"), ("備考", None, "left")]
+    assert core.table_columns(wd) == [C("値段", None, "right"), C("備考", None, "left")]
     ed.col_vars[0][2].set("左")
     ed.apply_props()
     assert "columns" not in wd  # 幅も寄せ方も決めていなければ、文字だけの形に戻る

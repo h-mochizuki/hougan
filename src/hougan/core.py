@@ -15,6 +15,7 @@ import copy
 import json
 import os
 import re
+from typing import NamedTuple
 
 from . import checks, menu, tips
 
@@ -227,37 +228,52 @@ def unique_id(doc, t):
 ALIGNS = ("left", "center", "right")
 
 
+class Column(NamedTuple):
+    """表の列。width は幅のマス（None なら残りを分け合う）、align は ALIGNS のどれか、
+    edit はセルを編集できるか（False・True（文字を打ち込む）・選択肢のリスト（その中から選ぶ））"""
+
+    title: str
+    width: float | None = None
+    align: str = "left"
+    edit: bool | list = False
+
+
 def table_columns(wd):
-    """表の列の一覧 [(見出し, 幅のマス, 寄せ方), ...]。
-    幅が決まっていなければ None（残りを分け合う）。寄せ方は ALIGNS のどれか。
+    """表の列の一覧（Column のリスト）。
     columns があればそれを、無ければ文字（「コード,名前」のカンマ区切り）を読む"""
     cols = wd.get("columns")
     if cols is None:
-        return [(title, None, "left") for title in split_items(wd.get("text", "")) or ["列1"]]
+        return [Column(title) for title in split_items(wd.get("text", "")) or ["列1"]]
     out = []
     for c in cols:
         if isinstance(c, str):
-            out.append((c, None, "left"))
+            out.append(Column(c))
         else:
-            out.append((c["title"], c.get("width"), c.get("align", "left")))
-    return out or [("列1", None, "left")]
+            out.append(
+                Column(c["title"], c.get("width"), c.get("align", "left"), c.get("edit", False))
+            )
+    return out or [Column("列1")]
 
 
 def set_table_columns(wd, columns):
-    """表の列を [(見出し, 幅のマス or None, 寄せ方), ...] にする。幅も寄せ方もどれも決めていなければ
-    columns を書かず、文字（カンマ区切り）だけにする（今までのレイアウトと同じ形）"""
-    wd["text"] = ",".join(title for title, _, _ in columns)
-    if all(width is None and align == "left" for _, width, align in columns):
+    """表の列を columns（Column か、(見出し, 幅, 寄せ方, 編集) の組のリスト）にする。
+    幅・寄せ方・編集をどの列も決めていなければ、columns を書かず、文字（カンマ区切り）だけにする
+    （今までのレイアウトと同じ形）"""
+    columns = [Column(*c) for c in columns]
+    wd["text"] = ",".join(c.title for c in columns)
+    if all(c == Column(c.title) for c in columns):
         wd.pop("columns", None)
         return
     out = []
-    for title, width, align in columns:
-        c = {"title": title}
-        if width is not None:
-            c["width"] = width
-        if align != "left":
-            c["align"] = align
-        out.append(title if len(c) == 1 else c)
+    for c in columns:
+        d = {"title": c.title}
+        if c.width is not None:
+            d["width"] = c.width
+        if c.align != "left":
+            d["align"] = c.align
+        if c.edit:
+            d["edit"] = c.edit
+        out.append(c.title if len(d) == 1 else d)
     wd["columns"] = out
 
 
@@ -268,7 +284,10 @@ def columns_problems(wd):
     wid, cols = wd["id"], wd["columns"]
     if wd["type"] != "table":
         return [f"'{wid}' の columns は、表にだけ書けます"]
-    how = '（列ごとに "見出し" か {"title": "見出し", "width": 幅のマス, "align": "right"}）'
+    how = (
+        '（列ごとに "見出し" か {"title": "見出し", "width": 幅のマス, "align": "right", '
+        '"edit": true}）'
+    )
     if not isinstance(cols, list) or not cols:
         return [f"'{wid}' の columns は、列のリストで書いてください" + how]
     errs = []
@@ -278,7 +297,7 @@ def columns_problems(wd):
         if not isinstance(c, dict) or not isinstance(c.get("title"), str):
             errs.append(f"'{wid}' の columns の {i + 1} 列目の書き方が違います" + how)
             continue
-        extra = sorted(set(c) - {"title", "width", "align"})
+        extra = sorted(set(c) - {"title", "width", "align", "edit"})
         if extra:
             errs.append(
                 f"'{wid}' の columns の {i + 1} 列目に、使えない項目があります: {', '.join(extra)}"
@@ -296,6 +315,15 @@ def columns_problems(wd):
                 f"'{wid}' の列「{c['title']}」の寄せ方 {c['align']!r} は、"
                 + "・".join(f'"{a}"' for a in ALIGNS)
                 + " のどれかで書いてください"
+            )
+        edit = c.get("edit", False)
+        if not (
+            isinstance(edit, bool)
+            or (isinstance(edit, list) and edit and all(isinstance(e, str) for e in edit))
+        ):
+            errs.append(
+                f"'{wid}' の列「{c['title']}」の edit {edit!r} は、true / false か、"
+                '選択肢の文字のリスト（["左", "中央", "右"] など）で書いてください'
             )
     return errs
 
@@ -390,7 +418,7 @@ def _fix_all(panel):
     for wd in panel["widgets"]:
         wd.setdefault("text", "")
         if wd["type"] == "table" and not columns_problems(wd) and "columns" in wd:
-            wd["text"] = ",".join(title for title, _, _ in table_columns(wd))
+            wd["text"] = ",".join(c.title for c in table_columns(wd))
         fix_children(wd)
         for sub in child_panels(wd):
             _fix_all(sub)
@@ -441,6 +469,7 @@ EXTRA_EVENTS = {
         "マウスの右ボタンが押されたとき（リスト・表・ツリーは、押した行・項目を選んでから）",
     ),
     "wheel": (("canvas",), "マウスのホイールが回されたとき"),
+    "edit": (("table",), "セルが書き換えられたとき（どのセルかは ui.edited で読む）"),
     "open": (("tree",), "項目が開かれたとき（▷・ダブルクリック・→ キー）"),
     "move": (("canvas",), "ボタンを押さずにマウスを動かしたとき"),
 }
@@ -640,6 +669,7 @@ def duplicate_widget(doc, panel, wd):
 ID_METHODS = (
     "get", "set", "set_items", "items_of", "selected_index", "values", "enable", "disable",
     "is_enabled", "show", "hide", "is_shown", "focus", "custom", "canvas",
+    "sort", "sorted_by", "edited", "set_cell",
 )  # fmt: skip
 
 

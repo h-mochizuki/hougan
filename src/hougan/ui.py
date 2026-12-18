@@ -145,19 +145,32 @@ class UI:
         見出しの文字。None なら入れた順に戻す。並べ替えは見た目だけで、ui.get・ui.selected_index・
         ui.items_of は入れた順のまま"""
         w = self._table(wid, "sort")
-        if isinstance(column, str):
-            if column not in w.titles:
-                raise ValueError(
-                    f"表 '{wid}' に見出し '{column}' の列はありません（見出し: "
-                    + "・".join(w.titles)
-                    + "）"
-                )
-            column = w.titles.index(column)
+        if column is not None:
+            column = self._column(wid, w, column)
         w.sort(column, descending)
 
     def sorted_by(self, wid):
         """表を並べている (列の番号, 降順か)。並べていなければ None"""
         return self._table(wid, "sorted_by").sorted_by
+
+    def edited(self, wid):
+        """表で最後に書き換えられたセルの (行の番号, 列の番号)（on_<id>_edit の中で使う）。
+        行の番号は、並べ替えていても入れた順の番号（ui.get・ui.items_of と同じ）。
+        まだ書き換えられていなければ None"""
+        return self._table(wid, "edited").last_edit
+
+    def set_cell(self, wid, row, column, value):
+        """表の row 行（入れた順の番号）column 列（番号か見出しの文字）のセルを value にする。
+        on_<id>_edit は呼ばない"""
+        w = self._table(wid, "set_cell")
+        w.set_cell(row, self._column(wid, w, column), value)
+
+    @staticmethod
+    def _column(wid, w, column):
+        try:
+            return w.column_index(column)
+        except ValueError as e:
+            raise ValueError(f"表 '{wid}' の{e}") from None
 
     def _table(self, wid, method):
         t, w, _ = self._item(wid)

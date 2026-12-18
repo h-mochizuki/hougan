@@ -124,7 +124,7 @@ def show_columns(ed, wd):
     if not wd or wd["type"] != "table":
         _hint(ed.colbox, "表を選ぶと、列ごとの幅と寄せ方を\n入れられます", 0)
         return
-    for r, (title, width, align) in enumerate(core.table_columns(wd)):
+    for r, (title, width, align, _) in enumerate(core.table_columns(wd)):
         var = tk.StringVar(value="" if width is None else f"{width:g}")
         align_var = tk.StringVar(value=ALIGN_LABELS.get(align, "左"))
         tk.Label(ed.colbox, text=title).grid(row=r, column=0, sticky="e")

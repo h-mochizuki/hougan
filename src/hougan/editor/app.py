@@ -672,6 +672,9 @@ class Editor:
             columns = self.read_columns(wd)
             if isinstance(columns, str):
                 return self.err(columns)
+            # セルの編集（edit）は、エディタの欄に無いので、同じ見出しの列のものを引き継ぐ
+            edits = {c.title: c.edit for c in core.table_columns(wd)}
+            columns = [core.Column(*c[:3], edits.get(c[0], False)) for c in columns]
         old_id = wd["id"]
         self.push_undo()
         wd.update(id=new_id, text=v["text"].get(), x=x, y=y, w=w, h=h)
@@ -711,7 +714,7 @@ class Editor:
             widths.append((title, int(width) if width.is_integer() else width, align))
         old = core.table_columns(wd)
         text = self.vars["text"].get()
-        if text == ",".join(title for title, _, _ in old) and len(widths) == len(old):
+        if text == ",".join(c.title for c in old) and len(widths) == len(old):
             return widths
         by_title = {}
         for title, width, align in widths:
