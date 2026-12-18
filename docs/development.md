@@ -14,7 +14,7 @@ src/hougan/    本体
     ui/            hougan で作り直しているエディタ（画面 editor.json、動作 editor_handlers.py、
                    編集の状態 editor_state.py、方眼を描く editor_draw.py）。
                    作りかけ（開く・描く・選ぶ・パネルの出入り・拡大縮小・置く・動かす・大きさ・
-                   範囲で選ぶ・削除・元に戻す・保存・実行まで）で、まだ hougan edit
+                   範囲で選ぶ・削除・元に戻す・保存・実行・右の欄の適用まで）で、まだ hougan edit
                    からは使わない。動かして見るには
                    uv run hougan run src/hougan/editor/ui/editor.json
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）

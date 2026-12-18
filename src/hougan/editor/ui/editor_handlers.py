@@ -120,43 +120,78 @@ def zoom(ui, factor, x=None, y=None):
 
 
 def on_prop_id(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply(ui)
 
 
 def on_prop_text(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply(ui)
 
 
 def on_prop_tip(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply(ui)
 
 
 def on_prop_x(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply(ui)
 
 
 def on_prop_y(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply(ui)
 
 
 def on_prop_w(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply(ui)
 
 
 def on_prop_h(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply(ui)
 
 
 def on_btn_apply(ui):
-    # ボタン「適用」: 押されたときに呼ばれる
-    pass
+    """選んでいる部品を、右の欄の値にする（入力欄で Enter を押しても）。変えたら True"""
+    wd = state.widget()
+    if not wd:
+        return False
+    old_id = wd["id"]
+    values = {k: ui.get("prop_" + k) for k in ("id", "text", "tip", "x", "y", "w", "h")}
+    problem = state.apply_props(values, ui.items_of("columns"))
+    if problem:
+        ui.alert(problem, "確認")
+        return False
+    refresh(ui)
+    if state.selection[0] != old_id:
+        rename_in_handlers(ui, old_id, state.selection[0])
+    return True
+
+
+def rename_in_handlers(ui, old_id, new_id):
+    """id を変えたとき、handlers ファイルの on_<id> と ui.get("id") などを書き換えるか聞く"""
+    plan = state.rename_plan(old_id, new_id)
+    if plan is None:
+        return
+    name, pre = plan["name"], plan["prefix"]
+    if plan["conflict"]:
+        ui.alert(
+            f"{name} に {pre}{new_id} が既にあるため、書き換えませんでした。\n"
+            f"{pre}{old_id} は手で直してください。",
+            "確認",
+        )
+        return
+    if not ui.confirm(
+        f"{name} の中の id '{old_id}' を '{new_id}' に書き換えますか？\n\n"
+        f"・関数名 {pre}{old_id}（呼び出しを含む）: {plan['funcs']} か所\n"
+        f'・ui.get("{old_id}") などの id: {plan["calls"]} か所',
+        "handlers も直しますか？",
+    ):
+        say(ui, f"{name} は書き換えませんでした（実行すると {pre}{old_id} を警告します）")
+        return
+    with open(plan["path"], "w", encoding="utf-8") as f:
+        f.write(plan["source"])
+    say(
+        ui,
+        f"{name} の '{old_id}' を '{new_id}' に書き換えました"
+        f"（{plan['funcs'] + plan['calls']} か所）。レイアウトも保存してください",
+    )
 
 
 def on_btn_delete(ui):
@@ -184,9 +219,8 @@ def on_columns(ui):
 
 
 def on_columns_edit(ui):
-    # 表: 列の幅・寄せ方のセルが書き換えられたときに呼ばれる
-    row, col = ui.edited("columns")
-    pass
+    if not on_btn_apply(ui):  # 幅・寄せ方を書き換えたら、すぐ決める
+        ui.set_items("columns", state.columns_rows())  # 決められなければ、表を元に戻す
 
 
 def on_inner_tab(ui):
@@ -197,18 +231,21 @@ def on_inner_tab(ui):
 
 
 def on_inner_cols(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply_inner(ui)
 
 
 def on_inner_rows(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply_inner(ui)
 
 
 def on_btn_apply_inner(ui):
-    # ボタン「サイズ適用」: 押されたときに呼ばれる
-    pass
+    problem, message = state.apply_inner(ui.get("inner_cols"), ui.get("inner_rows"))
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    refresh(ui)
+    if message:
+        say(ui, message)
 
 
 def on_btn_enter_inner(ui):
@@ -220,28 +257,30 @@ def on_btn_enter_inner(ui):
 
 
 def on_panel_cols(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply_panel(ui)
 
 
 def on_panel_rows(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply_panel(ui)
 
 
 def on_panel_grow_cols(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply_panel(ui)
 
 
 def on_panel_grow_rows(ui):
-    # 入力欄: Enter キーが押されたときに呼ばれる
-    pass
+    on_btn_apply_panel(ui)
 
 
 def on_btn_apply_panel(ui):
-    # ボタン「適用」: 押されたときに呼ばれる
-    pass
+    problem = state.apply_panel(
+        ui.get("panel_cols"), ui.get("panel_rows"),
+        ui.get("panel_grow_cols"), ui.get("panel_grow_rows"),
+    )  # fmt: skip
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    refresh(ui)
 
 
 def on_new(ui):

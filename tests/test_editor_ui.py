@@ -278,6 +278,100 @@ def test_new_asks_before_discarding(editor, tmp_path, monkeypatch):
     assert core.load(str(tmp_path / "t.json"))["panel"]["widgets"][1]["y"] == 0
 
 
+@pytest.fixture
+def alerts(editor, monkeypatch):
+    got = []
+    monkeypatch.setattr(editor[0], "alert", lambda msg, *a, **k: got.append(msg))
+    return got
+
+
+def test_apply_props(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 0)
+    ui.set("prop_text", "決定")
+    ui.set("prop_y", "8")
+    ui.set("prop_tip", "押すと決まる")
+    h.on_prop_y(ui)  # 入力欄で Enter
+    wd = h.model.find(h.state.panel(), "ok")
+    assert (wd["text"], wd["y"], wd["tip"]) == ("決定", 8, "押すと決まる")
+    h.on_undo(ui)
+    assert h.model.find(h.state.panel(), "ok")["y"] == 0
+    for field, value, problem in [
+        ("prop_x", "a", "整数で入力"),
+        ("prop_id", "1abc", "id は英数字と _ だけ"),
+        ("prop_id", "tbl", "他の部品が使っています"),
+        ("prop_w", "1", "最小サイズ"),
+    ]:
+        click(ui, h, 9, 0)
+        ui.set(field, value)
+        h.on_btn_apply(ui)
+        assert problem in alerts[-1]
+    assert h.model.find(h.state.panel(), "ok")["w"] == 3  # 変わっていない
+
+
+def test_rename_rewrites_handlers(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    handlers = tmp_path / "t_handlers.py"
+    handlers.write_text('def on_ok(ui):\n    ui.get("ok")\n', encoding="utf-8")
+    monkeypatch.setattr(ui, "confirm", lambda *a, **k: True)
+    click(ui, h, 9, 0)
+    ui.set("prop_id", "decide")
+    h.on_btn_apply(ui)
+    assert h.state.selection == ["decide"]
+    assert handlers.read_text(encoding="utf-8") == 'def on_decide(ui):\n    ui.get("decide")\n'
+    assert "2 か所" in ui.get("status")
+
+
+def test_table_column_cells_apply_at_once(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 3)
+    ui.set_cell("columns", 1, 1, "3")
+    ui.set_cell("columns", 1, 2, "中央")
+    h.on_columns_edit(ui)
+    wd = h.model.find(h.state.panel(), "tbl")
+    assert wd["columns"] == [
+        {"title": "a", "width": 2, "align": "right"},
+        {"title": "b", "width": 3, "align": "center"},
+    ]
+    assert ui.items_of("columns") == [["a", "2", "右"], ["b", "3", "中央"]]
+    ui.set_cell("columns", 0, 1, "x")
+    h.on_columns_edit(ui)
+    assert "列「a」の幅は" in alerts[-1]
+    assert ui.items_of("columns")[0] == ["a", "2", "右"]  # 決められなければ元に戻す
+    ui.set("prop_text", "b,c")  # 見出しを変えると、同じ見出しの列の幅・寄せ方を引き継ぐ
+    h.on_btn_apply(ui)
+    assert ui.items_of("columns") == [["b", "3", "中央"], ["c", "", "左"]]
+
+
+def test_apply_inner_and_panel_size(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    h.on_btn_apply_inner(ui)
+    assert alerts[-1] == "パネルかタブを選んでください"
+    click(ui, h, 0, 0)
+    ui.set("inner_cols", "2")
+    h.on_inner_cols(ui)
+    assert "中の部品が入らなくなります" in alerts[-1]
+    ui.set("inner_cols", "8")
+    h.on_btn_apply_inner(ui)
+    assert h.model.find(h.state.panel(), "box")["panel"]["cols"] == 8
+    ui.set("panel_cols", "30")
+    ui.set("panel_grow_cols", "3,29")
+    ui.set("panel_grow_rows", "x")
+    h.on_btn_apply_panel(ui)
+    assert "整数をカンマ区切り" in alerts[-1]
+    ui.set("panel_grow_rows", "1")
+    h.on_panel_grow_rows(ui)
+    p = h.state.panel()
+    assert (p["cols"], p["grow_cols"], p["grow_rows"]) == (30, [3, 29], [1])
+    ui.set("panel_cols", "5")
+    h.on_btn_apply_panel(ui)
+    assert "伸びる列は 0〜4" in alerts[-1]
+
+
 def test_zoom(editor):
     ui, h = editor
     cv = ui.canvas("grid")
