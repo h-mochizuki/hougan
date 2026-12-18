@@ -176,28 +176,12 @@ def stub_problem(wd):
     )
 
 
-def tab_index(text, count):
-    """右の欄のタブ番号（1 始まりの文字）を、0 始まりで count 個の範囲に収めた番号にする"""
-    try:
-        i = int(text) - 1
-    except ValueError:
-        i = 0
-    return max(0, min(i, count - 1))
-
-
 # ---------------------------------------------------------------- 表示の倍率
 def next_zoom(factor, d):
     """今の倍率 factor から、1 段階上げた（d=1）／下げた（d=-1）倍率"""
     if d > 0:
         return next((z for z in ZOOMS if z > factor + 1e-9), ZOOMS[-1])
     return next((z for z in reversed(ZOOMS) if z < factor - 1e-9), ZOOMS[0])
-
-
-def font_size(base, factor, auto):
-    """方眼の文字の大きさ。base は既定のフォントの大きさ（負ならピクセル指定）。
-    ポイント指定の文字は Tk が DPI に合わせて拡大済みなので、自動の倍率 auto との比だけかける"""
-    size = round(base * factor) if base < 0 else round(base * factor / auto)
-    return size or base
 
 
 # ---------------------------------------------------------------- 複数選択・まとめて動かす

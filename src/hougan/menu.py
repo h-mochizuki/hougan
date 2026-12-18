@@ -55,8 +55,6 @@ NAMED_KEYS = {
     "numminus": ("KP_Subtract", "NumMinus"),
     **{f"f{n}": (f"F{n}", f"F{n}") for n in range(1, 13)},
 }
-# 表示の名前が関数名に使えないキーの、関数名での名前（on_key_ctrl_equal など）
-HANDLER_WORDS = {"equal": "equal"}
 MODIFIERS = {"ctrl": "Ctrl", "control": "Ctrl", "shift": "Shift", "alt": "Alt"}
 MOD_ORDER = ("Ctrl", "Alt", "Shift")
 TK_MODS = {"Ctrl": "Control", "Alt": "Alt", "Shift": "Shift"}
@@ -161,12 +159,6 @@ def key_of_handler(name):
         return None
     words = name[len(HANDLER_PREFIX) :].split("_")
     return parse_key("+".join(words))
-
-
-def handler_of_key(key):
-    """Key を、そのキーで呼ばれる関数名（on_key_ctrl_s など）にする"""
-    words = [m.lower() for m in key.mods] + [HANDLER_WORDS.get(key.key, key._shown.lower())]
-    return HANDLER_PREFIX + "_".join(words)
 
 
 def fires_on(key, widget_class):

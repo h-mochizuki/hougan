@@ -13,6 +13,8 @@
 - hougan で作ったエディタの動作（editor_handlers.py）を、役割ごとのファイルに分けた（editor_side.py・
   editor_menu_file.py・editor_menu_edit.py・editor_menu_panel.py・editor_menu_settings.py・editor_common.py）。
   動きは変えていない
+- 前のエディタだけが使っていた関数を消した（core の duplicate_widget・find_place、menu の handler_of_key、
+  editor/model の tab_index・font_size）
 
 ## 0.12.0（2026-12-18）
 

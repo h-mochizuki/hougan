@@ -98,10 +98,9 @@ def test_parse_key_rejects(text, reason):
         ("on_key_ctrl_numminus", "Ctrl+NumMinus"),
     ],
 )
-def test_key_of_handler_and_back(name, label):
+def test_key_of_handler(name, label):
     key = menu.key_of_handler(name)
     assert key.label() == label
-    assert menu.key_of_handler(menu.handler_of_key(key)) == key
 
 
 def test_key_of_handler_other_names():

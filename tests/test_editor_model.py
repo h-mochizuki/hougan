@@ -99,23 +99,11 @@ def test_stub_problem():
     assert "動作がありません" in model.stub_problem({"type": "label"})
 
 
-@pytest.mark.parametrize("text, expected", [("2", 1), ("0", 0), ("99", 2), ("x", 0)])
-def test_tab_index(text, expected):
-    assert model.tab_index(text, 3) == expected
-
-
 def test_next_zoom():
     assert model.next_zoom(1.0, 1) == 1.25
     assert model.next_zoom(1.1, -1) == 1.0  # 段階の間からは、近い段階へ
     assert model.next_zoom(model.ZOOMS[-1], 1) == model.ZOOMS[-1]
     assert model.next_zoom(model.ZOOMS[0], -1) == model.ZOOMS[0]
-
-
-def test_font_size():
-    assert model.font_size(9, 2.0, 1.0) == 18  # ポイント指定
-    assert model.font_size(9, 1.5, 1.5) == 9  # 自動の倍率では Tk の拡大のまま
-    assert model.font_size(-12, 2.0, 1.0) == -24  # ピクセル指定
-    assert model.font_size(9, 0.01, 1.0) == 9  # 0 にはしない
 
 
 def test_grow_message():
