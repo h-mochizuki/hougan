@@ -17,15 +17,26 @@ from hougan.widgets import build_panel
 
 def load_handlers(layout_path, explicit=None):
     """レイアウトに対応する handlers ファイルを読み込む（無ければ None）。
-    画面を開くたびに読み込み直すので、handlers のグローバル変数は画面ごとに別になる。"""
+    画面を開くたびに読み込み直すので、handlers のグローバル変数は画面ごとに別になる。
+    handlers から同じフォルダのほかの .py を import できるよう、そのフォルダを import の探し先に足す
+    （import したファイルは、Python のふつうの import と同じく 1 度だけ読まれ、
+    画面どうしで共有される）"""
     path = explicit or core.handlers_path(layout_path)
     if not os.path.exists(path):
         return None
+    make_importable(os.path.dirname(os.path.abspath(path)))
     name = os.path.splitext(os.path.basename(path))[0]
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def make_importable(folder):
+    """folder の .py を import できるようにする（sys.path の先頭に足す。足してあれば何もしない）。
+    python でスクリプトを動かしたとき、そのスクリプトのフォルダが先頭に入るのと同じ"""
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
 
 
 def check_handlers(handlers, doc):

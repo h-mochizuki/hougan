@@ -52,6 +52,36 @@ def on_greet(ui):                           # greet ボタンが押されたと�
 新しい id の `on_<id>` が既にあるときは書き換えません。書き換えたあとは、レイアウトも保存してください
 （元に戻す（Ctrl+Z）で id を戻しても、handlers は戻りません）。
 
+### ファイルを分ける
+
+handlers が長くなったら、画面に関係の無い処理（計算、ファイルの読み書きなど）を別のファイルに分けられます。
+handlers と同じフォルダに .py を置き、`.py` を除いた名前で import します。
+
+```python
+# store.py（handlers と同じフォルダ）
+ITEMS = []
+
+def add(text):
+    ITEMS.append(text)
+    return len(ITEMS)
+```
+
+```python
+# screen_handlers.py
+import store
+
+def on_add(ui):
+    n = store.add(ui.get("name"))
+    ui.set("count", f"{n} 件")
+```
+
+- handlers のフォルダは、Python でスクリプトを動かしたときと同じく、import の探し先の先頭に入る
+- handlers は画面を開くたびに読み直す（グローバル変数は画面ごとに別）が、import したファイルは
+  1 度だけ読まれ、どの画面からも同じものが使われる。画面の間で共有したいデータは、こちらに置ける
+- 分けたファイルでエラーが起きたときも、そのファイルの何行目かを知らせる
+- 別のフォルダの画面で、同じ名前のファイル（たとえばどちらも `store.py`）を使うと、先に読んだ方が使われる。
+  名前を変えて避ける
+
 ## 呼ばれる関数
 
 | 関数 | 呼ばれるとき | 戻り値 |

@@ -176,6 +176,8 @@ def explain(exc):
         return (
             f"モジュール '{exc.name}' が見つかりません。"
             "名前の打ち間違いか、まだインストールしていないことが考えられます"
+            "（自分で作ったファイルなら、handlers と同じフォルダに置き、"
+            ".py を除いた名前で import します）"
         )
     if isinstance(exc, ZeroDivisionError):
         return "0 で割ろうとしています。割る前に、0 でないか確かめてください"
