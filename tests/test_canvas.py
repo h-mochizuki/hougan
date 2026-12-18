@@ -657,7 +657,7 @@ def test_load_photo_reads_the_file_in_python(root, monkeypatch):
         made.append(sorted(kw))
         return real(*a, **kw)
 
-    monkeypatch.setattr(widgets.tk, "PhotoImage", photo)
+    monkeypatch.setattr(widgets.image.tk, "PhotoImage", photo)
     img = widgets.load_photo(root, EXAMPLES / "widgets" / "image" / "images" / "sun.png")
     assert (img.width(), img.height()) == (96, 96)
     assert made == [["data", "master"]]

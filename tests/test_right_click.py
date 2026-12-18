@@ -121,7 +121,7 @@ def test_real_right_clicks(root):
     root.geometry("420x280")
     root.deiconify()
     root.update()
-    right = widgets._right_button(root)
+    right = widgets.common._right_button(root)
     release = right.replace("ButtonPress", "ButtonRelease")
 
     lb = ui._item("lst")[1].listbox

@@ -463,7 +463,7 @@ def test_spinbox_value_range_and_event(root, ui):
     "text, ok", [("", True), ("-", True), ("-12", True), ("3", True), ("a", False), ("1-", False)]
 )
 def test_spinbox_accepts_only_integers(text, ok):
-    assert widgets._is_int_input(text) is ok
+    assert widgets.build._is_int_input(text) is ok
 
 
 @pytest.mark.window

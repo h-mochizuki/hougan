@@ -13,7 +13,8 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from hougan import checks, core, errors, menu, tips, widgets
+from hougan import checks, core, errors, menu, tips
+from hougan.widgets.build import _place as place
 
 # WSL で、Windows 側の既定のブラウザでページを開くコマンド（上から順に、あるものを使う）
 WSL_OPENERS = ("wslview", "explorer.exe")
@@ -401,7 +402,7 @@ class UI:
             w = self.outer[one]
             w.hougan_hidden = not on
             if on:
-                widgets._place(w, w.hougan_rect)
+                place(w, w.hougan_rect)
             else:
                 w.place_forget()
 

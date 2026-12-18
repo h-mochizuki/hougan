@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+### その他
+
+- widgets.py（1858 行）を、表・ツリー・画像・キャンバスなどの役割ごとのファイルに分けた（hougan.widgets パッケージ。
+  `from hougan import widgets` や `widgets.build_panel` などは今までどおり使える）
+
 ## 0.10.0（2026-12-18）
 
 ### 追加

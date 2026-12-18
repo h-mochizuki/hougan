@@ -225,7 +225,7 @@ def test_hidden_widget_stays_hidden_when_relaid_out(ui):
     """伸びるパネルは大きさが変わるたびに _place で並べ直す。隠した部品は置かず、位置だけ覚える"""
     w = ui.outer["go"]
     ui.hide("go")
-    widgets._place(w, (10, 20, 100, 40))
+    widgets.build._place(w, (10, 20, 100, 40))
     assert w.place_info() == {}
     ui.show("go")
     info = w.place_info()
