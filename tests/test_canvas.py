@@ -633,7 +633,8 @@ def test_wheel_handler_can_scroll_as_usual(root):
     assert cv.view[1] > 0 and cv.view[0] == 0
     cv._on_wheel(5, 5, -1, state=0x1)  # Shift で横へ
     assert cv.view[0] > 0
-    cv._on_wheel(5, 5, 1, state=0x4)  # Ctrl: 拡大して、スクロールはしない
+    ctrl = 0x8 if root.tk.call("tk", "windowingsystem") == "aqua" else 0x4  # macOS は ⌘
+    cv._on_wheel(5, 5, 1, state=ctrl)  # Ctrl: 拡大して、スクロールはしない
     assert cv.zoom == 2
 
 
