@@ -39,50 +39,123 @@ def make_importable(folder):
         sys.path.insert(0, folder)
 
 
-def check_handlers(handlers, doc):
+def check_handlers(handlers, doc, part=False):
     """handlers の on_<id> のうち、呼ばれないもの（レイアウトに無い id を指している、
-    その部品では起きない操作を指している）を文章のリストで返す"""
+    その部品では起きない操作を指している）を文章のリストで返す。
+    part: パネルに埋め込む画面（パーツ）の handlers か（キーの on_key_ は呼ばれない）"""
     names = [
         n
         for n in (vars(handlers) if handlers is not None else ())
         if n.startswith(("on_", "build_")) and callable(getattr(handlers, n))
     ]
-    return check_handler_names(names, doc)
+    return check_handler_names(names, doc, part)
 
 
-def check_handlers_file(path, doc):
-    """handlers ファイル path を（実行せずに）読み、check_handlers と同じことを調べる。
-    エディタで保存するときに使う。文法エラーならそのことを返す"""
-    if not os.path.exists(path):
-        return check_handler_names([], doc)  # 自由枠があれば、build_<id> が無いことを知らせる
+def _parse_handlers(path):
+    """handlers ファイル path を（実行せずに）読む。(構文木, 問題の文) を返す（どちらかは None）"""
     name = os.path.basename(path)
     try:
         with open(path, encoding="utf-8") as f:
-            tree = ast.parse(f.read(), filename=path)
+            return ast.parse(f.read(), filename=path), None
     except SyntaxError as e:
         hint = errors.syntax_hint(e)
-        return [
+        return None, (
             f"{name} に文法エラーがあります（{e.lineno} 行目: {e.msg}）"
             + (f"。{hint}" if hint else "")
-        ]
+        )
     except (OSError, UnicodeDecodeError) as e:
-        return [f"{name} を読めません: {e}"]
-    names = [
+        return None, f"{name} を読めません: {e}"
+
+
+def _handler_names(tree):
+    return [
         node.name
         for node in tree.body
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
         and node.name.startswith(("on_", "build_"))
     ]
-    return check_handler_names(names, doc)
 
 
-def check_handler_names(names, doc):
+def check_handlers_file(path, doc, part=False):
+    """handlers ファイル path を（実行せずに）読み、check_handlers と同じことを調べる。
+    エディタで保存するときに使う。文法エラーならそのことを返す"""
+    if not os.path.exists(path):
+        return check_handler_names([], doc, part)  # 自由枠があれば、build_<id> が無いことを知らせる
+    tree, problem = _parse_handlers(path)
+    if problem:
+        return [problem]
+    return check_handler_names(_handler_names(tree), doc, part)
+
+
+def emitted_names(path):
+    """handlers ファイル path の中で ui.emit("名前", ...) と書いた名前（読めなければ空）"""
+    if not os.path.exists(path):
+        return []
+    tree, _ = _parse_handlers(path)
+    found = []
+    for node in ast.walk(tree) if tree else ():
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "emit"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            found.append(node.args[0].value)
+    return list(dict.fromkeys(found))
+
+
+def check_parts(layout_path, doc, deep=True, _opening=()):
+    """レイアウト layout_path（中身 doc）のパネルに埋め込むファイルの handlers を、実行せずに調べる:
+    パーツでは呼ばれない on_key_ と、ui.emit("名前") を受ける on_<パネルのid>_<名前> が
+    埋め込む側の handlers に無いこと。deep なら、中のパーツの中も調べる
+    （deep=False は ui.emit だけを調べる。画面を開くときに、パーツごとに調べるため）"""
+    own = core.handlers_path(layout_path)
+    tree, _ = _parse_handlers(own) if os.path.exists(own) else (None, None)
+    names = set(_handler_names(tree)) if tree else set()
+    opening = (*_opening, os.path.normpath(os.path.abspath(layout_path)))
+    problems = []
+    for wd in core.all_widgets(doc["panel"]):
+        if not core.is_part(wd) or wd["type"] != "panel":
+            continue
+        target = core.part_path(layout_path, wd)
+        if target in opening:
+            continue  # 読み合い（core.validate が知らせる）
+        try:
+            part = core.load(target)
+        except Exception:  # noqa: BLE001  読めないことは core.validate が知らせる
+            continue
+        found = []
+        if deep:  # パーツの handlers の、呼ばれないキーの関数
+            found = check_handlers_file(core.handlers_path(target), part, part=True)
+            found = [p for p in found if menu.HANDLER_PREFIX in p.split(":")[0]]
+        for name in emitted_names(core.handlers_path(target)):
+            fn = f"on_{wd['id']}_{name}"
+            if fn not in names:
+                found.append(
+                    f'ui.emit("{name}") で知らせても、{os.path.basename(own)} に {fn} がありません'
+                )
+        if deep:
+            found += check_parts(target, part, True, opening)
+        problems += [f"{wd['file']}: {p}" for p in found]
+    return problems
+
+
+def check_handler_names(names, doc, part=False):
     """on_ / build_ で始まる関数名 names のうち、呼ばれないものと、
     自由枠なのに build_<id> が無いものを文章のリストで返す"""
     types = {wd["id"]: wd["type"] for wd in core.all_widgets(doc["panel"])}
     menu_ids = {e["id"] for e in menu.menu_items(doc) if isinstance(e.get("id"), str)}
     ids = list(types) + sorted(menu_ids - set(types))
     problems = menu.check_key_handlers(names, doc, set(ids))
+    if part:  # パーツ（パネルに埋め込んだ画面）には、ショートカットキーが無い
+        problems += [
+            f"{n}: パネルに埋め込むと、キーの関数は呼ばれません"
+            "（キーは埋め込む側の handlers に書く）"
+            for n in sorted(set(names))
+            if n.startswith(menu.HANDLER_PREFIX) and n[len("on_") :] not in ids
+        ]
     part_ids = [wd["id"] for wd in core.all_widgets(doc["panel"]) if core.is_part(wd)]
     for name in sorted(set(names)):
         if any(name.startswith(f"on_{pid}_") for pid in part_ids):
@@ -271,7 +344,8 @@ def open_window(
     open_parts(ui)  # パーツの startup は、この画面の startup より先に呼ばれる
 
     # レイアウトの問題と、handlers の書き間違い（on_<id> の id が無い）を知らせる
-    problems = core.validate(doc) + check_handlers(handlers, doc)
+    problems = core.validate(doc) + check_handlers(handlers, doc, part=owner is not None)
+    problems += check_parts(layout_path, doc, deep=False)  # パーツの ui.emit を受ける関数
     for msg in problems:
         print("警告:", msg, file=sys.stderr)
     if problems:

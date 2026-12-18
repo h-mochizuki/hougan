@@ -376,6 +376,19 @@ def save(ui):
     return True
 
 
+def on_check_all(ui):
+    """この画面と、埋め込んだファイル（パーツ）の中までの問題を、まとめて調べて知らせる"""
+    problems = state.problems()
+    if not problems:
+        say(ui, "問題はありません（埋め込んだファイルも調べました）")
+        ui.alert("問題はありません（埋め込んだファイルも調べました）", "問題を調べる")
+        return
+    say(ui, f"問題が {len(problems)} 件あります")
+    more = f"\n（ほか {len(problems) - 20} 件）" if len(problems) > 20 else ""
+    ui.alert(f"次の問題があります（{len(problems)} 件）:\n" + "\n".join(problems[:20]) + more,
+             "問題を調べる")  # fmt: skip
+
+
 def save_as(ui):
     path = ui.ask_save_file(filetypes=[("レイアウト", "*.json")], default_ext=".json")
     if not path:
@@ -400,13 +413,18 @@ LAYOUT_TYPES = [("レイアウト", "*.json"), ("すべて", "*")]
 
 
 def on_open_part(ui):
-    """埋め込んだファイルを、別のウィンドウのエディタで開く"""
+    """埋め込んだファイルを、このエディタの上にもう 1 つ開く（閉じるまで、こちらは操作できない）"""
     path = state.part_file()
     if path is None:
         ui.alert("ファイルを埋め込んだパネルを 1 つ選んでください", "確認")
         return
-    subprocess.Popen([sys.executable, "-m", "hougan", "edit", "--new", path])
-    say(ui, f"{os.path.basename(path)} を別のウィンドウで開きました")
+    if not os.path.exists(path):
+        ui.alert(f"{os.path.basename(path)} が見つかりません", "確認")
+        return
+    say(ui, f"{os.path.basename(path)} を編集しています（閉じると、こちらに戻ります）")
+    ui.open_modal("editor.json", data={"path": path})
+    refresh(ui)
+    say(ui, f"{os.path.basename(path)} の編集を終えました")
 
 
 def on_split_part(ui):

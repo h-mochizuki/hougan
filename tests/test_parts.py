@@ -180,10 +180,10 @@ def test_validate_finds_files_reading_each_other(tmp_path):
     write(tmp_path, "a", [w("to_b", "panel", 0, 0, 3, 3, file="b.json")])
     write(tmp_path, "b", [w("to_a", "panel", 0, 0, 3, 3, file="a.json")])
     problems = core.validate(core.load(tmp_path / "a.json"), str(tmp_path / "a.json"))
-    assert problems == [
+    assert (
         "b.json: 'to_a' のファイル a.json は、読み込んでいる途中のファイルをまた読み込みます"
         "（読み合い）"
-    ]
+    ) in problems
 
 
 def test_part_panel_keeps_file_and_has_no_inner_panel(tmp_path):
@@ -199,3 +199,86 @@ def test_check_handlers_accepts_emitted_names(tmp_path):
     doc = core.new_doc(cols=10, rows=4)
     doc["panel"]["widgets"].append(w("box", "panel", 0, 0, 3, 3, file="p.json"))
     assert screen.check_handler_names(["on_box_changed", "on_box_anything"], doc) == []
+
+
+@pytest.mark.parametrize(
+    ("panel", "part", "grow", "expected"),
+    [
+        ((5, 3, ""), (4, 2), {}, None),  # 見出しが無ければ、枠に 1 マスずつ
+        ((5, 4, "見出し"), (4, 2), {}, None),  # 見出しがあれば、縦にもう 1 マス
+        ((5, 3, ""), (6, 2), {}, "はみ出した分は、スクロール"),
+        ((5, 3, ""), (4, 1), {}, "余った所は空いたまま"),
+        ((5, 3, ""), (3, 1), {"grow_cols": [0], "grow_rows": [0]}, None),  # 伸びれば埋まる
+    ],
+)
+def test_panel_size_and_part_grid(tmp_path, panel, part, grow, expected):
+    """埋め込むパネルの大きさと、埋め込むファイルの方眼が合っていなければ知らせる"""
+    pw, ph, text = panel
+    path = write(tmp_path, "p", [], cols=part[0], rows=part[1])
+    doc = core.load(path)
+    doc["panel"].update(grow)
+    core.save(path, doc)
+    main = write(
+        tmp_path, "main", [{**w("box", "panel", 0, 0, pw, ph, file="p.json"), "text": text}]
+    )
+    problems = core.validate(core.load(main), main)
+    if expected is None:
+        assert problems == []
+    else:
+        [problem] = problems
+        assert problem.startswith("'box' の中に入るのは ") and expected in problem
+
+    """パーツの handlers の on_key_（呼ばれない）と、受ける関数の無い ui.emit を、
+    中の中まで調べる"""
+
+
+def test_check_parts_finds_keys_and_unreceived_emits(tmp_path):
+    """パーツの handlers の on_key_（呼ばれない）と、受ける関数の無い ui.emit を、
+    中の中まで調べる"""
+    (tmp_path / "parts").mkdir()
+    write(tmp_path / "parts", "inner", [w("x", "button", 0, 0, 3, 1)], """
+        def on_key_f5(ui):
+            pass
+
+        def on_x(ui):
+            ui.emit("pressed")
+    """, cols=4, rows=2)  # fmt: skip
+    write(tmp_path / "parts", "outer", [w("deep", "panel", 0, 0, 5, 3, file="inner.json")], """
+        def on_deep_pressed(ui):
+            ui.emit("changed", 1)
+            ui.emit("closed")
+    """, cols=5, rows=3)  # fmt: skip
+    main = write(tmp_path, "main", [w("box", "panel", 0, 0, 6, 4, file="parts/outer.json")], """
+        def on_box_changed(ui, n):
+            pass
+    """)  # fmt: skip
+    assert screen.check_parts(main, core.load(main)) == [
+        'parts/outer.json: ui.emit("closed") で知らせても、main_handlers.py に'
+        " on_box_closed がありません",
+        "parts/outer.json: inner.json: on_key_f5: パネルに埋め込むと、キーの関数は呼ばれません"
+        "（キーは埋め込む側の handlers に書く）",
+    ]
+    assert core.validate(core.load(main), main) == []  # 大きさは合っている
+
+
+def test_opening_warns_keys_and_unreceived_emits(app, tmp_path, dialogs):
+    """画面を開くときも、パーツの on_key_ と、受ける関数の無い ui.emit を知らせる"""
+    write(tmp_path, "p", [w("x", "button", 0, 0, 3, 1)], """
+        def on_key_ctrl_s(ui):
+            pass
+
+        def on_x(ui):
+            ui.emit("pressed")
+    """, cols=4, rows=1)  # fmt: skip
+    main = write(tmp_path, "main", [w("box", "panel", 0, 0, 5, 2, file="p.json")], "")
+    ui = embed.frame(app, main)
+    try:
+        shown = "\n".join(args[1] for name, args in dialogs if name == "showwarning")
+        assert "on_key_ctrl_s: パネルに埋め込むと、キーの関数は呼ばれません" in shown
+        assert (
+            'ui.emit("pressed") で知らせても、main_handlers.py に on_box_pressed がありません'
+            in shown
+        )
+    finally:
+        ui.close()
+        dialogs.clear()  # 知らせたことを確かめたので、終わりの確かめでは数えない

@@ -332,9 +332,25 @@ class NoDialogs:
         return fail
 
 
+class HiddenToplevel(tk.Toplevel):  # 別の画面のウィンドウは、作ったらすぐ隠す
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.withdraw()
+
+
 @pytest.fixture(autouse=True)
 def no_real_dialogs(monkeypatch):
+    """本物のダイアログ・別の画面を出さない。ui.open_modal は、差し替えなければ待たずに失敗する
+    （待つと、テストが止まる）。ダイアログを操作するテストは modal を使う"""
     monkeypatch.setattr(ui_module, "messagebox", NoDialogs())
+    monkeypatch.setattr(screen.tk, "Toplevel", HiddenToplevel)
+
+    def no_wait(owner, child):
+        raise AssertionError(
+            f"{child.layout_path} をモーダルで開きました（modal で差し替えてください）"
+        )
+
+    monkeypatch.setattr(ui_module, "wait_modal", no_wait)
 
 
 @pytest.fixture
@@ -430,7 +446,7 @@ def test_align_of_label(editor, tmp_path, monkeypatch):
     assert value(ui, "prop_align") == "左"
 
 
-def test_part_panel_is_not_entered(editor, alerts, tmp_path):
+def test_part_panel_is_not_entered(editor, alerts, tmp_path, monkeypatch):
     """別のファイルを埋め込むパネルは、ダブルクリックしても中に入らない（中身は別のファイル）"""
     ui, h = editor
     part = core.new_doc(cols=4, rows=2)
@@ -443,7 +459,10 @@ def test_part_panel_is_not_entered(editor, alerts, tmp_path):
     h.load_path(ui, str(tmp_path / "m.json"))
     assert alerts == [] and drawn_ids(ui) == ["box"]
     click(ui, h, 1, 1)
+    opened = []  # ダブルクリックは、中に入らずに、そのファイルをモーダルのエディタで開く
+    monkeypatch.setattr(ui, "open_modal", lambda layout, data=None: opened.append(data["path"]))
     click(ui, h, 1, 1, double=True)
+    assert opened == [str(tmp_path / "p.json")]
     assert h.state.stack == [] and h.state.selection == ["box"]
     assert value(ui, "inner_cols") == ""
 
@@ -466,9 +485,10 @@ def test_split_embed_and_inline_part(editor, alerts, tmp_path, monkeypatch):
     assert any("→ parts/box.json" in ui.canvas("grid").style(i).get("text", "")
                for i in ui.canvas("grid").items())  # fmt: skip
     opened = []
-    monkeypatch.setattr(h.subprocess, "Popen", opened.append)
-    click(ui, h, 0, 0, double=True)  # ダブルクリックで、そのファイルを別のエディタで開く
-    assert opened[0][-3:] == ["edit", "--new", str(tmp_path / "parts" / "box.json")]
+    monkeypatch.setattr(ui, "open_modal", lambda layout, data=None: opened.append((layout, data)))
+    click(ui, h, 0, 0, double=True)  # ダブルクリックで、そのファイルをモーダルのエディタで開く
+    assert opened == [("editor.json", {"path": str(tmp_path / "parts" / "box.json")})]
+    assert "box.json の編集を終えました" in ui.get("status")
     h.on_inline_part(ui)
     box = h.model.find(h.state.panel(), "box")
     assert "file" not in box and box["panel"]["widgets"][0]["id"] == "inner"
@@ -479,6 +499,34 @@ def test_split_embed_and_inline_part(editor, alerts, tmp_path, monkeypatch):
     h.on_undo(ui)
     assert "file" not in h.model.find(h.state.panel(), "box")
     assert alerts == []
+
+
+def test_check_all_looks_into_part_files(editor, alerts, tmp_path):
+    """「問題を調べる」は、埋め込んだファイルの中と、その handlers まで調べる"""
+    ui, h = editor
+    part = core.new_doc(cols=4, rows=1)
+    part["panel"]["widgets"].append(
+        {"id": "x", "type": "button", "text": "", "x": 0, "y": 0, "w": 4, "h": 1}
+    )
+    core.save(tmp_path / "p.json", part)
+    (tmp_path / "p_handlers.py").write_text("def on_key_f5(ui):\n    pass\n", encoding="utf-8")
+    doc = core.new_doc()
+    doc["panel"]["widgets"].append(
+        {"id": "box", "type": "panel", "text": "", "x": 0, "y": 0, "w": 5, "h": 3, "file": "p.json"}
+    )
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    alerts.clear()  # 開いたときに知らせた分
+    ui.part("props")  # 右の欄はパーツ（エディタ自身も、分けたファイルでできている）
+    h.on_check_all(ui)
+    assert "問題が 2 件あります" in ui.get("status")
+    assert "'box' の中に入るのは 4x2 マスですが、p.json の方眼は 4x1 マスです" in alerts[-1]
+    assert "p.json: on_key_f5: パネルに埋め込むと、キーの関数は呼ばれません" in alerts[-1]
+    (tmp_path / "p_handlers.py").unlink()
+    part["panel"]["rows"] = 2
+    core.save(tmp_path / "p.json", part)
+    h.on_check_all(ui)
+    assert alerts[-1] == "問題はありません（埋め込んだファイルも調べました）"
 
 
 def test_part_menu_needs_a_panel(editor, alerts, tmp_path, monkeypatch):
@@ -651,13 +699,6 @@ def modal(monkeypatch):
     actions に関数 action(ダイアログの ui, ダイアログの handlers) を入れておくと、
     開いたときに呼ぶ"""
     actions = []
-
-    class HiddenToplevel(tk.Toplevel):  # ダイアログのウィンドウは、作ったらすぐ隠す
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            self.withdraw()
-
-    monkeypatch.setattr(screen.tk, "Toplevel", HiddenToplevel)
 
     def wait(owner, child):
         assert child.root.state() == "withdrawn"  # 画面に出していない

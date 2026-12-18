@@ -486,7 +486,31 @@ def part_problems(wd, path, opening=()):
     problems = validate(part, target, opening)
     if part.get("menu"):
         problems.append("メニューバー（menu）は、埋め込むと使われません")
-    return [f"{name}: {p}" for p in problems]
+    return [f"{name}: {p}" for p in problems] + part_size_problems(wd, part)
+
+
+def part_room(wd):
+    """埋め込むパネル wd の中に入る方眼のマス数 (横, 縦)。
+    枠に横 1 マス・縦 1 マス、見出しがあれば縦にもう 1 マスを使う"""
+    heading = 1 if wd.get("text", "").strip() else 0
+    return max(1, wd["w"] - 1), max(1, wd["h"] - 1 - heading)
+
+
+def part_size_problems(wd, part):
+    """埋め込むパネル wd の大きさと、埋め込むファイル part の方眼が合っていなければ、その説明"""
+    room_cols, room_rows = part_room(wd)
+    p = part["panel"]
+    cols, rows = p["cols"], p["rows"]
+    grow_x, grow_y = can_grow(p)
+    where = (
+        f"'{wd['id']}' の中に入るのは {room_cols}x{room_rows} マスですが、"
+        f"{wd['file']} の方眼は {cols}x{rows} マスです"
+    )
+    if cols > room_cols or rows > room_rows:
+        return [f"{where}（はみ出した分は、スクロールして見ることになります）"]
+    if (cols < room_cols and not grow_x) or (rows < room_rows and not grow_y):
+        return [f"{where}（伸びる列・行が無いので、余った所は空いたままになります）"]
+    return []
 
 
 def _fix_all(panel):

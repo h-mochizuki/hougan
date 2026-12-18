@@ -69,12 +69,21 @@ class EditState(
             self.path = path
         core.save(self.path, self.doc)
         self.dirty = False
-        problems = core.validate(self.doc, self.path) + screen.check_handlers_file(
-            core.handlers_path(self.path), self.doc
-        )
+        problems = self.problems()
         new = any(x not in self.warned for x in problems)
         self.warned = problems
         return problems, new
+
+    def problems(self):
+        """レイアウトの問題と、handlers の書き間違い。埋め込んだファイル（パーツ）と
+        その handlers も、中の中までたどって調べる（handlers は保存してあるファイルを読む）"""
+        if not self.path:
+            return core.validate(self.doc)
+        return (
+            core.validate(self.doc, self.path)
+            + screen.check_handlers_file(core.handlers_path(self.path), self.doc)
+            + screen.check_parts(self.path, self.doc)
+        )
 
     # ---- 元に戻す・やり直す
     def undo(self):
