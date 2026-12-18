@@ -7,6 +7,7 @@
 from hougan import core
 from hougan.editor import model
 from hougan.editor.grid import (
+    BAND,
     COLORS,
     GROW_BOTH_BG,
     GROW_COL_BG,
@@ -73,6 +74,40 @@ def _draw_widget(cv, s, panel, wd, sel, handle):
         cv.text(x1 - HANDLE - 3, y1 - 2, mark, color="#1a5fb4", anchor="se")
     if handle:
         cv.rect(x1 - HANDLE, y1 - HANDLE, x1, y1, color="", fill=SELECTED, tag="handle")
+
+
+def draw_ghosts(ui, cv, state):
+    """ドラッグ中の枠（置ける所は緑、置けない所は赤の破線）と、範囲で選んでいる枠を描き直す"""
+    s = cell_px(ui, state.doc)
+    cv.delete("ghost")
+    for x, y, w, h, ok in state.ghosts:
+        _dashed_box(
+            cv, x * s, y * s, (x + w) * s, (y + h) * s, "#1a7" if ok else SELECTED, 3, (4, 3)
+        )
+    band = state.band()
+    if band:
+        x0, y0, x1, y1 = band
+        left, right = sorted((x0, x1))
+        top, bottom = sorted((y0, y1))
+        _dashed_box(cv, left * s, top * s, (right + 1) * s, (bottom + 1) * s, BAND, 2, (2, 2))
+
+
+def _dashed_box(cv, x0, y0, x1, y1, color, width, dash):
+    """破線の四角の枠。cv.rect でなく、四隅をつなぐ線で描く
+    （Linux の Tk は、太さ 2 以上の四角の枠を破線にせず、実線で描くため）"""
+    corners = (x0, y0, x1, y0, x1, y1, x0, y1, x0, y0)
+    cv.line(*corners, color=color, width=width, dash=dash, tag="ghost")
+
+
+def on_handle(ui, cv, state):
+    """マウスの位置 cv.mouse が、1 つだけ選んでいる部品の右下のつまみの上か"""
+    wd = state.widget()
+    if wd is None:
+        return False
+    s = cell_px(ui, state.doc)
+    x, y = cv.mouse
+    hx, hy = (wd["x"] + wd["w"]) * s, (wd["y"] + wd["h"]) * s
+    return hx - HANDLE <= x <= hx and hy - HANDLE <= y <= hy
 
 
 def cell_at(ui, cv, doc):

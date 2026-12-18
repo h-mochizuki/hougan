@@ -136,6 +136,83 @@ def test_enter_button_needs_a_panel(editor, tmp_path, monkeypatch):
     assert drawn_ids(ui) == ["inner"]
 
 
+def drag(ui, h, start, end, shift=False, handle=False):
+    """方眼をマス start から end までドラッグする（handle: 選んでいる部品の右下のつまみから）"""
+    cv = ui.canvas("grid")
+    s = h.editor_draw.cell_px(ui, h.state.doc)
+    cv.shift, cv.ctrl = shift, False
+    if handle:
+        wd = h.state.widget()
+        cv.mouse = ((wd["x"] + wd["w"]) * s - 2, (wd["y"] + wd["h"]) * s - 2)
+    else:
+        cv.mouse = (start[0] * s + s // 2, start[1] * s + s // 2)
+    h.on_grid(ui)
+    cv.mouse = (end[0] * s + s // 2, end[1] * s + s // 2)
+    h.on_grid_drag(ui)
+    ghosts = [cv.style(i) for i in cv.items("ghost")]
+    h.on_grid_release(ui)
+    return ghosts
+
+
+def rect_of(h, wid):
+    wd = h.model.find(h.state.panel(), wid)
+    return wd["x"], wd["y"], wd["w"], wd["h"]
+
+
+def test_place_a_widget_by_dragging(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    ui.select_index("palette", 2)  # ボタン
+    h.on_palette(ui)
+    ghosts = drag(ui, h, (2, 8), (6, 9))
+    assert ghosts[0]["dash"] == (4, 3) and ghosts[0]["color"] == "#1a7"  # 置ける: 緑の破線
+    assert h.state.selection == ["button1"]
+    assert rect_of(h, "button1") == (2, 8, 5, 2)
+    assert "button1 を置きました" in ui.get("status")
+    assert ui.selected_index("palette") == 0 and h.state.tool is None  # 選択・移動に戻る
+    assert ui.root.title().endswith(" *")  # 変えた印
+    assert ui.canvas("grid").items("ghost") == []  # 離したら枠は消える
+
+
+def test_cannot_place_over_another_widget(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    ui.select_index("palette", 2)
+    h.on_palette(ui)
+    ghosts = drag(ui, h, (8, 0), (9, 0))
+    assert ghosts[0]["color"] == "#d22"  # 置けない: 赤
+    assert "そこには置けません" in ui.get("status")
+    assert len(h.state.panel()["widgets"]) == 3
+
+
+def test_move_and_resize(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    drag(ui, h, (9, 0), (9, 8))  # OK ボタンをつかんで下へ
+    assert rect_of(h, "ok") == (8, 8, 3, 1)
+    assert h.state.selection == ["ok"]
+    drag(ui, h, None, (13, 9), handle=True)  # 右下のつまみで大きく
+    assert rect_of(h, "ok") == (8, 8, 6, 2)
+    assert ui.get("prop_w") == "6"
+
+
+def test_band_selects_and_group_moves(editor, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    ghosts = drag(ui, h, (7, 7), (15, 0))  # 空いた所から、範囲で選ぶ
+    assert ghosts[-1]["dash"] == (2, 2)
+    assert h.state.selection == ["ok", "tbl"]
+    assert "2 個を選択中" in ui.get("status")
+    drag(ui, h, (9, 0), (9, 2))  # 選んだ部品をまとめて 2 マス下へ
+    assert rect_of(h, "ok")[1] == 2 and rect_of(h, "tbl")[1] == 4
+    h.nudge(ui, 1, 0)  # 矢印キー
+    assert rect_of(h, "ok")[0] == 9 and rect_of(h, "tbl")[0] == 9
+    assert not h.state.move_selected(0, -10)  # はみ出すなら動かさない
+    h.on_delete(ui)
+    assert "2 個を削除しました" in ui.get("status")
+    assert drawn_ids(ui) == ["box"]
+
+
 def test_zoom(editor):
     ui, h = editor
     cv = ui.canvas("grid")

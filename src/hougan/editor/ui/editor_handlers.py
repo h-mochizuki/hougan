@@ -16,11 +16,21 @@ state = EditState()
 
 
 def startup(ui):
+    for key, (dx, dy) in ARROWS.items():  # 矢印キーで、選んでいる部品を 1 マス動かす
+        ui.bind_key("grid", key, lambda ui, dx=dx, dy=dy: nudge(ui, dx, dy))
     state.new()
     ui.set_items("palette", state.palette_names())
     ui.select_index("palette", 0)
     ui.set("status", START_MESSAGE)
     refresh(ui)
+
+
+ARROWS = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}
+
+
+def nudge(ui, dx, dy):
+    if state.move_selected(dx, dy):
+        refresh(ui)
 
 
 def refresh(ui):
@@ -54,9 +64,29 @@ def on_palette(ui):
 def on_grid(ui):
     cv = ui.canvas("grid")
     cx, cy = editor_draw.cell_at(ui, cv, state.doc)
-    state.click(cx, cy, add=cv.shift or cv.ctrl)
+    state.press(cx, cy, editor_draw.on_handle(ui, cv, state), add=cv.shift or cv.ctrl)
     refresh(ui)
+    editor_draw.draw_ghosts(ui, cv, state)
     say(ui, state.selection_message() or (MOVE_MESSAGE if state.selection else START_MESSAGE))
+
+
+def on_grid_drag(ui):
+    if not state.drag:
+        return
+    cv = ui.canvas("grid")
+    state.motion(*editor_draw.cell_at(ui, cv, state.doc))
+    if state.band():  # 範囲で選んでいる間は、選んだ部品の枠も変わる
+        redraw(ui)
+    editor_draw.draw_ghosts(ui, cv, state)
+
+
+def on_grid_release(ui):
+    message = state.release()
+    if state.tool is None and ui.selected_index("palette") != 0:
+        ui.select_index("palette", 0)  # 置いたら「選択・移動」に戻る
+    refresh(ui)
+    if message:
+        say(ui, message)
 
 
 def on_grid_double(ui):
@@ -125,8 +155,7 @@ def on_btn_apply(ui):
 
 
 def on_btn_delete(ui):
-    # ボタン「削除」: 押されたときに呼ばれる
-    pass
+    on_delete(ui)
 
 
 def on_btn_duplicate(ui):
@@ -279,8 +308,10 @@ def on_duplicate(ui):
 
 
 def on_delete(ui):
-    # メニューの「選択中の部品を削除」: 選ばれたときに呼ばれる（Delete でも）
-    pass
+    message = state.delete_selected()
+    refresh(ui)
+    if message:
+        say(ui, message)
 
 
 def on_select_all(ui):

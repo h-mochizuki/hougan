@@ -13,7 +13,8 @@ src/hougan/    本体
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
     ui/            hougan で作り直しているエディタ（画面 editor.json、動作 editor_handlers.py、
                    編集の状態 editor_state.py、方眼を描く editor_draw.py）。
-                   作りかけ（開く・描く・選ぶ・パネルの出入り・拡大縮小まで）で、まだ hougan edit
+                   作りかけ（開く・描く・選ぶ・パネルの出入り・拡大縮小・置く・動かす・大きさ・
+                   範囲で選ぶ・削除まで）で、まだ hougan edit
                    からは使わない。動かして見るには
                    uv run hougan run src/hougan/editor/ui/editor.json
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
