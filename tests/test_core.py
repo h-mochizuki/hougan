@@ -188,6 +188,13 @@ def test_save_then_load_roundtrip_keeps_japanese(tmp_path):
     assert core.load(path) == doc
 
 
+def test_save_ends_with_newline(tmp_path):
+    path = tmp_path / "out.json"
+    core.save(path, doc_with(widget("a", 0, 0, 2, 1)))
+    text = path.read_text(encoding="utf-8")
+    assert text.endswith("}\n") and not text.endswith("\n\n")
+
+
 def test_sample_json_is_valid():
     doc = core.load(EXAMPLES / "screens" / "windows" / "windows.json")
     assert core.validate(doc) == []

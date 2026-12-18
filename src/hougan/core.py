@@ -435,8 +435,11 @@ def load(path):
 
 
 def save(path, doc):
+    """doc を JSON で path に書く。最後に改行を付ける（git などで「末尾に改行が無い」と
+    差分が出ないように）"""
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
+        f.write("\n")
 
 
 # ---------------------------------------------------------------- handlers のひな形
