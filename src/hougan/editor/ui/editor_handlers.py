@@ -28,6 +28,7 @@ def startup(ui):
     refresh(ui)
 
 
+PASTE_NOTE = "（Ctrl+V で貼り付け。別のパネルやタブ、別に開いたエディタにも貼れます）"
 ARROWS = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}
 
 
@@ -199,8 +200,7 @@ def on_btn_delete(ui):
 
 
 def on_btn_duplicate(ui):
-    # ボタン「複製」: 押されたときに呼ばれる
-    pass
+    on_duplicate(ui)
 
 
 def on_btn_write_handlers(ui):
@@ -374,23 +374,58 @@ def on_redo(ui):
 
 
 def on_cut(ui):
-    # メニューの「切り取り」: 選ばれたときに呼ばれる（Ctrl+X でも）
-    pass
+    n = len(state.selected())
+    if copy(ui, "切り取り"):
+        state.delete_selected()
+        refresh(ui)
+        say(
+            ui,
+            f"{n} 個を切り取りました{PASTE_NOTE}",
+        )
 
 
 def on_copy(ui):
-    # メニューの「コピー」: 選ばれたときに呼ばれる（Ctrl+C でも）
-    pass
+    copy(ui, "コピー")
+
+
+def copy(ui, done):
+    """選択中の部品をクリップボードに入れる（ほかのアプリや、別に開いたエディタでも読める）"""
+    text = state.copy()
+    if text is None:
+        say(ui, f"{done}する部品を選んでください")
+        return False
+    ui.copy_text(text)
+    say(
+        ui,
+        f"{len(state.selected())} 個を{done}しました{PASTE_NOTE}",
+    )
+    return True
 
 
 def on_paste(ui):
-    # メニューの「貼り付け」: 選ばれたときに呼ばれる（Ctrl+V でも）
-    pass
+    new, problem = state.paste_text(ui.paste_text())
+    show_pasted(ui, new, problem, f"{len(new or [])} 個を貼り付けました")
+
+
+def show_pasted(ui, new, problem, done):
+    """貼り付け・複製のあと。置く空きが無ければダイアログで、ほかの問題は下の欄で知らせる"""
+    if new is not None:
+        refresh(ui)
+        say(ui, done)
+    elif "空きがありません" in problem:
+        ui.alert(problem, "確認")
+    else:
+        say(ui, problem)
 
 
 def on_duplicate(ui):
-    # メニューの「選択中の部品を複製」: 選ばれたときに呼ばれる（Ctrl+D でも）
-    pass
+    first = state.selected()[0]["id"] if state.selected() else None
+    new, problem = state.duplicate()
+    if new and len(new) == 1:
+        done = f"{first} を {new[0]['id']} として複製しました"
+    else:
+        done = f"{len(new or [])} 個を複製しました"
+    show_pasted(ui, new, problem, done)
 
 
 def on_delete(ui):

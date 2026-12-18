@@ -372,6 +372,68 @@ def test_apply_inner_and_panel_size(editor, alerts, tmp_path, monkeypatch):
     assert "伸びる列は 0〜4" in alerts[-1]
 
 
+@pytest.fixture
+def clipboard(editor, monkeypatch):
+    """本物のクリップボードの代わり（手元のクリップボードを書き換えないように）"""
+    box = {"text": ""}
+    ui = editor[0]
+    monkeypatch.setattr(ui, "copy_text", lambda text: box.update(text=str(text)))
+    monkeypatch.setattr(ui, "paste_text", lambda: box["text"])
+    return box
+
+
+def test_copy_cut_and_paste(editor, clipboard, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    h.on_paste(ui)
+    assert "先に部品をコピー" in ui.get("status")
+    h.on_copy(ui)
+    assert ui.get("status") == "コピーする部品を選んでください"
+    click(ui, h, 9, 0)
+    h.on_copy(ui)
+    assert "1 個をコピーしました" in ui.get("status")
+    h.on_paste(ui)  # 元の位置は埋まっているので、右に置く。id は付け直す
+    assert h.state.selection == ["ok2"] and rect_of(h, "ok2")[:2] == (11, 0)
+    h.on_undo(ui)
+    assert drawn_ids(ui) == ["box", "ok", "tbl"]
+    click(ui, h, 0, 0)  # パネルを切り取ると、中の部品も一緒
+    h.on_cut(ui)
+    assert drawn_ids(ui) == ["ok", "tbl"] and "1 個を切り取りました" in ui.get("status")
+    h.on_paste(ui)  # 切り取ったものは、同じ id のまま元の位置へ
+    assert drawn_ids(ui) == ["ok", "tbl", "box"] and rect_of(h, "box")[:2] == (0, 0)
+    clipboard["text"] = "ただの文字"
+    h.on_paste(ui)
+    assert "hougan の部品ではありません" in ui.get("status")
+
+
+def test_paste_into_a_panel_and_no_room(editor, clipboard, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 8, 3)
+    h.on_copy(ui)
+    click(ui, h, 0, 0, double=True)  # 5×3 のパネルの中へ: 6×4 の表は入らない
+    h.on_paste(ui)
+    assert "貼り付ける空きがありません" in alerts[-1]
+    assert drawn_ids(ui) == ["inner"]
+
+
+def test_duplicate(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    h.on_duplicate(ui)
+    assert ui.get("status") == "複製する部品を選んでください"
+    click(ui, h, 9, 0)
+    h.on_btn_duplicate(ui)
+    assert ui.get("status") == "ok を ok2 として複製しました"
+    click(ui, h, 0, 0, double=True)  # 5×3 のパネルの中: 3×1 のボタンは、あと 2 つ置ける
+    click(ui, h, 0, 0)
+    h.on_duplicate(ui)
+    h.on_duplicate(ui)
+    assert drawn_ids(ui) == ["inner", "inner2", "inner3"] and alerts == []
+    h.on_duplicate(ui)
+    assert "複製を置く空きがありません" in alerts[-1]
+
+
 def test_zoom(editor):
     ui, h = editor
     cv = ui.canvas("grid")
