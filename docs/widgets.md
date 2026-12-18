@@ -28,6 +28,8 @@
 リストと表は `on_<id>_double`（ダブルクリック）・`on_<id>_right`（右ボタン）、ツリーは `on_<id>_double`・`on_<id>_right`・`on_<id>_open`（項目を開いた）、キャンバスは `on_<id>_drag`（押したまま動かした）・
 `on_<id>_release`（離した）・`on_<id>_double`（ダブルクリック）・`on_<id>_right`（右ボタン）・
 `on_<id>_wheel`（ホイール）・`on_<id>_move`（ボタンを押さずに動かした）も呼ばれます。
+
+リスト・表・ツリー・複数行入力のスクロールバーは、中身が入りきらないときだけ出ます。
 値の読み書きのくわしい決まりは [handlers の書き方](handlers-widgets.md#値を読み書きする) を見てください。
 
 ## 「文字」の欄の書き方

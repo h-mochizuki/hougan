@@ -176,7 +176,7 @@ class Table(_QuietSelect, tk.Frame):
             self.tree.column(c, width=px, minwidth=least, stretch=free[i], anchor=anchor)
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.configure(yscrollcommand=_auto_bar(vsb), xscrollcommand=_auto_bar(hsb))
         self.tree.grid(row=0, column=0, sticky="nsew")
         vsb.grid(row=0, column=1, sticky="ns")
         hsb.grid(row=1, column=0, sticky="ew")
@@ -447,7 +447,7 @@ class TreeView(_QuietSelect, tk.Frame):
         self.tree = ttk.Treeview(self, show="tree", selectmode="browse")
         vsb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.configure(yscrollcommand=_auto_bar(vsb), xscrollcommand=_auto_bar(hsb))
         self.tree.grid(row=0, column=0, sticky="nsew")
         vsb.grid(row=0, column=1, sticky="ns")
         hsb.grid(row=1, column=0, sticky="ew")
@@ -1517,6 +1517,20 @@ class _Made:
         self.widget, self.var, self.outer = widget, var, outer
 
 
+def _auto_bar(bar):
+    """スクロールバー bar を、中身が入りきらないときだけ出す（grid で置いたもの）。
+    部品の yscrollcommand / xscrollcommand に渡す関数を返す"""
+
+    def set_(first, last):
+        bar.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            bar.grid_remove()  # 全部見えている。grid() で、同じ場所にまた出せる
+        else:
+            bar.grid()
+
+    return set_
+
+
 def _make_label(b):
     return _Made(tk.Label(b.parent, text=b.text, anchor="w"))
 
@@ -1557,9 +1571,11 @@ def _make_listbox(b):
     w = tk.Frame(b.parent)
     lb = tk.Listbox(w, exportselection=False)
     sb = ttk.Scrollbar(w, orient="vertical", command=lb.yview)
-    lb.configure(yscrollcommand=sb.set)
-    sb.pack(side="right", fill="y")
-    lb.pack(side="left", fill="both", expand=True)
+    lb.configure(yscrollcommand=_auto_bar(sb))
+    lb.grid(row=0, column=0, sticky="nsew")
+    sb.grid(row=0, column=1, sticky="ns")
+    w.grid_rowconfigure(0, weight=1)
+    w.grid_columnconfigure(0, weight=1)
     for s in core.split_items(b.text):
         lb.insert("end", s)
     lb.bind("<<ListboxSelect>>", b.fire)
@@ -1647,9 +1663,11 @@ def _make_text(b):
     outer = tk.Frame(b.parent)
     tx = tk.Text(outer, wrap="word", width=1, height=1)
     sb = ttk.Scrollbar(outer, orient="vertical", command=tx.yview)
-    tx.configure(yscrollcommand=sb.set)
-    sb.pack(side="right", fill="y")
-    tx.pack(side="left", fill="both", expand=True)
+    tx.configure(yscrollcommand=_auto_bar(sb))
+    tx.grid(row=0, column=0, sticky="nsew")
+    sb.grid(row=0, column=1, sticky="ns")
+    outer.grid_rowconfigure(0, weight=1)
+    outer.grid_columnconfigure(0, weight=1)
     tx.insert("1.0", b.text)
     tx.edit_modified(False)
 

@@ -285,3 +285,51 @@ def test_set_title_on_frame_does_nothing(root):
     frame = tk.Frame(root)
     UI(frame).set_title("x")  # エラーにならない
     assert root.title() != "x"
+
+
+def scrollbars(w):
+    """部品 w の中のスクロールバー（ttk.Scrollbar）"""
+    return [c for c in w.winfo_children() if c.winfo_class() == "TScrollbar"]
+
+
+@pytest.mark.parametrize(("wid", "count"), [("lst", 1), ("tbl", 2), ("memo", 1)])
+def test_scrollbars_show_only_when_needed(ui, wid, count):
+    """リスト・表・複数行入力のスクロールバーは、中身が入りきらないときだけ出る。
+    （隠した画面では Tk が見えている範囲を知らせてこないので、知らせる関数を直接呼ぶ）"""
+    t, w, _ = ui.items[wid]
+    target = w.master if t == "text" else w
+    inner = w.listbox if t == "listbox" else w.tree if t == "table" else w
+    bars = scrollbars(target)
+    assert len(bars) == count
+    for name in ("yscrollcommand", "xscrollcommand")[:count]:
+        bar = next(
+            b
+            for b in bars
+            if str(b.cget("orient")) == ("vertical" if name[0] == "y" else "horizontal")
+        )
+        ui.root.tk.call(inner.cget(name), 0.0, 1.0)  # 全部見えている
+        assert not bar.grid_info()
+        ui.root.tk.call(inner.cget(name), 0.0, 0.5)  # 半分だけ見えている
+        assert bar.grid_info() and bar.get() == (0.0, 0.5)
+
+
+@pytest.mark.window
+def test_real_scrollbars_follow_contents(root):
+    """本物の画面で、中身の量に合わせてスクロールバーが出る・消える
+    （画面に出すので、手元では流さず CI で）"""
+    u = UI(root)
+    layout = sub_panel(wd("listbox", "lst", 0, 0, 3, 3, "x,y"), wd("table", "tbl", 3, 0, 4, 3, "a"))
+    widgets.build_panel(root, layout, CELL, u, types.SimpleNamespace())
+    root.deiconify()
+    lb_bar = scrollbars(u.items["lst"][1])[0]
+    tb_bars = scrollbars(u.items["tbl"][1])
+    root.update()
+    assert not lb_bar.winfo_ismapped() and not any(b.winfo_ismapped() for b in tb_bars)
+    u.set_items("lst", [str(i) for i in range(50)])
+    u.set_items("tbl", [[str(i)] for i in range(50)])
+    root.update()
+    vertical = [b for b in tb_bars if str(b.cget("orient")) == "vertical"]
+    assert lb_bar.winfo_ismapped() and vertical[0].winfo_ismapped()
+    u.set_items("lst", ["x"])
+    root.update()
+    assert not lb_bar.winfo_ismapped()
