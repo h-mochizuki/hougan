@@ -615,6 +615,37 @@ def test_part_data_is_set_with_json(editor, alerts, tmp_path, monkeypatch):
     assert "data" not in h.model.find(h.state.panel(), "box")
 
 
+def test_fit_part_panel_to_its_file(editor, alerts, tmp_path):
+    """「パネルを中身の大きさに合わせる」: 埋め込んだファイルの方眼がちょうど入る大きさにする"""
+    ui, h = editor
+    core.save(tmp_path / "p.json", core.new_doc(cols=6, rows=4))
+    doc = core.new_doc()
+    doc["panel"]["widgets"] += [
+        {"id": "box", "type": "panel", "text": "見出し", "x": 0, "y": 0, "w": 4, "h": 3,
+         "file": "p.json"},
+        {"id": "ok", "type": "button", "text": "OK", "x": 5, "y": 0, "w": 3, "h": 1},
+    ]  # fmt: skip
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    alerts.clear()
+    h.on_check_all(ui)
+    assert "「パネルを中身の大きさに合わせる」で直せます" in alerts[-1]
+    click(ui, h, 1, 1)
+    h.on_fit_part(ui)  # 横 6・縦 4 + 見出し 1 だと、ボタン ok に重なる
+    assert "6x5 マスにできません" in alerts[-1]
+    h.model.find(h.state.panel(), "ok")["x"] = 10
+    h.on_fit_part(ui)
+    box = h.model.find(h.state.panel(), "box")
+    assert (box["w"], box["h"]) == (6, 5) and "6x5 マスにしました" in ui.get("status")
+    h.on_fit_part(ui)
+    assert "もう中身の大きさ" in ui.get("status")
+    h.on_undo(ui)
+    box = h.model.find(h.state.panel(), "box")
+    assert (box["w"], box["h"]) == (4, 3)
+    h.on_redo(ui)
+    assert h.state.problems() == []
+
+
 def test_part_menu_needs_a_panel(editor, alerts, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)

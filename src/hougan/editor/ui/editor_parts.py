@@ -8,7 +8,7 @@ import json
 import os
 
 from hougan import core
-from hougan.editor import move_handlers
+from hougan.editor import model, move_handlers
 
 
 class PartFilesMixin:
@@ -97,6 +97,30 @@ class PartFilesMixin:
             f.write(new)
         with open(plan["from_path"], "w", encoding="utf-8") as f:
             f.write(plan["kept"])
+
+    def fit_part(self):
+        """選んでいる埋め込むパネルの大きさを、埋め込んだファイルの方眼がちょうど入る大きさにする
+        （左上はそのまま）。(問題の文, 下の欄に出す文) を返す（どちらかは None）"""
+        path = self.part_file()
+        if path is None:
+            return "ファイルを埋め込んだパネルを 1 つ選んでください", None
+        try:
+            part = core.load(path)
+        except Exception as e:  # noqa: BLE001
+            return f"{os.path.basename(path)} を読めません: {e}", None
+        wd = self.widget()
+        heading = 1 if wd.get("text", "").strip() else 0  # core.part_room と同じ決まり
+        min_w, min_h = core.min_size(wd["type"])
+        w = max(min_w, part["panel"]["cols"])
+        h = max(min_h, part["panel"]["rows"] + heading)
+        if (w, h) == (wd["w"], wd["h"]):
+            return None, f"'{wd['id']}' は、もう中身の大きさ（{w}x{h} マス）です"
+        problem = model.props_problem(self.doc, self.panel(), wd, wd["id"], wd["x"], wd["y"], w, h)
+        if problem:
+            return f"{w}x{h} マスにできません: {problem}", None
+        self.will_change()
+        self.widget().update(w=w, h=h)
+        return None, f"'{wd['id']}' を、中身に合わせて {w}x{h} マスにしました"
 
     def part_data_text(self):
         """選んでいる埋め込むパネルの、パーツに渡す値 data を JSON の文字で（無ければ空）"""

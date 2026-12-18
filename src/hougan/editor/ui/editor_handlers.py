@@ -84,7 +84,7 @@ def refresh(ui):
     (props.enable if state.can_align() else props.disable)("prop_align")
     panel, _ = state.part_panel()
     part = panel is not None and core.is_part(panel)
-    (ui.enable if part else ui.disable)(["open_part", "inline_part", "part_data"])
+    (ui.enable if part else ui.disable)(["open_part", "inline_part", "part_data", "fit_part"])
     (ui.enable if panel is not None and not part else ui.disable)("split_part")
     (ui.enable if panel is not None else ui.disable)("embed_part")
     ui.set("crumb", "  >  ".join(state.crumbs))
@@ -386,6 +386,11 @@ def on_check_all(ui):
         return
     say(ui, f"問題が {len(problems)} 件あります")
     more = f"\n（ほか {len(problems) - 20} 件）" if len(problems) > 20 else ""
+    if any(" の中に入るのは " in p for p in problems):  # 大きさの違いは、メニューで直せる
+        more += (
+            "\n\n大きさの違いは、そのパネルを選んで"
+            "「パネル」→「パネルを中身の大きさに合わせる」で直せます"
+        )
     ui.alert(f"次の問題があります（{len(problems)} 件）:\n" + "\n".join(problems[:20]) + more,
              "問題を調べる")  # fmt: skip
 
@@ -496,6 +501,10 @@ def on_embed_part(ui):
     path = ui.ask_open_file("埋め込むファイル", LAYOUT_TYPES)
     if path:
         finish_part(ui, *state.embed_part(path))
+
+
+def on_fit_part(ui):
+    finish_part(ui, *state.fit_part())
 
 
 def on_part_data(ui):
