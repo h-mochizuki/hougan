@@ -412,6 +412,48 @@ def test_part_panel_is_not_entered(editor, alerts, tmp_path):
     assert ui.get("inner_cols") == ""
 
 
+def test_split_embed_and_inline_part(editor, alerts, tmp_path, monkeypatch):
+    """パネルの中身を別のファイルに分ける → 埋め込みをやめて取り込む → また埋め込む"""
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 0, 0)  # パネル box（中にボタン inner）
+    assert ui.is_enabled("split_part") and not ui.is_enabled("inline_part")
+    monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "parts" / "box.json"))
+    (tmp_path / "parts").mkdir()
+    h.on_split_part(ui)
+    box = h.model.find(h.state.panel(), "box")
+    assert box["file"] == "parts/box.json" and "panel" not in box
+    part = core.load(tmp_path / "parts" / "box.json")
+    assert [w["id"] for w in part["panel"]["widgets"]] == ["inner"]
+    assert "box.json に分けました" in ui.get("status")
+    assert ui.is_enabled("inline_part") and not ui.is_enabled("split_part")
+    assert any("→ parts/box.json" in ui.canvas("grid").style(i).get("text", "")
+               for i in ui.canvas("grid").items())  # fmt: skip
+    opened = []
+    monkeypatch.setattr(h.subprocess, "Popen", opened.append)
+    click(ui, h, 0, 0, double=True)  # ダブルクリックで、そのファイルを別のエディタで開く
+    assert opened[0][-3:] == ["edit", "--new", str(tmp_path / "parts" / "box.json")]
+    h.on_inline_part(ui)
+    box = h.model.find(h.state.panel(), "box")
+    assert "file" not in box and box["panel"]["widgets"][0]["id"] == "inner"
+    monkeypatch.setattr(ui, "confirm", lambda *a, **k: True)
+    monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: str(tmp_path / "parts" / "box.json"))
+    h.on_embed_part(ui)
+    assert h.model.find(h.state.panel(), "box")["file"] == "parts/box.json"
+    h.on_undo(ui)
+    assert "file" not in h.model.find(h.state.panel(), "box")
+    assert alerts == []
+
+
+def test_part_menu_needs_a_panel(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 0)  # ボタン
+    assert not any(ui.is_enabled(i) for i in ("open_part", "split_part", "embed_part"))
+    h.on_split_part(ui)
+    assert alerts == ["パネルを 1 つ選んでください"]
+
+
 def test_apply_inner_and_panel_size(editor, alerts, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)

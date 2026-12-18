@@ -8,6 +8,7 @@
 動かして見る: uv run hougan run src/hougan/editor/ui/editor.json
 """
 
+import os
 import subprocess
 import sys
 
@@ -68,6 +69,11 @@ def refresh(ui):
         ui.set(wid, value)
     ui.set_items("columns", state.columns_rows())
     (ui.enable if state.can_align() else ui.disable)("prop_align")
+    panel, _ = state.part_panel()
+    part = panel is not None and core.is_part(panel)
+    (ui.enable if part else ui.disable)(["open_part", "inline_part"])
+    (ui.enable if panel is not None and not part else ui.disable)("split_part")
+    (ui.enable if panel is not None else ui.disable)("embed_part")
     ui.set("crumb", "  >  ".join(state.crumbs))
     (ui.enable if state.stack else ui.disable)("go_up")
     ui.set_title(state.title())
@@ -124,7 +130,9 @@ def on_grid_release(ui):
 def on_grid_double(ui):
     cv = ui.canvas("grid")
     wd = model.hit(state.panel(), *editor_draw.cell_at(ui, cv, state.doc))
-    if wd and core.has_inner(wd):
+    if wd and core.is_part(wd):
+        on_open_part(ui)
+    elif wd and core.has_inner(wd):
         state.enter(wd["id"])
         refresh(ui)
 
@@ -430,6 +438,61 @@ def on_run(ui):
         return
     subprocess.Popen([sys.executable, "-m", "hougan", "run", state.path])
     say(ui, "実行しました（別ウィンドウ）")
+
+
+# ---- パネルに別のファイルを埋め込む（パーツ）
+LAYOUT_TYPES = [("レイアウト", "*.json"), ("すべて", "*")]
+
+
+def on_open_part(ui):
+    """埋め込んだファイルを、別のウィンドウのエディタで開く"""
+    path = state.part_file()
+    if path is None:
+        ui.alert("ファイルを埋め込んだパネルを 1 つ選んでください", "確認")
+        return
+    subprocess.Popen([sys.executable, "-m", "hougan", "edit", "--new", path])
+    say(ui, f"{os.path.basename(path)} を別のウィンドウで開きました")
+
+
+def on_split_part(ui):
+    """選んでいるパネルの中身を、別のファイルに書き出して埋め込みにする"""
+    wd, problem = state.part_panel()
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    if not state.path and not save(ui):  # ファイルの場所は、この画面からの相対パスで書く
+        return
+    path = ui.ask_save_file("中身を分けるファイル", LAYOUT_TYPES, ".json")
+    if path:
+        finish_part(ui, *state.split_part(path))
+
+
+def on_embed_part(ui):
+    """選んでいるパネルに、レイアウトのファイルを埋め込む（今の中身は消える）"""
+    wd, problem = state.part_panel()
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    if not state.path and not save(ui):
+        return
+    inner = [] if core.is_part(wd) else wd["panel"]["widgets"]
+    if inner and not ui.confirm(f"パネルの中の部品 {len(inner)} 個は消えます。埋め込みますか？"):
+        return
+    path = ui.ask_open_file("埋め込むファイル", LAYOUT_TYPES)
+    if path:
+        finish_part(ui, *state.embed_part(path))
+
+
+def on_inline_part(ui):
+    finish_part(ui, *state.inline_part())
+
+
+def finish_part(ui, problem, message):
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    refresh(ui)
+    say(ui, message)
 
 
 def on_quit(ui):

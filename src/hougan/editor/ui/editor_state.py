@@ -9,6 +9,7 @@
   editor_arrange    伸びる列・行、整列、Tab キーで移る順番
   editor_settings   画面の設定・メニュー・入力チェック・動作の雛形
   editor_props      置く部品の一覧と、右の欄（値を出す・「適用」）
+  editor_parts      パネルに別のファイルを埋め込む（分ける・埋め込む・取り込む）
 このファイルには、ファイル・元に戻す・階層・選択を置く。
 """
 
@@ -18,6 +19,7 @@ import os
 from editor_arrange import ArrangeMixin
 from editor_clipboard import ClipboardMixin
 from editor_mouse import MouseMixin
+from editor_parts import PartFilesMixin
 from editor_props import PropsMixin
 from editor_settings import SettingsMixin
 
@@ -27,7 +29,9 @@ from hougan.editor import model
 START_MESSAGE = "部品を選んで方眼をクリック／ドラッグ"
 
 
-class EditState(MouseMixin, ClipboardMixin, ArrangeMixin, SettingsMixin, PropsMixin):
+class EditState(
+    MouseMixin, ClipboardMixin, ArrangeMixin, SettingsMixin, PropsMixin, PartFilesMixin
+):
     def __init__(self):
         self.doc = core.new_doc()
         self.path = None

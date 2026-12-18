@@ -72,7 +72,10 @@ def _draw_widget(cv, s, panel, wd, sel, handle):
         cv.line(x0 + edge, y, x1 - edge, y, color=line, width=1, tag="cell_line")
     text = wd.get("text", "")
     shown = text if wd["type"] in SHOW_TEXT and text else core.WIDGET_TYPES[wd["type"]][0]
-    cv.text(x0 + 5, y0 + 3, f"{shown}\n[{wd['id']}]", color="#222", width=max(10, x1 - x0 - 10))
+    label = f"{shown}\n[{wd['id']}]"
+    if core.is_part(wd):  # 別のファイルを埋め込むパネル: ファイル名も出す
+        label += f"\n→ {wd['file']}"
+    cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
     mark = model.grow_mark(panel, wd)
     if mark:
         cv.text(x1 - HANDLE - 3, y1 - 2, mark, color="#1a5fb4", anchor="se")
