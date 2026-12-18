@@ -1,0 +1,765 @@
+{
+  "title": "方眼GUIエディタ",
+  "cell": 28,
+  "panel": {
+    "cols": 44,
+    "rows": 31,
+    "grow_cols": [
+      32
+    ],
+    "grow_rows": [
+      29
+    ],
+    "widgets": [
+      {
+        "id": "go_up",
+        "type": "button",
+        "text": "↑ 上の階層へ",
+        "x": 0,
+        "y": 0,
+        "w": 5,
+        "h": 1
+      },
+      {
+        "id": "crumb",
+        "type": "label",
+        "text": "画面",
+        "x": 5,
+        "y": 0,
+        "w": 39,
+        "h": 1
+      },
+      {
+        "id": "palette_title",
+        "type": "label",
+        "text": "部品",
+        "x": 0,
+        "y": 1,
+        "w": 5,
+        "h": 1
+      },
+      {
+        "id": "palette",
+        "type": "listbox",
+        "text": "▶ 選択・移動,ラベル,ボタン,入力欄,表示欄,チェック,選択肢,リスト,表,ツリー,複数行入力,進捗バー,ラジオ,数値入力,スライダー,パネル,タブ,画像,キャンバス,自由枠",
+        "x": 0,
+        "y": 2,
+        "w": 5,
+        "h": 21
+      },
+      {
+        "id": "grid",
+        "type": "canvas",
+        "text": "#777777",
+        "x": 5,
+        "y": 1,
+        "w": 28,
+        "h": 29
+      },
+      {
+        "id": "status",
+        "type": "display",
+        "text": "部品を選んで方眼をクリック／ドラッグ",
+        "x": 0,
+        "y": 30,
+        "w": 44,
+        "h": 1
+      },
+      {
+        "id": "props",
+        "type": "panel",
+        "text": "選択中の部品",
+        "x": 33,
+        "y": 1,
+        "w": 11,
+        "h": 10,
+        "panel": {
+          "cols": 10,
+          "rows": 8,
+          "widgets": [
+            {
+              "id": "lbl_id",
+              "type": "label",
+              "text": "id",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "prop_id",
+              "type": "entry",
+              "text": "",
+              "x": 3,
+              "y": 0,
+              "w": 7,
+              "h": 1
+            },
+            {
+              "id": "lbl_text",
+              "type": "label",
+              "text": "文字",
+              "x": 0,
+              "y": 1,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "prop_text",
+              "type": "entry",
+              "text": "",
+              "x": 3,
+              "y": 1,
+              "w": 7,
+              "h": 1,
+              "tip": "選択肢・リスト・ラジオ・タブの文字、表の列見出しは「A,B,C」のようにカンマ区切り。数値入力・スライダーは「最小,最大」。パネルの文字は見出し（空なら見出し無し）。ツリーは「親/子,親/子2」"
+            },
+            {
+              "id": "lbl_tip",
+              "type": "label",
+              "text": "説明",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "prop_tip",
+              "type": "entry",
+              "text": "",
+              "x": 3,
+              "y": 2,
+              "w": 7,
+              "h": 1,
+              "tip": "マウスを当てたときに出す説明（空なら無し）"
+            },
+            {
+              "id": "lbl_x",
+              "type": "label",
+              "text": "x (左)",
+              "x": 0,
+              "y": 3,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "prop_x",
+              "type": "entry",
+              "text": "",
+              "x": 2,
+              "y": 3,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "lbl_y",
+              "type": "label",
+              "text": "y (上)",
+              "x": 5,
+              "y": 3,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "prop_y",
+              "type": "entry",
+              "text": "",
+              "x": 7,
+              "y": 3,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "lbl_w",
+              "type": "label",
+              "text": "横マス",
+              "x": 0,
+              "y": 4,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "prop_w",
+              "type": "entry",
+              "text": "",
+              "x": 2,
+              "y": 4,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "lbl_h",
+              "type": "label",
+              "text": "縦マス",
+              "x": 5,
+              "y": 4,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "prop_h",
+              "type": "entry",
+              "text": "",
+              "x": 7,
+              "y": 4,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "btn_apply",
+              "type": "button",
+              "text": "適用",
+              "x": 0,
+              "y": 5,
+              "w": 3,
+              "h": 1,
+              "tip": "入力欄で Enter を押しても適用する"
+            },
+            {
+              "id": "btn_delete",
+              "type": "button",
+              "text": "削除",
+              "x": 3,
+              "y": 5,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "btn_duplicate",
+              "type": "button",
+              "text": "複製",
+              "x": 6,
+              "y": 5,
+              "w": 4,
+              "h": 1
+            },
+            {
+              "id": "btn_write_handlers",
+              "type": "button",
+              "text": "動作を書く (Ctrl+E)",
+              "x": 0,
+              "y": 6,
+              "w": 10,
+              "h": 1
+            },
+            {
+              "id": "btn_edit_check",
+              "type": "button",
+              "text": "入力チェック...",
+              "x": 0,
+              "y": 7,
+              "w": 10,
+              "h": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "columns_box",
+        "type": "panel",
+        "text": "表の列（幅はマス）",
+        "x": 33,
+        "y": 11,
+        "w": 11,
+        "h": 6,
+        "panel": {
+          "cols": 10,
+          "rows": 4,
+          "widgets": [
+            {
+              "id": "columns",
+              "type": "table",
+              "text": "見出し,幅,寄せ方",
+              "x": 0,
+              "y": 0,
+              "w": 10,
+              "h": 4,
+              "columns": [
+                "見出し",
+                {
+                  "title": "幅",
+                  "width": 2,
+                  "align": "right"
+                },
+                {
+                  "title": "寄せ方",
+                  "width": 2.5,
+                  "align": "center"
+                }
+              ],
+              "tip": "表を選ぶと、列ごとの幅（マス。空なら残りを分け合う）と寄せ方が並ぶ"
+            }
+          ]
+        }
+      },
+      {
+        "id": "inner_box",
+        "type": "panel",
+        "text": "中身（パネル／タブ）",
+        "x": 33,
+        "y": 17,
+        "w": 11,
+        "h": 6,
+        "panel": {
+          "cols": 10,
+          "rows": 4,
+          "widgets": [
+            {
+              "id": "lbl_inner_tab",
+              "type": "label",
+              "text": "タブ番号",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "inner_tab",
+              "type": "spinbox",
+              "text": "1,99",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "lbl_inner_cols",
+              "type": "label",
+              "text": "中の横マス",
+              "x": 0,
+              "y": 1,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "inner_cols",
+              "type": "entry",
+              "text": "",
+              "x": 3,
+              "y": 1,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "lbl_inner_rows",
+              "type": "label",
+              "text": "中の縦マス",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "inner_rows",
+              "type": "entry",
+              "text": "",
+              "x": 3,
+              "y": 2,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "btn_apply_inner",
+              "type": "button",
+              "text": "サイズ適用",
+              "x": 0,
+              "y": 3,
+              "w": 4,
+              "h": 1
+            },
+            {
+              "id": "btn_enter_inner",
+              "type": "button",
+              "text": "中を編集",
+              "x": 4,
+              "y": 3,
+              "w": 6,
+              "h": 1,
+              "tip": "部品をダブルクリックしても入れる"
+            }
+          ]
+        }
+      },
+      {
+        "id": "panel_box",
+        "type": "panel",
+        "text": "いま編集中のパネル",
+        "x": 33,
+        "y": 23,
+        "w": 11,
+        "h": 6,
+        "panel": {
+          "cols": 10,
+          "rows": 4,
+          "widgets": [
+            {
+              "id": "lbl_panel_cols",
+              "type": "label",
+              "text": "横マス",
+              "x": 0,
+              "y": 0,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "panel_cols",
+              "type": "entry",
+              "text": "",
+              "x": 2,
+              "y": 0,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "lbl_panel_rows",
+              "type": "label",
+              "text": "縦マス",
+              "x": 5,
+              "y": 0,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "panel_rows",
+              "type": "entry",
+              "text": "",
+              "x": 7,
+              "y": 0,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "lbl_panel_grow_cols",
+              "type": "label",
+              "text": "伸びる列",
+              "x": 0,
+              "y": 1,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "panel_grow_cols",
+              "type": "entry",
+              "text": "",
+              "x": 3,
+              "y": 1,
+              "w": 7,
+              "h": 1,
+              "tip": "「3,10」のように 0 始まりの番号をカンマ区切り。方眼の右クリックでも切り替え"
+            },
+            {
+              "id": "lbl_panel_grow_rows",
+              "type": "label",
+              "text": "伸びる行",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "panel_grow_rows",
+              "type": "entry",
+              "text": "",
+              "x": 3,
+              "y": 2,
+              "w": 7,
+              "h": 1,
+              "tip": "「3,10」のように 0 始まりの番号をカンマ区切り。方眼の右クリックでも切り替え"
+            },
+            {
+              "id": "btn_apply_panel",
+              "type": "button",
+              "text": "適用",
+              "x": 0,
+              "y": 3,
+              "w": 3,
+              "h": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "menu": [
+    {
+      "label": "ファイル",
+      "items": [
+        {
+          "id": "new",
+          "label": "新規"
+        },
+        {
+          "id": "open",
+          "label": "開く...",
+          "key": "Ctrl+O"
+        },
+        {
+          "id": "save",
+          "label": "保存",
+          "key": "Ctrl+S"
+        },
+        {
+          "id": "save_as",
+          "label": "名前を付けて保存..."
+        },
+        "-",
+        {
+          "id": "run",
+          "label": "実行",
+          "key": "F5"
+        },
+        "-",
+        {
+          "id": "quit",
+          "label": "終了"
+        }
+      ]
+    },
+    {
+      "label": "編集",
+      "items": [
+        {
+          "id": "undo",
+          "label": "元に戻す",
+          "key": "Ctrl+Z"
+        },
+        {
+          "id": "redo",
+          "label": "やり直す",
+          "key": "Ctrl+Y"
+        },
+        "-",
+        {
+          "id": "cut",
+          "label": "切り取り",
+          "key": "Ctrl+X"
+        },
+        {
+          "id": "copy",
+          "label": "コピー",
+          "key": "Ctrl+C"
+        },
+        {
+          "id": "paste",
+          "label": "貼り付け",
+          "key": "Ctrl+V"
+        },
+        "-",
+        {
+          "id": "duplicate",
+          "label": "選択中の部品を複製",
+          "key": "Ctrl+D"
+        },
+        {
+          "id": "delete",
+          "label": "選択中の部品を削除",
+          "key": "Delete"
+        },
+        {
+          "id": "select_all",
+          "label": "すべて選択",
+          "key": "Ctrl+A"
+        },
+        "-",
+        {
+          "id": "write_handlers",
+          "label": "動作を書く（選択中の部品）",
+          "key": "Ctrl+E"
+        },
+        {
+          "id": "write_all_handlers",
+          "label": "動作をまとめて書く（全部品）"
+        }
+      ]
+    },
+    {
+      "label": "整列",
+      "items": [
+        {
+          "id": "align_left",
+          "label": "左端をそろえる"
+        },
+        {
+          "id": "align_right",
+          "label": "右端をそろえる"
+        },
+        {
+          "id": "align_hcenter",
+          "label": "左右の中央をそろえる"
+        },
+        "-",
+        {
+          "id": "align_top",
+          "label": "上端をそろえる"
+        },
+        {
+          "id": "align_bottom",
+          "label": "下端をそろえる"
+        },
+        {
+          "id": "align_vcenter",
+          "label": "上下の中央をそろえる"
+        },
+        "-",
+        {
+          "id": "align_width",
+          "label": "幅をそろえる（最初に選んだ部品に合わせる）"
+        },
+        {
+          "id": "align_height",
+          "label": "高さをそろえる（最初に選んだ部品に合わせる）"
+        },
+        "-",
+        {
+          "id": "align_hspace",
+          "label": "横に等間隔に並べる"
+        },
+        {
+          "id": "align_vspace",
+          "label": "縦に等間隔に並べる"
+        }
+      ]
+    },
+    {
+      "label": "Tab の順番",
+      "items": [
+        {
+          "id": "show_tab",
+          "label": "Tab の順番を表示",
+          "check": true
+        },
+        "-",
+        {
+          "id": "tab_first",
+          "label": "選択中の部品を最初にする"
+        },
+        {
+          "id": "tab_prev",
+          "label": "選択中の部品を1 つ前にする"
+        },
+        {
+          "id": "tab_next",
+          "label": "選択中の部品を1 つ後にする"
+        },
+        {
+          "id": "tab_last",
+          "label": "選択中の部品を最後にする"
+        },
+        "-",
+        {
+          "id": "tab_sort",
+          "label": "位置の順に並べ直す（上の行から、左から右へ）"
+        }
+      ]
+    },
+    {
+      "label": "設定",
+      "items": [
+        {
+          "id": "set_title",
+          "label": "画面のタイトル..."
+        },
+        {
+          "id": "edit_menu",
+          "label": "メニューバー..."
+        },
+        {
+          "id": "edit_popups",
+          "label": "右クリックメニュー..."
+        },
+        {
+          "id": "set_confirm_close",
+          "label": "閉じるときの確認..."
+        },
+        {
+          "id": "set_cell",
+          "label": "1マスの大きさ(px)..."
+        }
+      ]
+    },
+    {
+      "label": "表示",
+      "items": [
+        {
+          "id": "zoom_in",
+          "label": "拡大",
+          "key": "Ctrl+Plus"
+        },
+        {
+          "id": "zoom_out",
+          "label": "縮小",
+          "key": "Ctrl+Minus"
+        },
+        {
+          "id": "zoom_auto",
+          "label": "画面に合わせる（自動）",
+          "key": "Ctrl+0"
+        }
+      ]
+    }
+  ],
+  "popups": {
+    "grid_menu": [
+      {
+        "id": "grow_col",
+        "label": "この列を伸ばす",
+        "check": true
+      },
+      {
+        "id": "grow_row",
+        "label": "この行を伸ばす",
+        "check": true
+      },
+      "-",
+      {
+        "label": "整列",
+        "items": [
+          {
+            "id": "popup_align_left",
+            "label": "左端をそろえる"
+          },
+          {
+            "id": "popup_align_right",
+            "label": "右端をそろえる"
+          },
+          {
+            "id": "popup_align_hcenter",
+            "label": "左右の中央をそろえる"
+          },
+          "-",
+          {
+            "id": "popup_align_top",
+            "label": "上端をそろえる"
+          },
+          {
+            "id": "popup_align_bottom",
+            "label": "下端をそろえる"
+          },
+          {
+            "id": "popup_align_vcenter",
+            "label": "上下の中央をそろえる"
+          },
+          "-",
+          {
+            "id": "popup_align_width",
+            "label": "幅をそろえる（最初に選んだ部品に合わせる）"
+          },
+          {
+            "id": "popup_align_height",
+            "label": "高さをそろえる（最初に選んだ部品に合わせる）"
+          },
+          "-",
+          {
+            "id": "popup_align_hspace",
+            "label": "横に等間隔に並べる"
+          },
+          {
+            "id": "popup_align_vspace",
+            "label": "縦に等間隔に並べる"
+          }
+        ]
+      }
+    ]
+  },
+  "confirm_close": false
+}

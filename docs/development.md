@@ -11,6 +11,9 @@ src/hougan/    本体
     grid.py        真ん中の方眼の描画と、表示の拡大・縮小
     sidebar.py     左の部品の一覧と、右の欄
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
+    ui/            hougan で作り直しているエディタの画面（editor.json と editor_handlers.py）。
+                   作りかけで、まだ hougan edit からは使わない。動かして見るには
+                   uv run hougan run src/hougan/editor/ui/editor.json
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）
   embed.py       既存の tkinter アプリに画面を出す入り口
 examples/      サンプル。目的ごとの分類に分け、<分類>/<名前>/<名前>.json とその動作 <名前>_handlers.py を置く
