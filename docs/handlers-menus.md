@@ -26,6 +26,7 @@ def on_wrap(ui):            # チェック付きの項目: チェックが切り
 |---|---|
 | `ui.get("id")` | チェック付きの項目は、チェックが付いていれば `True`。ほかの項目は、項目の名前 |
 | `ui.set("id", 値)` | チェック付きの項目は、チェックを付ける・外す。ほかの項目は、項目の名前を変える。どちらも `on_<id>` は呼ばれない |
+| `ui.set_label("id", 名前)` | 項目の名前を変える（チェック付きの項目も）。`on_<id>` は呼ばれない |
 | `ui.disable("id")` / `ui.enable("id")` / `ui.is_enabled("id")` | 使えなくする（灰色になり、キーを押しても選ばれない）・使えるようにする |
 
 `ui.show` / `ui.hide` / `ui.focus` は、メニューの項目には使えません（`TypeError`）。
@@ -121,6 +122,7 @@ def on_key_ctrl_shift_z(ui):  # Ctrl+Shift+Z: やり直す
 - 英字 `a`〜`z`、数字 `0`〜`9`（Shift と数字の組み合わせは、キーボードで記号になるので使えない）
 - `f1`〜`f12`、`escape`（`esc`）、`enter`、`space`、`delete`、`backspace`、`up`・`down`・`left`・`right`、
   `home`、`end`、`pageup`、`pagedown`、`insert`、`plus`、`minus`、`tab`（Ctrl か Alt と一緒のときだけ）
+- `equal`（`=` のキー。メニューの項目には `Ctrl+=` とも書ける）、テンキーの `numplus`・`numminus`
 
 ### カーソルのある部品とぶつからないように
 

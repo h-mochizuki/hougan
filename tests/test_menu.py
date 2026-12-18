@@ -51,6 +51,9 @@ def doc_with(menu_entries=MENU, widgets=()):
         ("Alt+Enter", "Alt+Enter", ["<Alt-Key-Return>"]),
         ("Ctrl+PageDown", "Ctrl+PageDown", ["<Control-Key-Next>"]),
         ("Ctrl+Tab", "Ctrl+Tab", ["<Control-Key-Tab>"]),
+        ("Ctrl+=", "Ctrl+=", ["<Control-Key-equal>"]),
+        ("Ctrl+NumPlus", "Ctrl+NumPlus", ["<Control-Key-KP_Add>"]),
+        ("Ctrl+NumMinus", "Ctrl+NumMinus", ["<Control-Key-KP_Subtract>"]),
     ],
 )
 def test_parse_key(text, label, sequences):
@@ -92,6 +95,9 @@ def test_parse_key_rejects(text, reason):
         ("on_key_f1", "F1"),
         ("on_key_escape", "Esc"),
         ("on_key_alt_pagedown", "Alt+PageDown"),
+        ("on_key_ctrl_equal", "Ctrl+="),
+        ("on_key_ctrl_numplus", "Ctrl+NumPlus"),
+        ("on_key_ctrl_numminus", "Ctrl+NumMinus"),
     ],
 )
 def test_key_of_handler_and_back(name, label):

@@ -160,6 +160,7 @@ def on_save(ui):
 | `ui.confirm(メッセージ, title="確認")` | 「はい／いいえ」で聞く | はいなら `True`、いいえなら `False` |
 | `ui.ask_yes_no_cancel(メッセージ, title="確認")` | 「はい／いいえ／キャンセル」で聞く | はいなら `True`、いいえなら `False`、キャンセル（× で閉じた）なら `None` |
 | `ui.ask_text(メッセージ, title="入力", initial="")` | 文字を入力してもらう | 入力された文字。キャンセルなら `None` |
+| `ui.ask_int(メッセージ, title="入力", initial=None, min=None, max=None)` | 整数を入力してもらう。整数でないときや `min`〜`max` に入らないときは、知らせて聞き直す | 入力された整数。キャンセルなら `None` |
 | `ui.ask_open_file(title="開く", filetypes=None)` | 開くファイルを選んでもらう | ファイルのパス。キャンセルなら `None` |
 | `ui.ask_save_file(title="保存", filetypes=None, default_ext="")` | 保存先を選んでもらう | ファイルのパス。キャンセルなら `None` |
 

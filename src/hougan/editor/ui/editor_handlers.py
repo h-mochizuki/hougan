@@ -145,6 +145,8 @@ def on_grid_right(ui):
     state.context = (cx, cy)
     ui.set("grow_col", grow[0])
     ui.set("grow_row", grow[1])
+    ui.set_label("grow_col", f"列 {cx} を伸ばす")
+    ui.set_label("grow_row", f"行 {cy} を伸ばす")
     aligns = [f"popup_align_{how}" for how in model.ALIGNS]
     (ui.enable if len(state.selected()) > 1 else ui.disable)(aligns)
     ui.popup("grid_menu")
@@ -647,17 +649,15 @@ def on_set_confirm_close(ui):
 
 
 def on_set_cell(ui):
-    text = ui.ask_text(
-        "1マスのピクセル数 (16〜96、96dpi の画面での大きさ):",
+    lo, hi = state.CELL_RANGE
+    n = ui.ask_int(
+        f"1マスのピクセル数 ({lo}〜{hi}、96dpi の画面での大きさ):",
         "1マスの大きさ",
-        str(state.doc["cell"]),
+        state.doc["cell"],
+        min=lo,
+        max=hi,
     )
-    if text is None:
-        return
-    changed, problem = state.set_cell(text)
-    if problem:
-        ui.alert(problem, "確認")
-    elif changed:
+    if n is not None and state.set_cell(n):
         refresh(ui)
 
 
@@ -667,6 +667,19 @@ def on_zoom_in(ui):
 
 def on_zoom_out(ui):
     zoom(ui, model.next_zoom(ui.canvas("grid").zoom, -1))
+
+
+def on_key_ctrl_equal(ui):
+    """Ctrl+=（US 配列で「+」のキー。Shift を押さなくても拡大できるように）"""
+    on_zoom_in(ui)
+
+
+def on_key_ctrl_numplus(ui):  # テンキーの +
+    on_zoom_in(ui)
+
+
+def on_key_ctrl_numminus(ui):  # テンキーの -
+    on_zoom_out(ui)
 
 
 def on_zoom_auto(ui):

@@ -296,6 +296,23 @@ class UI:
         else:
             w.config(text=str(value))
 
+    LABEL_TYPES = ("menuitem", "menucheck", "button", "label", "checkbox")
+
+    def set_label(self, wid, text):
+        """部品の名前（見えている文字）を変える。メニューの項目（チェック付きも）・ボタン・ラベル・
+        チェックボックスに使える（チェック付きの項目とチェックボックスは、ui.set ではチェックが
+        変わるので、名前はこちらで変える）。on_<id> は呼ばれない"""
+        t, w, _ = self._item(wid)
+        if t not in self.LABEL_TYPES:
+            raise TypeError(
+                f"ui.set_label は '{wid}'（{t}）には使えません"
+                "（使えるのは、メニューの項目・ボタン・ラベル・チェックボックス）"
+            )
+        if t in MENU_TYPES:
+            w.configure(label=str(text))
+        else:
+            w.config(text=str(text))
+
     def set_items(self, wid, items):
         """combobox / listbox / radio の選択肢、table の行、tree の項目を入れ替える"""
         t, w, var = self._item(wid)
@@ -707,6 +724,30 @@ class UI:
     def ask_text(self, message, title="入力", initial=""):
         """文字を入力してもらう。キャンセルなら None"""
         return simpledialog.askstring(title, message, initialvalue=initial, parent=self.root)
+
+    def ask_int(self, message, title="入力", initial=None, min=None, max=None):  # noqa: A002
+        """整数を入力してもらう。整数でないときや、min〜max に入らないときは、知らせて聞き直す。
+        キャンセルなら None"""
+        text = "" if initial is None else str(initial)
+        while True:
+            text = self.ask_text(message, title, text)
+            if text is None:
+                return None
+            try:
+                n = int(text.strip())
+            except ValueError:
+                n = None
+            if n is not None and (min is None or n >= min) and (max is None or n <= max):
+                return n
+            if min is not None and max is not None:
+                need = f"{min}〜{max} の整数"
+            elif min is not None:
+                need = f"{min} 以上の整数"
+            elif max is not None:
+                need = f"{max} 以下の整数"
+            else:
+                need = "整数"
+            self.alert(f"{need}を入力してください", title)
 
     def ask_open_file(self, title="開く", filetypes=None):
         """開くファイルを選んでもらう。キャンセルなら None。

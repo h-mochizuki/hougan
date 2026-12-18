@@ -390,19 +390,15 @@ class EditState:
         self.doc.pop("confirm_close", None)
         return "閉じるときに確認しません"
 
-    def set_cell(self, text):
-        """1 マスの大きさ(px) を text にする。(変えたか, 問題の文) を返す"""
-        try:
-            n = int(text)
-        except ValueError:
-            n = 0
-        if not 16 <= n <= 96:
-            return False, "1マスの大きさは 16〜96 の整数で入力してください"
+    CELL_RANGE = (16, 96)  # 1 マスの大きさ(px) の範囲
+
+    def set_cell(self, n):
+        """1 マスの大きさ(px) を n（CELL_RANGE の中の整数）にする。変えたら True"""
         if n == self.doc["cell"]:
-            return False, None
+            return False
         self.will_change()
         self.doc["cell"] = n
-        return True, None
+        return True
 
     def menu_text(self):
         return menu.menu_to_text(self.doc.get("menu"))

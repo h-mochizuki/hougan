@@ -49,8 +49,14 @@ NAMED_KEYS = {
     "insert": ("Insert", "Insert"),
     "plus": ("plus", "Plus"),
     "minus": ("minus", "Minus"),
+    "equal": ("equal", "="),
+    "=": ("equal", "="),
+    "numplus": ("KP_Add", "NumPlus"),  # テンキーの +・-
+    "numminus": ("KP_Subtract", "NumMinus"),
     **{f"f{n}": (f"F{n}", f"F{n}") for n in range(1, 13)},
 }
+# 表示の名前が関数名に使えないキーの、関数名での名前（on_key_ctrl_equal など）
+HANDLER_WORDS = {"equal": "equal"}
 MODIFIERS = {"ctrl": "Ctrl", "control": "Ctrl", "shift": "Shift", "alt": "Alt"}
 MOD_ORDER = ("Ctrl", "Alt", "Shift")
 TK_MODS = {"Ctrl": "Control", "Alt": "Alt", "Shift": "Shift"}
@@ -140,7 +146,8 @@ def parse_key(text):
     else:
         raise ValueError(
             f"キー '{text}' の '{name}' が読めません"
-            "（英字・数字・F1〜F12・Delete・Esc・Enter・Space・矢印 Up/Down/Left/Right など）"
+            "（英字・数字・F1〜F12・Delete・Esc・Enter・Space・矢印 Up/Down/Left/Right・"
+            "Plus・Minus・=・NumPlus・NumMinus など）"
         )
     if key == "Tab" and not ({"Ctrl", "Alt"} & mods):
         raise ValueError(f"キー '{text}' は使えません（Tab はカーソルを移すのに使う）")
@@ -158,7 +165,7 @@ def key_of_handler(name):
 
 def handler_of_key(key):
     """Key を、そのキーで呼ばれる関数名（on_key_ctrl_s など）にする"""
-    words = [m.lower() for m in key.mods] + [key._shown.lower()]
+    words = [m.lower() for m in key.mods] + [HANDLER_WORDS.get(key.key, key._shown.lower())]
     return HANDLER_PREFIX + "_".join(words)
 
 

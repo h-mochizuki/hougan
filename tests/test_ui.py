@@ -336,12 +336,45 @@ def test_set_values_roundtrip(form):
     assert form.values() == data
 
 
+def test_set_label(form):
+    form.set_label("agree", "規約に同意する")
+    assert form.items["agree"][1].cget("text") == "規約に同意する"
+    assert form.get("agree") is False  # チェックはそのまま
+    form.set_label("title", "新しい見出し")
+    assert form.get("title") == "新しい見出し"
+    with pytest.raises(TypeError, match="使えるのは、メニューの項目・ボタン・ラベル・チェック"):
+        form.set_label("name", "x")
+
+
 def test_set_values_unknown_id(form):
     with pytest.raises(KeyError, match="もしかして 'name'"):
         form.set_values({"nmae": "x"})
 
 
 # --- ダイアログ -----------------------------------------------------------
+
+
+def test_ask_int_asks_again_until_valid(ui, monkeypatch):
+    asked, told = [], []
+
+    def answer(answers):
+        it = iter(answers)
+        asked.clear()
+        monkeypatch.setattr(ui, "ask_text", lambda m, t, init: asked.append(init) or next(it))
+
+    monkeypatch.setattr(ui, "alert", lambda message, title: told.append(message))
+    answer(["abc", "200", " 40 "])
+    assert ui.ask_int("大きさ:", initial=32, min=16, max=96) == 40
+    assert asked == ["32", "abc", "200"]  # 前に入力した文字で聞き直す
+    assert told == ["16〜96 の整数を入力してください"] * 2
+    answer(["x", None])
+    assert ui.ask_int("数:") is None  # キャンセル
+    assert told[-1] == "整数を入力してください"
+    answer(["0", "-3"])
+    assert ui.ask_int("数:", max=0) == 0
+    answer(["0", "1"])
+    assert ui.ask_int("数:", min=1) == 1
+    assert told[-1] == "1 以上の整数を入力してください"
 
 
 def test_dialogs_use_screen_as_parent_and_normalize_cancel(root, ui, monkeypatch):

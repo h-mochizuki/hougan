@@ -514,6 +514,8 @@ def test_right_click_menu(editor, tmp_path, monkeypatch):
     h.on_grid_right(ui)
     assert shown == ["grid_menu"]
     assert not ui.get("grow_col") and not ui.is_enabled("popup_align_left")
+    label = ui.items["grow_col"][1].cget("label"), ui.items["grow_row"][1].cget("label")
+    assert label == ("列 3 を伸ばす", "行 2 を伸ばす")
     ui.set("grow_col", True)
     h.on_grow_col(ui)  # 列 3 を伸ばす
     assert h.state.panel()["grow_cols"] == [3]
@@ -553,7 +555,7 @@ def modal(monkeypatch):
 
 def test_settings(editor, alerts, monkeypatch):
     ui, h = editor
-    answers = iter(["新しい画面", "閉じますか？", "", "40", "8"])
+    answers = iter(["新しい画面", "閉じますか？", "", "40", "8", None])
     monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
     h.on_set_title(ui)
     assert h.state.doc["title"] == "新しい画面"
@@ -669,6 +671,18 @@ def test_escape_and_ctrl_shift_z(editor, tmp_path, monkeypatch):
     h.on_undo(ui)
     h.on_key_ctrl_shift_z(ui)  # やり直す
     assert rect_of(h, "ok")[1] == 8
+
+
+def test_zoom_keys(editor):
+    ui, h = editor
+    cv = ui.canvas("grid")
+    start = cv.zoom
+    h.on_key_ctrl_equal(ui)
+    h.on_key_ctrl_numplus(ui)
+    assert cv.zoom > start
+    h.on_key_ctrl_numminus(ui)
+    h.on_key_ctrl_numminus(ui)
+    assert cv.zoom == pytest.approx(start)
 
 
 def test_zoom(editor):

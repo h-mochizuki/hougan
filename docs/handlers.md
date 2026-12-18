@@ -157,7 +157,7 @@ def on_add(ui):
 | 閉じるときに確認する | `ui.confirm_close()` / `ui.confirm_close(save=保存する関数)` / `ui.confirm_close(False)` | [画面](handlers-screens.md#閉じるときの確認) |
 | 閉じたときの後片付け | `ui.on_close(関数)` / `ui.remove_on_close(関数)` | [画面](handlers-screens.md#閉じたときの後片付け) |
 | 別の画面を開く | `ui.open_modal("settings.json", data=...)`（閉じるまで待つ）/ `ui.open(...)` | [画面](handlers-screens.md#別の画面を開く) |
-| ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_text(...)` / `ui.ask_open_file()` など | [画面](handlers-screens.md#ダイアログ) |
+| ダイアログ | `ui.alert(...)` / `ui.confirm(...)` / `ui.ask_text(...)` / `ui.ask_int(...)` / `ui.ask_open_file()` など | [画面](handlers-screens.md#ダイアログ) |
 | タイトルを変える・ブラウザで開く | `ui.set_title("...")` / `ui.open_url("https://...")` | [画面](handlers-screens.md#ウィンドウとそのほか) |
 | クリップボードにコピー・貼り付け | `ui.copy_text("...")` / `ui.paste_text()` | [画面](handlers-screens.md#ウィンドウとそのほか) |
 | メニューの項目・ショートカットキー | `def on_<項目id>(ui):` / `def on_key_ctrl_s(ui):` | [メニュー](handlers-menus.md) |
