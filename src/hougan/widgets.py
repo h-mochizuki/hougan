@@ -1232,13 +1232,17 @@ class CanvasArea:
         )  # fmt: skip
         return self._remember(item, width=width, dash=dash)
 
-    def text(self, x, y, text, color="black", size=None, anchor="nw", tag=None):
-        """文字を書く。(x, y) は anchor の位置（"nw" なら左上、"center" なら真ん中）"""
+    def text(self, x, y, text, color="black", size=None, anchor="nw", width=None, tag=None):
+        """文字を書く。(x, y) は anchor の位置（"nw" なら左上、"center" なら真ん中）。
+        width（px）を書くと、その幅で折り返す"""
+        opts = {} if width is None else {"width": width * self._z}
         item = self.tk.create_text(
             x * self._z, y * self._z, text=str(text), fill=color, font=self._font(size),
-            anchor=anchor, tags=self._tags(tag),
+            anchor=anchor, tags=self._tags(tag), **opts,
         )  # fmt: skip
-        return self._remember(item, size=size)
+        if width is None:
+            return self._remember(item, size=size)
+        return self._remember(item, size=size, width=width)  # 拡大すると、折り返す幅も広がる
 
     def image(self, x, y, path, anchor="nw", tag=None):
         """画像（PNG・GIF）を置く。path はレイアウトのファイルからの相対パスでもよい"""

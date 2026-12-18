@@ -1,0 +1,82 @@
+"""hougan で作り直しているエディタの、真ん中の方眼を描く（hougan のキャンバスに描く）。
+
+描く大きさは、実行したときの 1 マス（レイアウトの 1 マス × ui.scale）。
+表示の拡大・縮小は、キャンバスの倍率（cv.set_zoom）で変える。
+"""
+
+from hougan import core
+from hougan.editor import model
+from hougan.editor.grid import (
+    COLORS,
+    GROW_BOTH_BG,
+    GROW_COL_BG,
+    GROW_ROW_BG,
+    HANDLE,
+    LINE,
+    SELECTED,
+    SHOW_TEXT,
+    shade,
+)
+
+
+def cell_px(ui, doc):
+    """方眼の 1 マスの大きさ（キャンバスに描くときの px。倍率 1 のとき）"""
+    return core.scaled_cell(doc["cell"], ui.scale)
+
+
+def draw(ui, cv, state):
+    """いま編集中のパネルの方眼・伸びる列と行・部品を描き直す"""
+    panel, s = state.panel(), cell_px(ui, state.doc)
+    selected = set(state.selection)
+    cv.clear()
+    W, H = panel["cols"] * s, panel["rows"] * s
+    cv.rect(0, 0, W, H, color="#333", fill="white")
+    gx, gy = core.grow_list(panel, "cols"), core.grow_list(panel, "rows")
+    for i in gx:
+        cv.rect(i * s, 0, (i + 1) * s, H, color="", fill=GROW_COL_BG)
+    for j in gy:
+        cv.rect(0, j * s, W, (j + 1) * s, color="", fill=GROW_ROW_BG)
+    for i in gx:
+        for j in gy:
+            cv.rect(i * s, j * s, (i + 1) * s, (j + 1) * s, color="", fill=GROW_BOTH_BG)
+    for i in range(1, panel["cols"]):
+        cv.line(i * s, 0, i * s, H, color=LINE, width=1)
+    for j in range(1, panel["rows"]):
+        cv.line(0, j * s, W, j * s, color=LINE, width=1)
+    for wd in panel["widgets"]:
+        sel = wd["id"] in selected
+        _draw_widget(cv, s, panel, wd, sel, sel and len(selected) == 1)
+    cv.set_scroll_area(W + 2, H + 2)
+
+
+def _draw_widget(cv, s, panel, wd, sel, handle):
+    x0, y0 = wd["x"] * s, wd["y"] * s
+    x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
+    color = COLORS[wd["type"]]
+    cv.rect(
+        x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill=color,
+        color=SELECTED if sel else "#555", width=3 if sel else 1, tag=["widget", wd["id"]],
+    )  # fmt: skip
+    # 部品の上にも方眼を薄く描く（部品の色を少し暗くした線。枠には重ねない）
+    line, edge = shade(color), 3 if sel else 1
+    for i in range(1, wd["w"]):
+        x = x0 + i * s
+        cv.line(x, y0 + edge, x, y1 - edge, color=line, width=1, tag="cell_line")
+    for j in range(1, wd["h"]):
+        y = y0 + j * s
+        cv.line(x0 + edge, y, x1 - edge, y, color=line, width=1, tag="cell_line")
+    text = wd.get("text", "")
+    shown = text if wd["type"] in SHOW_TEXT and text else core.WIDGET_TYPES[wd["type"]][0]
+    cv.text(x0 + 5, y0 + 3, f"{shown}\n[{wd['id']}]", color="#222", width=max(10, x1 - x0 - 10))
+    mark = model.grow_mark(panel, wd)
+    if mark:
+        cv.text(x1 - HANDLE - 3, y1 - 2, mark, color="#1a5fb4", anchor="se")
+    if handle:
+        cv.rect(x1 - HANDLE, y1 - HANDLE, x1, y1, color="", fill=SELECTED, tag="handle")
+
+
+def cell_at(ui, cv, doc):
+    """マウスの位置 cv.mouse のマス (列, 行)"""
+    s = cell_px(ui, doc)
+    x, y = cv.mouse
+    return int(x // s), int(y // s)

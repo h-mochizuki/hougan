@@ -25,7 +25,7 @@ def on_paper_drag(ui):                            # 押したまま動かした:
 | `cv.line(x0, y0, x1, y1, color="black", width=2, dash=None)` | 線を引く（点を続けて書くと折れ線） |
 | `cv.rect(x0, y0, x1, y1, color="black", fill="", width=1, dash=None)` | 四角を描く（`fill` に色を書くと中を塗る） |
 | `cv.oval(x0, y0, x1, y1, color="black", fill="", width=1, dash=None)` | 四角 (x0, y0)〜(x1, y1) に収まる丸を描く |
-| `cv.text(x, y, 文字, color="black", size=None, anchor="nw")` | 文字を書く（`anchor="center"` なら (x, y) が真ん中） |
+| `cv.text(x, y, 文字, color="black", size=None, anchor="nw", width=None)` | 文字を書く（`anchor="center"` なら (x, y) が真ん中。`width` に px を書くと、その幅で折り返す） |
 | `cv.image(x, y, "picture.png", anchor="nw")` | 画像（PNG・GIF）を置く。ファイル名はレイアウトのファイルからの相対パスでもよい |
 | `cv.clear()` | 全部消す |
 | `cv.size` | キャンバスの今の大きさ (幅, 高さ)（px。ウィンドウを広げると変わる） |
@@ -143,6 +143,7 @@ def on_board_wheel(ui):                           # ホイールで、マウス�
 | `cv.view` | いま見えている範囲 (x0, y0, x1, y1) |
 | `cv.set_zoom(倍率, x, y)` | 拡大・縮小する（0.1〜10。`2` なら 2 倍）。線の太さ・文字の大きさも変わる。(x, y) を書くと、そこが画面の同じ場所に残る（書かなければ見えている範囲の真ん中） |
 | `cv.zoom` | 今の倍率（等倍なら `1`） |
+| `ui.scale` | 画面の 1 マスにかかった倍率（画面の DPI などで決まる。1 マスがレイアウトで 32px、画面で 48px なら `1.5`）。レイアウトのマスに合わせて描くときは、1 マスを `レイアウトの1マス * ui.scale` px にする |
 
 画像は、位置だけが変わり、大きさは変わりません。
 

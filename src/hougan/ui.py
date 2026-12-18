@@ -71,6 +71,9 @@ class UI:
         self.shutdown = None  # handlers の shutdown(ui)。screen.open_window で設定する
         # 1 マスの倍率の指定（None は自動。実際にかかった倍率ではない）。開く画面に引き継ぐ
         self._scale = None
+        # 実際にかかった倍率（画面の 1 マスの px ÷ レイアウトの 1 マスの px）。
+        # キャンバスに、レイアウトと同じ大きさで描くとき（cv.set_zoom(ui.scale)）に使う
+        self.scale = 1.0
         self._on_close = None  # 閉じたあとに呼ぶ関数（ui.open の done 用）
         # 閉じるときの確認: (文, 保存する関数 or None)。None なら確認しない
         self._close_confirm = None

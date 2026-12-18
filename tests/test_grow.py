@@ -131,6 +131,7 @@ def test_scale_sizes_window_and_is_passed_to_child(app, tmp_path):
     app.update()
     big = int(CELL * 1.5)
     assert ui._scale == 1.5
+    assert ui.scale == big / CELL  # 実際にかかった倍率（1 マスを整数の px にした分を含む）
     assert rect(ui, "go")[0] == 7 * big + 2
     child = ui.open(str(path))
     app.update()

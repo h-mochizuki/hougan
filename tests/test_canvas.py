@@ -265,6 +265,16 @@ def test_change_and_style(root):
     assert cv.style(line) == {"color": "red", "width": 2.0, "dash": False}
 
 
+def test_text_wraps_at_width_and_follows_zoom(root):
+    cv = build(root, panel_of()).canvas("cv")
+    t = cv.text(0, 0, "あいうえお" * 10, width=60)
+    assert float(cv.tk.itemcget(t, "width")) == 60
+    cv.set_zoom(2)
+    assert float(cv.tk.itemcget(t, "width")) == 120  # 拡大すると、折り返す幅も広がる
+    plain = cv.text(0, 0, "a")
+    assert float(cv.tk.itemcget(plain, "width")) == 0  # 書かなければ折り返さない
+
+
 def test_dash(root):
     cv = build(root, panel_of()).canvas("cv")
     line = cv.line(0, 0, 50, 0, dash=True)

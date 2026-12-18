@@ -1,46 +1,89 @@
 """editor.json（hougan で作り直しているエディタの画面）の動作。
 
-いまは画面だけを作った段階で、ほとんどの関数は中身がまだ無い（pass）。
-エディタの中身の処理は hougan/editor/model.py にあり、ここから呼んで作っていく。
+いまは、レイアウトを開いて方眼に描く・クリックで選んで右の欄に出す・パネルの中に入る・
+拡大と縮小まで。中身が pass の関数は、まだ作っていない操作。
+編集の状態は editor_state.py、方眼を描くのは editor_draw.py（どちらもこのフォルダ）。
+決まりごとの多くは hougan/editor/model.py にあり、そこから呼ぶ。
 動かして見る: uv run hougan run src/hougan/editor/ui/editor.json
 """
 
-from hougan import core
+import editor_draw
+from editor_state import MOVE_MESSAGE, START_MESSAGE, EditState
 
-EMPTY = core.new_doc()  # 作りかけの間、方眼に出しておく空のレイアウト
+from hougan.editor import model
+
+state = EditState()
 
 
 def startup(ui):
-    draw_grid(ui, EMPTY["panel"], EMPTY["cell"])
+    state.new()
+    ui.set_items("palette", state.palette_names())
+    ui.set("palette", state.palette_names()[0])
+    ui.set("status", START_MESSAGE)
+    refresh(ui)
 
 
-def draw_grid(ui, panel, cell):
-    """方眼（白地に薄い線）を描く"""
-    cv = ui.canvas("grid")
-    cv.clear()
-    w, h = panel["cols"] * cell, panel["rows"] * cell
-    cv.rect(0, 0, w, h, color="#333", fill="white")
-    for i in range(1, panel["cols"]):
-        cv.line(i * cell, 0, i * cell, h, color="#e2e2e2", width=1)
-    for j in range(1, panel["rows"]):
-        cv.line(0, j * cell, w, j * cell, color="#e2e2e2", width=1)
+def refresh(ui):
+    """方眼・右の欄・タイトル・パンくずを、いまの状態に合わせる"""
+    redraw(ui)
+    for wid, value in state.props().items():
+        ui.set(wid, value)
+    ui.set_items("columns", state.columns_rows())
+    ui.set("crumb", "  >  ".join(state.crumbs))
+    (ui.enable if state.stack else ui.disable)("go_up")
+    ui.set_title(state.title())
+
+
+def redraw(ui):
+    editor_draw.draw(ui, ui.canvas("grid"), state)
+
+
+def say(ui, text):
+    ui.set("status", text)
 
 
 def on_go_up(ui):
-    # ボタン「↑ 上の階層へ」: 押されたときに呼ばれる
-    pass
+    state.go_up()
+    refresh(ui)
 
 
 def on_palette(ui):
-    # リスト: 項目が選ばれたときに呼ばれる
-    pass
+    say(ui, state.set_tool(ui.selected_index("palette") or 0))
 
 
 def on_grid(ui):
-    # キャンバス: マウスの左ボタンが押されたときに呼ばれる
     cv = ui.canvas("grid")
-    x, y = cv.mouse  # 押した位置（px。左上が 0, 0）
-    pass
+    cx, cy = editor_draw.cell_at(ui, cv, state.doc)
+    state.click(cx, cy, add=cv.shift or cv.ctrl)
+    refresh(ui)
+    say(ui, state.selection_message() or (MOVE_MESSAGE if state.selection else START_MESSAGE))
+
+
+def on_grid_double(ui):
+    cv = ui.canvas("grid")
+    wd = model.hit(state.panel(), *editor_draw.cell_at(ui, cv, state.doc))
+    if wd and wd["type"] in ("panel", "tabs"):
+        state.enter(wd["id"])
+        refresh(ui)
+
+
+def on_grid_wheel(ui):
+    """Ctrl+ホイールで拡大・縮小。ほかはスクロール（Shift を押していれば横）"""
+    cv = ui.canvas("grid")
+    if cv.ctrl:
+        zoom(ui, model.next_zoom(cv.zoom, cv.wheel), *cv.mouse)
+    elif cv.shift:
+        cv.scroll_by(-cv.wheel * 60, 0)
+    else:
+        cv.scroll_by(0, -cv.wheel * 60)
+
+
+def zoom(ui, factor, x=None, y=None):
+    """表示の倍率を factor にする（None で自動）"""
+    state.zoom = factor
+    cv = ui.canvas("grid")
+    cv.set_zoom(factor or 1, x, y)
+    say(ui, f"表示の倍率: {round(cv.zoom * 100)}%（Ctrl++ / Ctrl+- / Ctrl+0）")
 
 
 def on_prop_id(ui):
@@ -115,8 +158,10 @@ def on_columns_edit(ui):
 
 
 def on_inner_tab(ui):
-    # 数値入力: 値が変わったとき（矢印・Enter キー）に呼ばれる
-    pass
+    state.tab = int(ui.get("inner_tab")) - 1
+    for wid, value in state.props().items():
+        if wid.startswith("inner_"):
+            ui.set(wid, value)
 
 
 def on_inner_cols(ui):
@@ -135,8 +180,11 @@ def on_btn_apply_inner(ui):
 
 
 def on_btn_enter_inner(ui):
-    # ボタン「中を編集」: 押されたときに呼ばれる
-    pass
+    problem = state.enter()
+    if problem:
+        ui.alert(problem)
+        return
+    refresh(ui)
 
 
 def on_panel_cols(ui):
@@ -165,13 +213,22 @@ def on_btn_apply_panel(ui):
 
 
 def on_new(ui):
-    # メニューの「新規」: 選ばれたときに呼ばれる
-    pass
+    state.new()
+    refresh(ui)
 
 
 def on_open(ui):
-    # メニューの「開く...」: 選ばれたときに呼ばれる（Ctrl+O でも）
-    pass
+    path = ui.ask_open_file(filetypes=[("レイアウト", "*.json"), ("すべて", "*")])
+    if not path:
+        return
+    try:
+        problems = state.load(path)
+    except Exception as e:  # noqa: BLE001
+        ui.alert(f"開けませんでした: {e}")
+        return
+    refresh(ui)
+    if problems:
+        ui.alert("このファイルには問題があります:\n" + "\n".join(problems))
 
 
 def on_save(ui):
@@ -190,8 +247,7 @@ def on_run(ui):
 
 
 def on_quit(ui):
-    # メニューの「終了」: 選ばれたときに呼ばれる
-    pass
+    ui.close()
 
 
 def on_undo(ui):
@@ -230,8 +286,9 @@ def on_delete(ui):
 
 
 def on_select_all(ui):
-    # メニューの「すべて選択」: 選ばれたときに呼ばれる（Ctrl+A でも）
-    pass
+    state.select_all()
+    refresh(ui)
+    say(ui, state.selection_message() or MOVE_MESSAGE)
 
 
 def on_write_handlers(ui):
@@ -350,18 +407,15 @@ def on_set_cell(ui):
 
 
 def on_zoom_in(ui):
-    # メニューの「拡大」: 選ばれたときに呼ばれる（Ctrl+Plus でも）
-    pass
+    zoom(ui, model.next_zoom(ui.canvas("grid").zoom, 1))
 
 
 def on_zoom_out(ui):
-    # メニューの「縮小」: 選ばれたときに呼ばれる（Ctrl+Minus でも）
-    pass
+    zoom(ui, model.next_zoom(ui.canvas("grid").zoom, -1))
 
 
 def on_zoom_auto(ui):
-    # メニューの「画面に合わせる（自動）」: 選ばれたときに呼ばれる（Ctrl+0 でも）
-    pass
+    zoom(ui, None)
 
 
 def on_grow_col(ui):

@@ -223,6 +223,7 @@ def open_window(
             win.minsize(W, H)
     ui = UI(win, layout_path=layout_path, data=data, parent=parent)
     ui._scale = scale  # この画面から開く画面にも同じ倍率の指定を引き継ぐ
+    ui.scale = cell / doc["cell"]
     asked = doc.get("confirm_close")  # 閉じるときの確認（true か、確認の文）。startup で変えられる
     if isinstance(asked, str) and asked.strip():
         ui.confirm_close(message=asked)
