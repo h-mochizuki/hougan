@@ -586,6 +586,35 @@ def test_inner_of_panel_and_tabs_is_drawn_in_gray(editor, alerts, tmp_path):
     assert alerts == []
 
 
+def test_part_data_is_set_with_json(editor, alerts, tmp_path, monkeypatch):
+    """埋め込んだパネルの「パーツに渡す値」を JSON で決める。元に戻せ、取り込むと外れる"""
+    ui, h = editor
+    core.save(tmp_path / "p.json", core.new_doc(cols=5, rows=3))
+    doc = core.new_doc()
+    doc["panel"]["widgets"].append(
+        {"id": "box", "type": "panel", "text": "", "x": 0, "y": 0, "w": 5, "h": 3, "file": "p.json"}
+    )
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    click(ui, h, 1, 1)
+    assert ui.is_enabled("part_data")
+    answers = ['{"title": "売上"', "[1]", '{"title": "売上"}']
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: answers.pop(0))
+    h.on_part_data(ui)
+    assert "JSON として読めません" in alerts[-1]
+    h.on_part_data(ui)
+    assert alerts[-1] == '{"名前": 値, ...} の形で書いてください'
+    h.on_part_data(ui)
+    box = h.model.find(h.state.panel(), "box")
+    assert box["data"] == {"title": "売上"} and "ui.data で読む" in ui.get("status")
+    assert h.state.part_data_text() == '{"title": "売上"}'
+    h.on_undo(ui)
+    assert "data" not in h.model.find(h.state.panel(), "box")
+    h.on_redo(ui)
+    h.on_inline_part(ui)
+    assert "data" not in h.model.find(h.state.panel(), "box")
+
+
 def test_part_menu_needs_a_panel(editor, alerts, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)

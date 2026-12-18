@@ -4,6 +4,7 @@
 """
 
 import ast
+import copy
 import importlib.util
 import os
 import sys
@@ -248,9 +249,11 @@ def cell_size(win, doc, scale=None):
 def open_parts(ui):
     """組み立てた画面 ui の、埋め込むパネルのパーツを作る（組み立てたあと・startup の前に呼ぶ）"""
     pending, ui._parts_pending = ui._parts_pending, []
-    for pid, container, path in pending:
+    for pid, container, path, data in pending:
         try:
-            open_window(path, master=container, frame=True, owner=ui, part_id=pid)
+            # パネルに書いた data を、パーツの ui.data に渡す（パーツごとに別の写し）
+            data = copy.deepcopy(data) if isinstance(data, dict) else None
+            open_window(path, master=container, frame=True, owner=ui, part_id=pid, data=data)
         except Exception as e:
             errors.report_error(ui.root, f"パネル '{pid}' に埋め込むレイアウト", e)
 

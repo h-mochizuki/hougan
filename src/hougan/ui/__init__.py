@@ -67,7 +67,8 @@ class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin, PartsMixin):
         self.parent = parent  # 開いた側の画面の UI（メイン画面は None）
         self.children = []  # この画面から開いて、まだ開いている画面の UI（埋め込んだパーツも）
         self._parts = {}  # 埋め込んだパーツ: パネルの id -> パーツの UI
-        self._parts_pending = []  # これから埋め込むパーツ: (パネルの id, 入れる枠, ファイル)
+        # これから埋め込むパーツ: (パネルの id, 入れる枠, ファイル, パーツに渡す値 data)
+        self._parts_pending = []
         self.part_id = None  # パーツなら、埋め込んだ側のパネルの id（ふつうの画面は None）
         self._handlers = None  # この画面の handlers（モジュール）。screen.open_window で設定する
         self.result = None  # ui.close(結果) で渡された結果

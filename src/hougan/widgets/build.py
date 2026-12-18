@@ -379,7 +379,7 @@ def _make_panel(b):
             return _Made(w)
         area = b.sub_area(w, part["panel"], build=False)
         area.pack(fill="both", expand=True)
-        b.ui._parts_pending.append((b.id, area.inner, path))
+        b.ui._parts_pending.append((b.id, area.inner, path, b.wd.get("data")))
         return _Made(w)
     b.sub_area(w, b.wd["panel"]).pack(fill="both", expand=True)
     return _Made(w)

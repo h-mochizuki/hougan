@@ -84,7 +84,7 @@ def refresh(ui):
     (props.enable if state.can_align() else props.disable)("prop_align")
     panel, _ = state.part_panel()
     part = panel is not None and core.is_part(panel)
-    (ui.enable if part else ui.disable)(["open_part", "inline_part"])
+    (ui.enable if part else ui.disable)(["open_part", "inline_part", "part_data"])
     (ui.enable if panel is not None and not part else ui.disable)("split_part")
     (ui.enable if panel is not None else ui.disable)("embed_part")
     ui.set("crumb", "  >  ".join(state.crumbs))
@@ -498,6 +498,21 @@ def on_embed_part(ui):
         finish_part(ui, *state.embed_part(path))
 
 
+def on_part_data(ui):
+    """埋め込んだパネルの、パーツに渡す値（data）を JSON で書いてもらう"""
+    if state.part_file() is None:
+        ui.alert("ファイルを埋め込んだパネルを 1 つ選んでください", "確認")
+        return
+    text = ui.ask_text(
+        'パーツに渡す値を JSON で書いてください（例: {"title": "売上", "rows": 5}）。\n'
+        "パーツの handlers では ui.data で読めます。空にすると外します。",
+        "パーツに渡す値",
+        state.part_data_text(),
+    )
+    if text is not None:
+        finish_part(ui, *state.set_part_data(text))
+
+
 def on_inline_part(ui):
     finish_part(ui, *state.inline_part())
 
@@ -507,7 +522,8 @@ def finish_part(ui, problem, message):
         ui.alert(problem, "確認")
         return
     refresh(ui)
-    say(ui, message)
+    if message:
+        say(ui, message)
 
 
 def on_quit(ui):

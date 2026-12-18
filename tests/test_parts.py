@@ -283,3 +283,41 @@ def test_opening_warns_keys_and_unreceived_emits(app, tmp_path, dialogs):
     finally:
         ui.close()
         dialogs.clear()  # 知らせたことを確かめたので、終わりの確かめでは数えない
+
+
+def test_panel_data_is_given_to_the_part(app, tmp_path):
+    """埋め込むパネルの data は、そのパーツの ui.data に渡る（パーツごとに別の写し）"""
+    write(tmp_path, "p", [w("title", "display", 0, 0, 4, 1)], """
+        def startup(ui):
+            ui.set("title", (ui.data or {}).get("title", "（なし）"))
+            if ui.data:
+                ui.data["seen"] = True  # 書き換えても、レイアウトや別のパーツには響かない
+    """, cols=5, rows=2)  # fmt: skip
+    path = write(tmp_path, "main", [
+        w("a", "panel", 0, 0, 5, 3, file="p.json", data={"title": "売上"}),
+        w("b", "panel", 5, 0, 5, 3, file="p.json"),
+    ])  # fmt: skip
+    ui = embed.frame(app, path)
+    try:
+        assert ui.part("a").get("title") == "売上" and ui.part("a").data["seen"] is True
+        assert ui.part("b").get("title") == "（なし）" and ui.part("b").data is None
+        assert core.load(path)["panel"]["widgets"][0]["data"] == {"title": "売上"}
+    finally:
+        ui.close()
+
+
+@pytest.mark.parametrize(
+    ("wd", "problem"),
+    [
+        (
+            w("box", "panel", 0, 0, 5, 3, data={"a": 1}, panel=core.new_panel(5, 3)),
+            "ファイル（file）を埋め込むパネルにだけ",
+        ),
+        (w("box", "panel", 0, 0, 5, 3, file="p.json", data=[1]), '{"名前": 値, ...} の形'),
+    ],
+)
+def test_panel_data_problems(wd, problem):
+    [found] = core.validate(
+        {"title": "", "cell": 10, "panel": core.new_panel(10, 4) | {"widgets": [wd]}}
+    )
+    assert problem in found

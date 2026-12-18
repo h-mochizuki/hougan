@@ -4,6 +4,7 @@ PartFilesMixin にまとめ、EditState が受け継ぐ。
 """
 
 import copy
+import json
 import os
 
 from hougan import core
@@ -97,6 +98,37 @@ class PartFilesMixin:
         with open(plan["from_path"], "w", encoding="utf-8") as f:
             f.write(plan["kept"])
 
+    def part_data_text(self):
+        """選んでいる埋め込むパネルの、パーツに渡す値 data を JSON の文字で（無ければ空）"""
+        wd = self.widget()
+        data = wd.get("data") if wd else None
+        return json.dumps(data, ensure_ascii=False) if data else ""
+
+    def set_part_data(self, text):
+        """選んでいる埋め込むパネルの data を、JSON の文字 text にする（空なら外す）。
+        (問題の文, 下の欄に出す文) を返す（どちらかは None）"""
+        wd = self.widget()
+        if not wd or not core.is_part(wd):
+            return "ファイルを埋め込んだパネルを 1 つ選んでください", None
+        text = text.strip()
+        data = None
+        if text:
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as e:
+                return f"JSON として読めません（{e.msg}、{e.colno} 文字目）", None
+            if not isinstance(data, dict):
+                return '{"名前": 値, ...} の形で書いてください', None
+        if data == wd.get("data"):
+            return None, None
+        self.will_change()
+        wd = self.widget()
+        if data:
+            wd["data"] = data
+            return None, f"'{wd['id']}' のパーツに渡す値を決めました（パーツでは ui.data で読む）"
+        wd.pop("data", None)
+        return None, f"'{wd['id']}' のパーツに渡す値を外しました"
+
     def embed_part(self, path):
         """選んでいるパネルに、ファイル path を埋め込む（中身は消える）。
         (問題の文, 下の欄に出す文) を返す（どちらかは None）"""
@@ -134,6 +166,7 @@ class PartFilesMixin:
         self.will_change()
         wd = self.widget()
         name = wd.pop("file")
+        wd.pop("data", None)  # パーツに渡す値は、埋め込みをやめると使われない
         wd["panel"] = part["panel"]
         message = (
             f"{name} の中身を取り込みました（中の部品の動作は、この画面の handlers に書きます）"

@@ -445,6 +445,8 @@ def validate(doc, path=None, _opening=()):
                 errs.append(align_problem(wd))
             if "file" in wd:
                 errs.extend(part_problems(wd, path, _opening))
+            if "data" in wd:
+                errs.extend(part_data_problems(wd))
             if tips.tip_problem(wd):
                 errs.append(tips.tip_problem(wd))
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):
@@ -455,6 +457,15 @@ def validate(doc, path=None, _opening=()):
     if asked is not None and not isinstance(asked, bool | str):
         errs.append("confirm_close は true / false か、閉じるときに出す確認の文で書いてください")
     return errs + menu.validate_menu(doc, seen)
+
+
+def part_data_problems(wd):
+    """埋め込むパネル wd に書いた、パーツに渡す値 data の問題"""
+    if not is_part(wd):
+        return [f"'{wd['id']}' の data は、ファイル（file）を埋め込むパネルにだけ書けます"]
+    if not isinstance(wd["data"], dict):
+        return [f"'{wd['id']}' の data は、{{\"名前\": 値, ...}} の形で書いてください"]
+    return []
 
 
 def part_problems(wd, path, opening=()):
