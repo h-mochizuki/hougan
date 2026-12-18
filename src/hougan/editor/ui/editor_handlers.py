@@ -286,6 +286,7 @@ def on_inner_box_tab(ui, number):  # タブ番号を変えたとき
     for wid, value in state.props().items():
         if wid.startswith("inner_"):
             field(ui, wid).set(wid, value)
+    redraw(ui)  # 方眼のタブにも、そのタブの中身を描く
 
 
 def on_inner_box_apply(ui):

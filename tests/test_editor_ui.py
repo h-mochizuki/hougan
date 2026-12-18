@@ -471,6 +471,7 @@ def test_split_embed_and_inline_part(editor, alerts, tmp_path, monkeypatch):
     """パネルの中身を別のファイルに分ける → 埋め込みをやめて取り込む → また埋め込む"""
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
+    assert preview_texts(ui) == ["中"]  # 分ける前から、パネルの中身を灰色で描く
     click(ui, h, 0, 0)  # パネル box（中にボタン inner）
     assert ui.is_enabled("split_part") and not ui.is_enabled("inline_part")
     monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "parts" / "box.json"))
@@ -553,6 +554,35 @@ def test_split_part_moves_handlers(editor, alerts, tmp_path, monkeypatch):
     kept = (tmp_path / "t_handlers.py").read_text(encoding="utf-8")
     assert "on_inner" not in kept and "def on_ok(ui):" in kept
     assert "動作 1 個を box_handlers.py に移しました" in ui.get("status")
+    assert alerts == []
+
+
+def preview_texts(ui):
+    cv = ui.canvas("grid")
+    return [cv.style(i).get("text") for i in cv.items("part_preview") if cv.kind(i) == "text"]
+
+
+def test_inner_of_panel_and_tabs_is_drawn_in_gray(editor, alerts, tmp_path):
+    """パネル・タブの中身も、方眼に灰色で描く（タブは、選んでいればタブ番号のもの）"""
+    ui, h = editor
+    doc = core.new_doc()
+    button = {"id": "b1", "type": "button", "text": "一", "x": 0, "y": 0, "w": 3, "h": 1}
+    tabs = {"id": "tb", "type": "tabs", "text": "A,B", "x": 0, "y": 0, "w": 8, "h": 5}
+    tabs["tabs"] = [
+        {"title": "A", "panel": {"cols": 8, "rows": 4, "widgets": [button]}},
+        {"title": "B", "panel": {"cols": 8, "rows": 4,
+                                 "widgets": [{**button, "id": "b2", "text": "二"}]}},
+    ]  # fmt: skip
+    doc["panel"]["widgets"].append(tabs)
+    core.save(tmp_path / "tb.json", doc)
+    h.load_path(ui, str(tmp_path / "tb.json"))
+    assert preview_texts(ui) == ["一"]
+    assert any("▸ A（1/2）" in (ui.canvas("grid").style(i).get("text") or "")
+               for i in ui.canvas("grid").items())  # fmt: skip
+    click(ui, h, 1, 0)
+    put(ui, "inner_tab", 2)
+    ui.part("inner_box").call("on_inner_tab")
+    assert preview_texts(ui) == ["二"]
     assert alerts == []
 
 

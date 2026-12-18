@@ -50,13 +50,27 @@ def draw(ui, cv, state):
     numbers = state.tab_numbers()
     for wd in panel["widgets"]:
         sel = wd["id"] in selected
-        _draw_widget(cv, s, panel, wd, sel, sel and len(selected) == 1, state.part_file(wd))
+        _draw_widget(cv, s, panel, wd, sel, sel and len(selected) == 1, _inner_of(state, wd))
         if numbers and wd["id"] in numbers:
             _draw_number(cv, s, wd, numbers[wd["id"]])
     cv.set_scroll_area(W + 2, H + 2)
 
 
-def _draw_widget(cv, s, panel, wd, sel, handle, part_path=None):
+def _inner_of(state, wd):
+    """部品 wd の中に灰色で描く方眼（パネル・タブの中、埋め込んだファイル）。無ければ None。
+    タブは 1 枚目。そのタブだけを選んでいるときは、右の欄のタブ番号のもの"""
+    if core.is_part(wd):
+        part = load_part(state.part_file(wd)) if state.part_file(wd) else None
+        return part["panel"] if part else None
+    if wd["type"] == "panel":
+        return wd.get("panel")
+    if wd["type"] == "tabs" and wd.get("tabs"):
+        i = state.tab if state.selection == [wd["id"]] else 0
+        return wd["tabs"][i if 0 <= i < len(wd["tabs"]) else 0]["panel"]
+    return None
+
+
+def _draw_widget(cv, s, panel, wd, sel, handle, inner=None):
     x0, y0 = wd["x"] * s, wd["y"] * s
     x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
     color = COLORS[wd["type"]]
@@ -75,17 +89,21 @@ def _draw_widget(cv, s, panel, wd, sel, handle, part_path=None):
     text = wd.get("text", "")
     shown = text if wd["type"] in SHOW_TEXT and text else core.WIDGET_TYPES[wd["type"]][0]
     label = f"{shown}\n[{wd['id']}]"
-    if core.is_part(wd):  # 別のファイルを埋め込むパネル: 中身を薄く描き、ファイル名も出す
+    if core.is_part(wd):  # 別のファイルを埋め込むパネル: ファイル名も出す
         label += f"\n→ {wd['file']}"
-        part = load_part(part_path) if part_path else None
-        if part is not None:
-            top = y0 + (s if text.strip() else 0)  # 見出しがあれば、縦に 1 マス下から
-            _draw_preview(cv, s, part, x0, top, x1, y1)
-            t = cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
-            bx0, by0, bx1, by1 = cv.bbox(t)  # 中身に重なっても読めるように、文字の後ろを塗る
-            cv.rect(bx0 - 2, by0 - 1, bx1 + 2, by1 + 1, color="", fill=color, tag="part_label")
-            cv.to_front(t)
-            label = None
+    if wd["type"] == "tabs" and inner is not None:  # どのタブの中身を描いているか
+        titles = [t["title"] for t in wd.get("tabs", [])]
+        n = next((i for i, t in enumerate(wd["tabs"]) if t["panel"] is inner), 0)
+        label += f"\n▸ {titles[n]}（{n + 1}/{len(titles)}）"
+    if inner is not None and inner.get("widgets"):  # パネル・タブの中身を、灰色で描く
+        # 見出しのあるパネルとタブ（つまみの列）は、縦に 1 マス下から
+        heading = wd["type"] == "tabs" or bool(text.strip())
+        _draw_preview(cv, s, inner, x0, y0 + (s if heading else 0), x1, y1)
+        t = cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
+        bx0, by0, bx1, by1 = cv.bbox(t)  # 中身に重なっても読めるように、文字の後ろを塗る
+        cv.rect(bx0 - 2, by0 - 1, bx1 + 2, by1 + 1, color="", fill=color, tag="part_label")
+        cv.to_front(t)
+        label = None
     if label is not None:
         cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
     mark = model.grow_mark(panel, wd)
@@ -116,10 +134,10 @@ def load_part(path):
     return doc
 
 
-def _draw_preview(cv, s, part, left, top, right, bottom):
-    """埋め込むファイル part の部品を、パネルの中（left, top から。right, bottom で切る）に
-    灰色で描く（見るだけ。選んだり動かしたりはできない）"""
-    for q in part["panel"]["widgets"]:
+def _draw_preview(cv, s, inner, left, top, right, bottom):
+    """パネル・タブの中の方眼 inner の部品を、部品の中（left, top から。right, bottom で切る）に
+    灰色で描く（見るだけ。選んだり動かしたりはできない。中に入るとそこで直せる）"""
+    for q in inner["widgets"]:
         x0, y0 = left + q["x"] * s, top + q["y"] * s
         x1, y1 = min(right, x0 + q["w"] * s), min(bottom, y0 + q["h"] * s)
         if x0 + 4 >= x1 or y0 + 4 >= y1:
