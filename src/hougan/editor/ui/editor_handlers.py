@@ -18,7 +18,7 @@ state = EditState()
 def startup(ui):
     state.new()
     ui.set_items("palette", state.palette_names())
-    ui.set("palette", state.palette_names()[0])
+    ui.select_index("palette", 0)
     ui.set("status", START_MESSAGE)
     refresh(ui)
 
@@ -72,10 +72,8 @@ def on_grid_wheel(ui):
     cv = ui.canvas("grid")
     if cv.ctrl:
         zoom(ui, model.next_zoom(cv.zoom, cv.wheel), *cv.mouse)
-    elif cv.shift:
-        cv.scroll_by(-cv.wheel * 60, 0)
     else:
-        cv.scroll_by(0, -cv.wheel * 60)
+        cv.scroll_wheel()
 
 
 def zoom(ui, factor, x=None, y=None):

@@ -1051,10 +1051,20 @@ class CanvasArea:
             self._on_mouse("wheel", x, y, state)
             return "break"
         if self._area is not None:
-            shift = _modifiers(self.tk, state)[0]
-            (self.tk.xview_scroll if shift else self.tk.yview_scroll)(-step, "units")
+            self._scroll_units(step, _modifiers(self.tk, state)[0])
             return "break"
         return None
+
+    def _scroll_units(self, step, sideways):
+        (self.tk.xview_scroll if sideways else self.tk.yview_scroll)(-step, "units")
+
+    def scroll_wheel(self):
+        """on_<id>_wheel の中で呼ぶと、on_<id>_wheel が無いときと同じように、
+        回した分だけスクロールする（Shift を押していれば横）。
+        描く範囲（set_scroll_area）を決めていなければ何もしない。
+        Ctrl のときだけ拡大・縮小し、ほかはふだんどおりスクロールする、などに使う"""
+        if self._area is not None and self.wheel:
+            self._scroll_units(self.wheel, self.shift)
 
     @property
     def size(self):

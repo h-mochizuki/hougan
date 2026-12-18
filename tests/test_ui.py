@@ -676,6 +676,28 @@ def test_selected_index_only_for_list_and_table(root, ui):
         ui.selected_index("name")
 
 
+def test_select_index_for_list_and_table(root, ui):
+    calls, rec = recorder()
+    h = types.SimpleNamespace(on_nums=rec("nums"), on_tbl=rec("tbl"))
+    put(root, ui, h, "nums", "listbox", "3,2,1", h=3)  # 数の項目でも、番号で選ぶ
+    put(root, ui, h, "tbl", "table", "a,b", h=3)
+    put(root, ui, None, "name", "entry")
+    ui.set_items("tbl", [["x", "1"], ["y", "2"]])
+    ui.select_index("nums", 2)
+    assert ui.get("nums") == "1" and ui.selected_index("nums") == 2
+    ui.select_index("tbl", 1)
+    assert ui.get("tbl") == ["y", "2"]
+    ui.select_index("nums", None)
+    assert ui.selected_index("nums") is None
+    root.update()
+    assert calls == []  # ui.set と同じく、on_<id> は呼ばない
+    for bad in (3, -1, True, "1"):
+        with pytest.raises(IndexError, match="'nums' に"):
+            ui.select_index("nums", bad)
+    with pytest.raises(TypeError, match="select_index はリストと表だけ"):
+        ui.select_index("name", 0)
+
+
 # --- クリップボード ---------------------------------------------------------------
 @pytest.mark.window
 def test_copy_and_paste_text(root):

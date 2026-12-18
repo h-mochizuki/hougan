@@ -613,6 +613,30 @@ def test_wheel_handler_wins_over_scrolling(root):
     assert got == [-1] and cv.view[:2] == (0, 0)  # on_cv_wheel が呼ばれ、スクロールはしない
 
 
+def test_wheel_handler_can_scroll_as_usual(root):
+    """on_cv_wheel の中で cv.scroll_wheel() を呼ぶと、ふだんどおりスクロールする"""
+
+    def on_cv_wheel(ui):
+        cv = ui.canvas("cv")
+        if cv.ctrl:
+            cv.set_zoom(2)
+        else:
+            cv.scroll_wheel()
+
+    cv = build(root, panel_of(), types.SimpleNamespace(on_cv_wheel=on_cv_wheel)).canvas("cv")
+    cv.scroll_wheel()  # まだ回していない: 何もしない
+    assert cv.view[:2] == (0, 0)
+    cv._on_wheel(5, 5, -1)  # 範囲を決めていない: スクロールしない
+    assert cv.view[:2] == (0, 0)
+    cv.set_scroll_area(1000, 1000)
+    cv._on_wheel(5, 5, -1)
+    assert cv.view[1] > 0 and cv.view[0] == 0
+    cv._on_wheel(5, 5, -1, state=0x1)  # Shift で横へ
+    assert cv.view[0] > 0
+    cv._on_wheel(5, 5, 1, state=0x4)  # Ctrl: 拡大して、スクロールはしない
+    assert cv.zoom == 2
+
+
 def test_image_errors(root, tmp_path):
     cv = build(root, panel_of(), layout_path=str(tmp_path / "x.json")).canvas("cv")
     with pytest.raises(FileNotFoundError):  # 無いファイル（入門向けのエラーの説明が付く）

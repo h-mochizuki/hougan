@@ -338,6 +338,27 @@ class UI:
             return w.selected_index()
         raise TypeError(f"selected_index はリストと表だけで使えます（'{wid}' は {t}）")
 
+    def select_index(self, wid, index):
+        """リスト・表の index 番（0 始まり）の項目（行）を選ぶ。None なら選択を外す。
+        ui.set と同じく、on_<id> は呼ばない"""
+        t, w, _ = self._item(wid)
+        if t not in ("listbox", "table"):
+            raise TypeError(f"select_index はリストと表だけで使えます（'{wid}' は {t}）")
+        count = w.listbox.size() if t == "listbox" else len(w.data)
+        if index is not None and (
+            isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < count
+        ):
+            raise IndexError(
+                f"'{wid}' に {index!r} 番の項目はありません（0〜{count - 1}。項目は {count} 個）"
+            )
+        if t == "table":
+            w.select(index)
+            return
+        w.listbox.selection_clear(0, "end")
+        if index is not None:
+            w.listbox.selection_set(index)
+            w.listbox.see(index)
+
     # --- 使えなくする・隠す・カーソルを移す ---------------------------------
     # wid は id か、id のリスト（まとめて変える）。
     # パネル／タブを指定すると、中の部品すべてが変わる。

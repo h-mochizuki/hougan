@@ -51,6 +51,7 @@ def on_greet(ui):
 | `ui.set_items(id, [...])` | 選択肢・リスト・ラジオの項目、表の行を入れ替える |
 | `ui.items_of(id)` | 選択肢・リスト・ラジオの項目、表の行を読む（リストで返る） |
 | `ui.selected_index(id)` | リスト・表で選ばれている項目（行）の番号（0 始まり）。選ばれていなければ `None`。ほかの部品ではエラー |
+| `ui.select_index(id, 番号)` | リスト・表の、その番号（0 始まり）の項目（行）を選ぶ。`None` なら選択を外す。`ui.set` と同じく `on_<id>` は呼ばれない。無い番号ならエラー（`IndexError`） |
 
 ```python
 def startup(ui):

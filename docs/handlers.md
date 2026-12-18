@@ -143,7 +143,7 @@ def on_add(ui):
 | したいこと | 書き方 | ページ |
 |---|---|---|
 | 部品の値を読む・書く | `ui.get("id")` / `ui.set("id", 値)` | [部品](handlers-widgets.md#値を読み書きする) |
-| 項目・表の行を入れ替える | `ui.set_items("id", [...])` / `ui.items_of("id")` | [部品](handlers-widgets.md#項目のある部品選択肢リストラジオ表) |
+| 項目・表の行を入れ替える・番号で選ぶ | `ui.set_items("id", [...])` / `ui.items_of("id")` / `ui.select_index("id", 0)` | [部品](handlers-widgets.md#項目のある部品選択肢リストラジオ表) |
 | 表を並べ替える（見出しを押したのと同じ） | `ui.sort("id", "値段")` / `ui.sort("id", None)` / `ui.sorted_by("id")` | [部品](handlers-widgets.md#表の並べ替え) |
 | 表のセルの編集を読む・セルを書き換える | `ui.edited("id")` → `(行, 列)` / `ui.set_cell("id", 行, 列, 値)` | [部品](handlers-widgets.md#表のセルの編集) |
 | ツリーの項目を入れる・開く・消す | `ui.set_items("id", [("親", ["子"])])` / `ui.tree("id").open([...])` / `.remove()` | [部品](handlers-widgets.md#ツリー) |

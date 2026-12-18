@@ -710,7 +710,7 @@ def duplicate_widget(doc, panel, wd):
 ID_METHODS = (
     "get", "set", "set_items", "items_of", "selected_index", "values", "enable", "disable",
     "is_enabled", "show", "hide", "is_shown", "focus", "custom", "canvas",
-    "sort", "sorted_by", "edited", "set_cell",
+    "sort", "sorted_by", "edited", "set_cell", "select_index",
 )  # fmt: skip
 
 
