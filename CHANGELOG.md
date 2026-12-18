@@ -8,6 +8,8 @@
 
 - widgets.py（1858 行）を、表・ツリー・画像・キャンバスなどの役割ごとのファイルに分けた（hougan.widgets パッケージ。
   `from hougan import widgets` や `widgets.build_panel` などは今までどおり使える）
+- ui.py（1169 行）を、値の読み書き・部品の状態・キー・タイマーと別スレッドのファイルに分けた（hougan.ui パッケージ。
+  UI がそれぞれを受け継ぐ。`from hougan.ui import UI` などは今までどおり使える）
 
 ## 0.10.0（2026-12-18）
 
