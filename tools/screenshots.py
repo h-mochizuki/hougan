@@ -17,7 +17,6 @@ import os
 import sys
 import tempfile
 import time
-import tkinter as tk
 from pathlib import Path
 
 import image_sources  # このスクリプトと同じフォルダ
@@ -26,8 +25,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageGrab
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from hougan import samples, screen  # noqa: E402
-from hougan.editor import app as editor  # noqa: E402
+from hougan import editor, samples, screen  # noqa: E402
 
 OUT = ROOT / "docs" / "images"
 SCALE = 1.0  # 1 マスの倍率。DPI によらず同じ大きさで撮る
@@ -267,16 +265,16 @@ def shoot_example(name, tmp):
 
 
 def shoot_editor(tmp):
-    """チュートリアルの手順 1: エディタで ToDo 帳の画面を開いたところ"""
+    """チュートリアルの手順 1: エディタ（hougan edit）で ToDo 帳の画面を開いたところ"""
     [folder] = samples.copy_examples(tmp, ["todo"])
-    root = tk.Tk()
+    ui = screen.open_window(editor.NEW_EDITOR, data={"path": str(folder / "todo.json")})
+    root = ui.root
     root.geometry("+0+0")
     try:
-        e = editor.Editor(root, str(folder / "todo.json"))
+        h = ui._handlers
         settle(root, 0.5)
-        e.sel_id, e.selection = "add", ["add"]  # 「追加」ボタンを選んだところ
-        e.refresh()
-        e.update_props()
+        h.state.selection = ["add"]  # 「追加」ボタンを選んだところ
+        h.refresh(ui)
         save(grab(root, root.title()), "tutorial/editor")
         image_sources.record("editor")
     finally:
