@@ -260,6 +260,7 @@ def test_basic_part_edits_only_the_basics(slip_editor):
     ui = slip_editor
     basic = kit.part(ui, "basic")
     assert kit.part(ui, "props") is None and "prop_tip" not in basic.items
+    assert "btn_look" not in basic.items  # 見え方は、標準の右の欄（props）だけ
     select(ui, "f")
     assert basic.get("prop_id") == "f" and basic.get("prop_x") == "0"
     basic.set("prop_text", "お名前")
