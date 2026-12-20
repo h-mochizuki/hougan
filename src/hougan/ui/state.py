@@ -1,4 +1,4 @@
-"""UI の部品を使えなくする・隠す・色を変える・カーソルを移す、画面のタイトル（StateMixin）"""
+"""UI の部品を使えなくする・隠す・色や文字を変える・カーソルを移す、画面のタイトル（StateMixin）"""
 
 import tkinter as tk
 from tkinter import ttk
@@ -64,25 +64,51 @@ class StateMixin:
         色は "#rrggbb" か色の名前（"red" など）。省略した方は変えない。
         "" にすると、レイアウトに書いた色（引き継いだ色を含む。無ければ元の色）に戻す。
         パネルの色を変えても、中の部品の色は変わらない"""
-        for one in self._ids(wid):
-            self._not_menu(one, "set_color")
-            t = self._item(one)[0]
-            for key, value in (("bg", bg), ("fg", fg)):
-                if value is None:
-                    continue
+
+        def check(key, value):
+            try:
+                self.root.winfo_rgb(value)
+            except tk.TclError:
+                raise ValueError(f"色として読めません: {value!r}（ui.set_color）") from None
+
+        self._change_look(wid, {"bg": bg, "fg": fg}, "set_color", check)
+
+    def set_font(self, wid, size=None, bold=None):
+        """部品 wid（id のリストも可）の文字の大きさ size（ポイント。6〜72 の整数）・
+        太字 bold（True / False）を変える。省略した方は変えない。
+        "" にすると、レイアウトに書いた見え方（引き継いだものを含む。無ければ元の文字）に戻す。
+        パネルの文字を変えても（見出しが変わる）、中の部品の文字は変わらない"""
+
+        def check(key, value):
+            if key == "font_size" and look.value_problem(key, value):
+                lo, hi = look.FONT_SIZES
+                raise ValueError(
+                    f"文字の大きさは {lo}〜{hi} の整数で書いてください: {value!r}（ui.set_font）"
+                )
+            if key == "bold" and not isinstance(value, bool):
+                raise ValueError(f"太字は True / False で書いてください: {value!r}（ui.set_font）")
+
+        self._change_look(wid, {"font_size": size, "bold": bold}, "set_font", check)
+
+    def _change_look(self, wid, changes, method, check):
+        """部品 wid（id のリストも可）の見え方を changes（{項目: 値}。None は変えない、
+        "" はレイアウトの見え方に戻す）にする。値は check(項目, 値) で確かめる。
+        どれか 1 つでも変えられなければ、どの部品も変えずに例外"""
+        changes = {k: v for k, v in changes.items() if v is not None}
+        ids = self._ids(wid)
+        for one in ids:
+            t = self._not_menu(one, method)[0]
+            for key, value in changes.items():
                 if key not in look.allowed(t):
                     raise TypeError(
-                        f"'{one}' は{look.NAMES[key]}を変えられない部品です（ui.set_color）"
+                        f"'{one}' は{look.NAMES[key]}を変えられない部品です（ui.{method}）"
                     )
-                if value:
-                    try:
-                        self.root.winfo_rgb(value)
-                    except tk.TclError:
-                        raise ValueError(f"色として読めません: {value!r}（ui.set_color）") from None
+                if not (isinstance(value, str) and value == ""):
+                    check(key, value)
+        for one in ids:
             layout, now = self._looks[one]
-            for key, value in (("bg", bg), ("fg", fg)):
-                if value is not None:
-                    now[key] = value or layout.get(key)
+            for key, value in changes.items():
+                now[key] = layout.get(key) if isinstance(value, str) and value == "" else value
             paint(self.outer[one], now)
 
     def is_shown(self, wid):

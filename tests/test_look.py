@@ -219,3 +219,59 @@ def test_set_color_problems(opened):
         ui.set_color("title", fg="あか")
     with pytest.raises(Exception, match="nothing"):
         ui.set_color("nothing", bg="red")
+
+
+def test_set_font_changes_and_restores(opened):
+    ui = opened(sample_doc())
+    assert font(ui, "title") == (12, "bold")
+    ui.set_font("title", size=20)
+    assert font(ui, "title") == (20, "bold")  # 省略した太字は変えない
+    ui.set_font("title", bold=False)
+    assert font(ui, "title") == (20, "normal")  # False でも、レイアウトの太字に戻さない
+    ui.set_font("title", size="", bold="")
+    assert font(ui, "title") == (12, "bold")  # レイアウトの（引き継いだ）見え方に戻す
+    ui.set_font(["inner", "name"], bold=True)
+    assert font(ui, "inner") == font(ui, "name") == (12, "bold")
+    ui.set_font("box", size=16)
+    assert font(ui, "box") == (16, "normal")  # パネルの見出し
+    assert font(ui, "inner") == (12, "bold")  # 中の部品は変わらない
+
+
+def test_set_font_restores_the_original_font_without_layout_look(opened):
+    ui = opened(doc_with(w("title", "label", 0, 0, text="見出し")))
+    usual = ui.items["title"][1].cget("font")
+    ui.set_font("title", size=30, bold=True)
+    ui.set_font("title", size="", bold="")
+    assert ui.items["title"][1].cget("font") == usual
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error", "message"),
+    [
+        ({"size": 5}, ValueError, "文字の大きさは 6〜72 の整数で書いてください: 5（ui.set_font）"),
+        ({"size": "12"}, ValueError, "文字の大きさは 6〜72 の整数で書いてください: '12'"),
+        ({"bold": 1}, ValueError, "太字は True / False で書いてください: 1（ui.set_font）"),
+    ],
+)
+def test_set_font_problems(opened, kwargs, error, message):
+    ui = opened(sample_doc())
+    with pytest.raises(error, match=message.replace("(", r"\(").replace(")", r"\)")):
+        ui.set_font("title", **kwargs)
+
+
+def test_set_font_cannot_change_widgets_without_text_look(opened):
+    ui = opened(
+        doc_with(
+            w("title", "label", 0, 0, text="見出し"),
+            w("img", "image", 0, 1),
+            w("kind", "combobox", 0, 2, text="A"),
+        )
+    )
+    for wid, what in (("img", "文字の大きさ"), ("kind", "文字の大きさ")):
+        with pytest.raises(
+            TypeError, match=f"'{wid}' は{what}を変えられない部品です（ui.set_font）"
+        ):
+            ui.set_font(wid, size=12)
+    with pytest.raises(TypeError, match="'img' は太字を変えられない部品です"):
+        ui.set_font(["title", "img"], bold=True)
+    assert font(ui, "title")[1] == "normal"  # 1 つでも変えられなければ、どれも変えない
