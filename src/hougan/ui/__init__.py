@@ -69,6 +69,7 @@ class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin, PartsMixin):
         self._parts = {}  # 埋め込んだパーツ: パネルの id -> パーツの UI
         # これから埋め込むパーツ: (パネルの id, 入れる枠, ファイル, パーツに渡す値 data)
         self._parts_pending = []
+        self._looks = {}  # id -> (レイアウトの見え方, 今の見え方)（ui.set_color で変える）
         self.part_id = None  # パーツなら、埋め込んだ側のパネルの id（ふつうの画面は None）
         self._handlers = None  # この画面の handlers（モジュール）。screen.open_window で設定する
         self.result = None  # ui.close(結果) で渡された結果

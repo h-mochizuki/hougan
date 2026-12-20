@@ -5,10 +5,11 @@ import os
 import tkinter as tk
 from tkinter import ttk
 
-from hougan import core, custom_use, errors, widget_types
+from hougan import core, custom_use, errors, look, widget_types
 from hougan.widgets.canvas import CanvasArea
 from hougan.widgets.common import _ANCHORS, PAD, _auto_bar, _right_button
 from hougan.widgets.image import ImageView
+from hougan.widgets.paint import inherited, paint
 from hougan.widgets.scroll import ScrollArea
 from hougan.widgets.table import Table
 from hougan.widgets.tree import TreeView, tree_items_from_text
@@ -91,11 +92,17 @@ def wrap_to_width(w, width):
 class _Build:
     """部品を 1 つ作るのに要るもの（宣言の build の関数に渡す）。
     parent: 置く先の枠。wd: レイアウトの部品。id・type・text。ui・handlers。
+    look: この部品の見え方（外側から引き継いだものに、部品に書いたものを重ねたもの）。
     fire(event=""): on_<id>（on_<id>_<event>）を呼ぶ"""
 
     def __init__(self, parent, wd, cell, ui, handlers):
         self.parent, self.wd, self.cell, self.ui, self.handlers = parent, wd, cell, ui, handlers
         self.type, self.id, self.text = wd["type"], wd["id"], wd.get("text", "")
+        self.look = look.inherit(inherited(parent), wd, look.allowed(self.type))
+
+    def pass_look(self, w):
+        """w の中に置く部品に、この部品の見え方を引き継ぐ（パネル・タブ）"""
+        w.hougan_look = self.look
 
     def fire(self, *_, event=""):
         """on_<id>(ui)（event があれば on_<id>_<event>(ui)）を呼ぶ。
@@ -372,6 +379,7 @@ def make_panel(b):
     else:
         w = tk.Frame(b.parent, relief="groove", borderwidth=2)
     w.pack_propagate(False)
+    b.pass_look(w)
     if core.is_part(b.wd):  # 別のファイルのレイアウトを、小さな画面（パーツ）として埋め込む
         try:
             path = core.part_path(b.ui.layout_path, b.wd)
@@ -390,8 +398,11 @@ def make_panel(b):
 
 def make_tabs(b):
     w = ttk.Notebook(b.parent, style=_notebook_style(b.parent))
+    b.pass_look(w)  # タブ自身には見え方を書けないが、外側の見え方を中の部品に引き継ぐ
     for tab in b.wd["tabs"]:
-        w.add(b.sub_area(w, tab["panel"]), text=tab["title"])
+        page = b.sub_area(w, tab["panel"])
+        paint(page, look.pick(b.look, ("bg",)))  # タブの中の地の色
+        w.add(page, text=tab["title"])
     return _Made(w)
 
 
@@ -472,7 +483,8 @@ def make_widget(parent, wd, cell, ui, handlers):
     make = widget_types.func(t, "build") if t in core.WIDGET_TYPES else None
     if make is None:
         raise ValueError(f"未対応の部品: {t}")
-    made = make(_Build(parent, wd, cell, ui, handlers))
+    b = _Build(parent, wd, cell, ui, handlers)
+    made = make(b)
     if not isinstance(made, _Made):
         made = _Made(made)
     w = made.widget
@@ -480,6 +492,11 @@ def make_widget(parent, wd, cell, ui, handlers):
         wrap_to_width(w, wd["w"] * cell - 2 * PAD)
     box = made.outer if made.outer is not None else w  # 画面に置くもの（キャンバス・文章は枠ごと）
     box.hougan_flush = t in ("panel", "tabs")
+    shown = look.pick(b.look, look.allowed(t))  # 書ける項目だけ（書けない種類は、引き継がない）
+    if shown:
+        paint(box, shown)
+    box.hougan_id = wid  # 外側の部品に付ける見え方は、ここから中には付けない
+    ui._looks[wid] = (shown, dict(shown))  # (レイアウトの見え方, 今の見え方)。ui.set_color で変える
     ui.items[wid] = (t, w, made.var)
     ui.outer[wid] = box
     _place(box, (wd["x"] * cell, wd["y"] * cell, wd["w"] * cell, wd["h"] * cell))

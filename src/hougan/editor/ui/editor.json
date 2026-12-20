@@ -332,6 +332,10 @@
           "label": "閉じるときの確認..."
         },
         {
+          "id": "set_screen_look",
+          "label": "画面の見え方..."
+        },
+        {
           "id": "set_cell",
           "label": "1マスの大きさ(px)..."
         }

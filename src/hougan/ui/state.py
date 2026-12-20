@@ -1,11 +1,12 @@
-"""UI の部品を使えなくする・隠す・カーソルを移す、画面のタイトル（StateMixin）"""
+"""UI の部品を使えなくする・隠す・色を変える・カーソルを移す、画面のタイトル（StateMixin）"""
 
 import tkinter as tk
 from tkinter import ttk
 
-from hougan import checks
+from hougan import checks, look
 from hougan.ui.common import MENU_TYPES
 from hougan.widgets.build import _place as place
+from hougan.widgets.paint import paint
 
 
 def _set_state_deep(widget, on):
@@ -57,6 +58,32 @@ class StateMixin:
     def hide(self, wid):
         """部品を隠す（置いてあった場所は空く）。ui.get / ui.set はそのまま使える"""
         self.show(wid, False)
+
+    def set_color(self, wid, bg=None, fg=None):
+        """部品 wid（id のリストも可）の背景色 bg・文字色 fg を変える。
+        色は "#rrggbb" か色の名前（"red" など）。省略した方は変えない。
+        "" にすると、レイアウトに書いた色（引き継いだ色を含む。無ければ元の色）に戻す。
+        パネルの色を変えても、中の部品の色は変わらない"""
+        for one in self._ids(wid):
+            self._not_menu(one, "set_color")
+            t = self._item(one)[0]
+            for key, value in (("bg", bg), ("fg", fg)):
+                if value is None:
+                    continue
+                if key not in look.allowed(t):
+                    raise TypeError(
+                        f"'{one}' は{look.NAMES[key]}を変えられない部品です（ui.set_color）"
+                    )
+                if value:
+                    try:
+                        self.root.winfo_rgb(value)
+                    except tk.TclError:
+                        raise ValueError(f"色として読めません: {value!r}（ui.set_color）") from None
+            layout, now = self._looks[one]
+            for key, value in (("bg", bg), ("fg", fg)):
+                if value is not None:
+                    now[key] = value or layout.get(key)
+            paint(self.outer[one], now)
 
     def is_shown(self, wid):
         """隠していなければ True。外側のパネル／タブを隠しているときも False"""

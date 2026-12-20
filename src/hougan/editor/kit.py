@@ -112,6 +112,7 @@ part_data = editor_menu_panel.on_part_data
 set_title = editor_menu_settings.on_set_title
 set_cell = editor_menu_settings.on_set_cell
 set_confirm_close = editor_menu_settings.on_set_confirm_close
+set_screen_look = editor_menu_settings.on_set_screen_look  # 画面の見え方
 edit_menu = editor_menu_settings.on_edit_menu
 edit_popups = editor_menu_settings.on_edit_popups
 zoom_in = editor_menu_settings.on_zoom_in

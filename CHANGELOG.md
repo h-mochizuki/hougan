@@ -6,6 +6,11 @@
 
 ### 追加
 
+- 部品と画面全体に、見え方 `"bg"`（背景色）・`"fg"`（文字色）・`"font_size"`（文字の大きさ）・`"bold"`（太字）を書けるようにした。
+  画面・パネルに書くと、中の部品の最初の見え方になる。書けるのは tk で作る部品とパネル（画像・自由枠は背景色だけ）。
+  エディタでは右の欄の「見え方...」と「設定 > 画面の見え方...」で決め、方眼にも色が出る。
+  動作の中では `ui.set_color(id, bg=..., fg=...)` で色を変えられる（docs/widgets.md・docs/handlers-widgets.md）。
+  部品の種類の宣言には、書ける見え方の項目 `look_keys` を足した
 - エディタの標準のパーツに、id・文字・位置・大きさだけの `kit.PARTS["basic"]` と、選んだ部品の設定の項目（props）をその場に並べて、変えたらすぐ決める `kit.PARTS["widget_props"]` を足した
 - `kit.start(ui, new_doc=関数)`: 新しいレイアウトのたびに、アプリが最初の値（`doc["app"]` など）を入れる。`kit.go_up(ui)`: 1 つ上の階層に戻る
 - `hougan.editor.kit`（試しの段階）: アプリが、hougan のエディタのパーツ（`kit.PARTS`）を自分の画面に好きな id で埋め込み、`kit.start(ui, catalog=[部品の種類, ...])` でエディタにする。メニューからは `kit.save(ui)` などを呼ぶ。エディタのパーツは `ui.emit` をやめ、エディタの画面の関数を直接呼ぶようにした（docs/design-extensions.md）

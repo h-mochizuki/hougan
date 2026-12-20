@@ -66,3 +66,7 @@ def on_btn_widget_props(ui):
 
 def on_btn_custom_use(ui):
     editor_side.props_custom_use(host(ui))
+
+
+def on_btn_look(ui):
+    editor_side.props_look(host(ui))

@@ -150,6 +150,7 @@ def on_add(ui):
 | 入力内容をまとめて読む・書く | `ui.values()` → `{"name": "太郎", ...}` / `ui.set_values({...})` | [部品](handlers-widgets.md#まとめて読み書きする) |
 | 使えなくする・隠す・カーソルを移す | `ui.disable("id")` / `ui.enable("id")` / `ui.hide("id")` / `ui.show("id")` / `ui.focus("id")` | [部品](handlers-widgets.md#使えなくする隠すカーソルを移す) |
 | 入力チェック | `ui.check()` / `ui.check_errors()` / `ui.set_check("id", required=True)` | [部品](handlers-widgets.md#入力チェック) |
+| 色を変える | `ui.set_color("id", bg="#ffeecc", fg="red")` / `ui.set_color("id", fg="")`（レイアウトの色に戻す） | [部品](handlers-widgets.md#色を変える) |
 | ツールチップ（マウスを当てたときの説明） | `ui.set_tip("id", "説明")` / `ui.set_tip("id")`（外す） | [部品](handlers-widgets.md#ツールチップ) |
 | キャンバスに描く | `cv = ui.canvas("id")` → `cv.line(...)` / `cv.rect(...)` など | [キャンバス](handlers-canvas.md#キャンバスに描く) |
 | 自由枠の中身を取り出す | `ui.custom("id")` | [キャンバス](handlers-canvas.md#自由枠に好きな部品を置く) |

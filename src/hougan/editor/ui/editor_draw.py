@@ -21,6 +21,7 @@ from hougan.editor.grid import (
     TAB_NUMBER,
     shade,
 )
+from hougan.widget_types import COLOR
 
 
 def cell_px(ui, doc):
@@ -70,10 +71,18 @@ def _inner_of(state, wd):
     return None
 
 
+def _look_colors(wd):
+    """方眼に描く部品の (地の色, 文字の色)。部品に書いた背景色・文字色があれば、それで描く"""
+    bg, fg = wd.get("bg"), wd.get("fg")
+    ok = COLOR.fullmatch
+    color = bg if isinstance(bg, str) and ok(bg) else COLORS[wd["type"]]
+    return color, fg if isinstance(fg, str) and ok(fg) else "#222"
+
+
 def _draw_widget(cv, s, panel, wd, sel, handle, inner=None):
     x0, y0 = wd["x"] * s, wd["y"] * s
     x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
-    color = COLORS[wd["type"]]
+    color, ink = _look_colors(wd)
     cv.rect(
         x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill=color,
         color=SELECTED if sel else "#555", width=3 if sel else 1, tag=["widget", wd["id"]],
@@ -101,13 +110,13 @@ def _draw_widget(cv, s, panel, wd, sel, handle, inner=None):
         # 見出しのあるパネルとタブ（つまみの列）は、縦に 1 マス下から
         heading = wd["type"] == "tabs" or bool(text.strip())
         _draw_preview(cv, s, inner, x0, y0 + (s if heading else 0), x1, y1)
-        t = cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
+        t = cv.text(x0 + 5, y0 + 3, label, color=ink, width=max(10, x1 - x0 - 10))
         bx0, by0, bx1, by1 = cv.bbox(t)  # 中身に重なっても読めるように、文字の後ろを塗る
         cv.rect(bx0 - 2, by0 - 1, bx1 + 2, by1 + 1, color="", fill=color, tag="part_label")
         cv.to_front(t)
         label = None
     if label is not None:
-        cv.text(x0 + 5, y0 + 3, label, color="#222", width=max(10, x1 - x0 - 10))
+        cv.text(x0 + 5, y0 + 3, label, color=ink, width=max(10, x1 - x0 - 10))
     mark = model.grow_mark(panel, wd)
     if mark:
         cv.text(x1 - HANDLE - 3, y1 - 2, mark, color="#1a5fb4", anchor="se")

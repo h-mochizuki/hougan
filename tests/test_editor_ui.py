@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen, widget_types, widgets
+from hougan import core, look, menu, screen, widget_types, widgets
 from hougan import ui as ui_module
 from hougan.editor import model
 from hougan.editor.ui import editor_draw
@@ -1232,6 +1232,88 @@ def test_widget_props_dialog(editor, alerts, modal, stamp_type, tmp_path, monkey
     h.on_undo(ui)
     assert model.find(h.state.panel(), "s")["props"]["size"] == 12
     assert len(alerts) == 4
+
+
+def test_look_dialog(editor, alerts, modal, tmp_path):
+    """選択中の部品の見え方（背景色・文字色・文字の大きさ・太字）を書き、方眼にも色を出す"""
+    ui, h = editor
+    doc = core.new_doc()
+    doc["panel"]["widgets"] += [
+        {"id": "t", "type": "label", "text": "t", "x": 0, "y": 0, "w": 2, "h": 1},
+        {"id": "c", "type": "combobox", "text": "A", "x": 4, "y": 0, "w": 3, "h": 1},
+    ]
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    ui.part("props").call("on_btn_look")
+    assert alerts[-1] == "見え方を決める部品を 1 つ選んでください"
+    click(ui, h, 4, 0)
+    ui.part("props").call("on_btn_look")
+    assert alerts[-1].startswith("選択肢には見え方を書けません")
+    click(ui, h, 0, 0)
+
+    def write(dialog, dh):
+        assert dialog.root.title() == "見え方（t）"
+        fields = dialog.custom("fields")
+        assert fields.read() == ({}, [])  # 書いていなければ外側と同じ
+        fields.set("bg", "red")
+        dh.on_ok(dialog)  # 閉じない
+        assert alerts[-1] == "背景色（bg）は \"#rrggbb\" の形で書いてください: 'red'"
+        fields.set("bg", "#112233")
+        fields.set("fg", "#ffffff")
+        fields.set("font_size", "14")
+        fields.set("bold", True)
+        dh.on_ok(dialog)
+
+    modal.append(write)
+    ui.part("props").call("on_btn_look")
+    wd = model.find(h.state.panel(), "t")
+    assert {k: wd[k] for k in ("bg", "fg", "font_size", "bold")} == {
+        "bg": "#112233", "fg": "#ffffff", "font_size": 14, "bold": True,
+    }  # fmt: skip
+    assert ui.get("status") == "'t' の見え方を変えました"
+    cv = grid_of(ui).canvas("grid")
+    box = cv.tk.find_withtag("t")[0]
+    assert cv.tk.itemcget(box, "fill") == "#112233"  # 方眼にも部品の背景色で描く
+
+    def clear(dialog, dh):
+        fields = dialog.custom("fields")
+        fields.set("bg", "")
+        fields.set("bold", False)
+        dh.on_ok(dialog)
+
+    modal.append(clear)
+    ui.part("props").call("on_btn_look")
+    wd = model.find(h.state.panel(), "t")
+    assert "bg" not in wd and "bold" not in wd and wd["font_size"] == 14  # 空にした項目は外す
+    h.on_undo(ui)
+    assert model.find(h.state.panel(), "t")["bg"] == "#112233"
+
+
+def test_screen_look(editor, alerts, modal):
+    """設定 > 画面の見え方...: 画面全体（中の部品の最初の見え方）を決める"""
+    ui, h = editor
+
+    def write(dialog, dh):
+        assert dialog.root.title() == "画面の見え方（中の部品の最初の見え方）"
+        fields = dialog.custom("fields")
+        fields.set("bg", "#f0f0e0")
+        fields.set("font_size", "11")
+        dh.on_ok(dialog)
+
+    modal.append(write)
+    h.on_set_screen_look(ui)
+    assert look.own(h.state.doc) == {"bg": "#f0f0e0", "font_size": 11}
+    assert ui.get("status") == "画面の見え方を変えました"
+
+    def nothing(dialog, dh):
+        dh.on_ok(dialog)  # 変えずに OK
+
+    modal.append(nothing)
+    h.on_set_screen_look(ui)
+    assert ui.get("status") == "画面の見え方を変えました"
+    h.on_undo(ui)
+    assert look.own(h.state.doc) == {}
+    assert alerts == []
 
 
 def test_prop_fields_picks_a_file_relative_to_the_layout(root, tmp_path, monkeypatch):

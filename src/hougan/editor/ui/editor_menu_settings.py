@@ -5,7 +5,7 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 このファイルには持たず、ui.edit_state から受け取る（このファイルは、どの画面からも共有される）。
 """
 
-from hougan import menu
+from hougan import look, menu
 from hougan.editor import model
 from hougan.editor.ui.editor_common import part, refresh, say
 
@@ -70,6 +70,28 @@ def on_edit_popups(ui):
     state = ui.edit_state
     edit_menu_text(ui, "右クリックメニュー", menu.POPUP_HELP, POPUP_EXAMPLE, state.popups_text(),
                    state.apply_popups_text)  # fmt: skip
+
+
+def on_set_screen_look(ui):
+    """画面全体の見え方（背景色・文字色・文字の大きさ・太字）を決める。
+    中の部品の最初の見え方になる（部品に書いた見え方が勝つ）"""
+    state = ui.edit_state
+    said = []
+
+    def try_apply(values):
+        problem, message = state.set_screen_look(values)
+        if message:
+            said.append(message)
+        return problem
+
+    data = {
+        "id": "画面", "type": "", "values": look.own(state.doc), "apply": try_apply,
+        "props": look.props(), "title": "画面の見え方（中の部品の最初の見え方）",
+    }  # fmt: skip
+    if ui.open_modal("props_dialog.json", data=data):
+        refresh(ui)
+        if said:
+            say(ui, said[-1])
 
 
 def on_set_confirm_close(ui):

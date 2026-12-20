@@ -10,6 +10,7 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 
 import os
 
+from hougan import look
 from hougan.editor.ui import editor_menu_edit  # 互いに import し合うので、モジュールごと
 from hougan.editor.ui.editor_common import field, part, redraw, refresh, say
 from hougan.editor.ui.editor_menu_file import save
@@ -129,6 +130,31 @@ def props_widget_props(ui):
     data = {
         "id": wd["id"], "type": wd["type"], "values": dict(wd.get("props", {})),
         "base_dir": base_dir, "apply": try_apply,
+    }  # fmt: skip
+    if ui.open_modal("props_dialog.json", data=data):
+        refresh(ui)
+        if said:
+            say(ui, said[-1])
+
+
+def props_look(ui):
+    """選択中の部品の見え方（背景色・文字色・文字の大きさ・太字）を書くダイアログを開く"""
+    state = ui.edit_state
+    wd, problem = state.look_target()
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    wid, said = wd["id"], []
+
+    def try_apply(values):
+        problem, message = state.set_look(values, wid)
+        if message:
+            said.append(message)
+        return problem
+
+    data = {
+        "id": wid, "type": wd["type"], "values": look.own(wd), "apply": try_apply,
+        "props": look.props(look.allowed(wd["type"])), "title": f"見え方（{wid}）",
     }  # fmt: skip
     if ui.open_modal("props_dialog.json", data=data):
         refresh(ui)

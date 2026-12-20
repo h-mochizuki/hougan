@@ -11,9 +11,10 @@ import sys
 import tkinter as tk
 from tkinter import messagebox
 
-from hougan import checks, core, custom_use, errors, menu, tips
+from hougan import checks, core, custom_use, errors, look, menu, tips
 from hougan.ui import UI
 from hougan.widgets import build_panel
+from hougan.widgets.paint import inherited, paint
 
 
 def load_handlers(layout_path, explicit=None):
@@ -393,6 +394,9 @@ def open_window(
         parent.children.append(ui)
     frame = tk.Frame(win, width=W, height=H)
     frame.place(x=0, y=0, relwidth=1, relheight=1)
+    # 画面に書いた見え方を、中の部品に引き継ぐ（パーツは、埋め込む側のパネルの見え方に重ねる）
+    frame.hougan_look = look.inherit(inherited(win), doc)
+    paint(frame, look.pick(frame.hougan_look, ("bg",)))
     build_panel(frame, p, cell, ui, handlers)
     if not isinstance(win, tk.Frame):  # 埋め込んだ画面には、メニューバーもショートカットキーも無い
         menu.build_menubar(win, doc, ui, handlers)

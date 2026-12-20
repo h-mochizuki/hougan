@@ -18,7 +18,7 @@ import re
 import unicodedata
 from typing import NamedTuple
 
-from . import checks, custom_use, menu, tips, widget_types
+from . import checks, custom_use, look, menu, tips, widget_types
 
 # 部品の種類の表は、登録表（widget_types.py）から作るビュー。拡張が後から登録した種類も見える
 # type: (表示名, 最小の横マス, 最小の縦マス, 初期の文字)
@@ -459,6 +459,7 @@ def validate(doc, path=None, _opening=()):
                 errs.append(tips.tip_problem(wd))
             errs.extend(custom_use.layout_problems(wd))  # 自由枠の "use" / "options"
             errs.extend(widget_types.props_problems(wd))  # アプリの部品の設定 "props"
+            errs.extend(look.widget_problems(wd))  # 見え方（bg・fg・font_size・bold）
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):
                 errs.append(f"'{wid}' がパネルの外に出ています")
             elif overlaps(p, wd["x"], wd["y"], wd["w"], wd["h"], wd):
@@ -466,6 +467,7 @@ def validate(doc, path=None, _opening=()):
     asked = doc.get("confirm_close")
     if asked is not None and not isinstance(asked, bool | str):
         errs.append("confirm_close は true / false か、閉じるときに出す確認の文で書いてください")
+    errs.extend(look.doc_problems(doc))
     errs.extend(app_problems(doc))
     return errs + menu.validate_menu(doc, seen)
 

@@ -43,3 +43,7 @@ def on_btn_delete(ui):
 
 def on_btn_duplicate(ui):
     editor_side.props_duplicate(host(ui))
+
+
+def on_btn_look(ui):
+    editor_side.props_look(host(ui))

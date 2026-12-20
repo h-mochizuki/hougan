@@ -26,6 +26,8 @@ TYPE_NAME = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?")
 EVENT_NAME = re.compile(r"[a-z][a-z0-9]*")
 FUNC_REF = re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*:[A-Za-z_]\w*")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+# 見え方の項目（背景色・文字色・文字の大きさ・太字）。値の確かめは hougan.look
+LOOK_KEYS = ("bg", "fg", "font_size", "bold")
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,9 @@ class WidgetType:
     color: str = "#ffffff"  # エディタの方眼での地の色 "#rrggbb"
     show_text: bool = False  # エディタの方眼に、種類の名前でなく文字を出す
     props: tuple = ()  # 設定の項目（Prop）。値は部品の "props" に入る
+    # 書ける見え方の項目（LOOK_KEYS のどれか）。作る関数は、見え方を付けなくてよい
+    # （作ったあとで、部品の中の tk のウィジェットに付ける。ttk のウィジェットには付けない）
+    look_keys: tuple = ()
 
 
 _types = {}  # type → WidgetType（登録した順）
@@ -143,6 +148,9 @@ def register(wt):
             raise ValueError(f"{wt.type}: 既定の値が使えません（{pr.problem(pr.default)}）")
         if names.count(pr.name) > 1:
             raise ValueError(f"{wt.type}: 設定の項目 {pr.name} が 2 つあります")
+    bad = [k for k in wt.look_keys if k not in LOOK_KEYS]
+    if bad:
+        raise ValueError(f"{wt.type}: 見え方の項目にありません: {', '.join(map(repr, bad))}")
     unknown = [e for e in wt.extra_events if e not in _events]
     if unknown:
         raise ValueError(f"{wt.type}: 登録していないイベントです: {', '.join(unknown)}")
@@ -343,6 +351,7 @@ for _kind in (
     register_event(_kind)
 
 _PICKED = "項目が選ばれたとき"
+_ALL = LOOK_KEYS  # 見え方を全部書ける（tk で作る部品）
 _B = "hougan.widgets.build:make_"  # 組み込みの作る関数
 _V = "hougan.widgets.value:"  # 組み込みの値の読み書き
 
@@ -365,6 +374,7 @@ for _wt in (
         align=True,
         color="#f4f4f4",
         show_text=True,
+        look_keys=_ALL,
     ),
     _builtin(
         "button",
@@ -376,6 +386,7 @@ for _wt in (
         event="押されたとき",
         color="#cfe3ff",
         show_text=True,
+        look_keys=_ALL,
     ),
     _builtin(
         "entry",
@@ -386,8 +397,18 @@ for _wt in (
         event="Enter キーが押されたとき",
         extra_events=("change",),
         input=True,
+        look_keys=_ALL,
     ),
-    _builtin("display", "表示欄", "文字", (3, 1), value="var", align=True, color="#fff6c8"),
+    _builtin(
+        "display",
+        "表示欄",
+        "文字",
+        (3, 1),
+        value="var",
+        align=True,
+        color="#fff6c8",
+        look_keys=_ALL,
+    ),
     _builtin(
         "checkbox",
         "チェック",
@@ -399,6 +420,7 @@ for _wt in (
         input=True,
         color="#e8f5e1",
         show_text=True,
+        look_keys=_ALL,
     ),
     _builtin(
         "combobox",
@@ -423,6 +445,7 @@ for _wt in (
         tall=True,
         input=True,
         color="#ffe3d1",
+        look_keys=_ALL,
     ),
     _builtin(
         "table",
@@ -459,6 +482,7 @@ for _wt in (
         extra_events=("change",),
         tall=True,
         input=True,
+        look_keys=_ALL,
     ),
     _builtin("progress", "進捗バー", "状態", (3, 1), value="progress", color="#cdeeea"),
     _builtin(
@@ -471,6 +495,7 @@ for _wt in (
         event=_PICKED,
         input=True,
         color="#e8f5e1",
+        look_keys=_ALL,
     ),
     _builtin(
         "spinbox",
@@ -481,6 +506,7 @@ for _wt in (
         "spinbox",
         event="値が変わったとき（矢印・Enter キー）",
         input=True,
+        look_keys=_ALL,
     ),
     _builtin(
         "scale",
@@ -492,8 +518,18 @@ for _wt in (
         event="動かしたとき（動かしている間ずっと）",
         input=True,
         color="#cdeeea",
+        look_keys=_ALL,
     ),
-    _builtin("panel", "パネル", "まとめる", (3, 3), tall=True, color="#dddddd", show_text=True),
+    _builtin(
+        "panel",
+        "パネル",
+        "まとめる",
+        (3, 3),
+        tall=True,
+        color="#dddddd",
+        show_text=True,
+        look_keys=_ALL,
+    ),
     _builtin("tabs", "タブ", "まとめる", (4, 4), "タブ1,タブ2", tall=True, color="#d9d4c7"),
     _builtin(
         "image",
@@ -505,6 +541,7 @@ for _wt in (
         tall=True,
         color="#e6f0f8",
         show_text=True,
+        look_keys=("bg",),
     ),
     _builtin(
         "canvas",
@@ -516,6 +553,6 @@ for _wt in (
         tall=True,
         color="#fdfdf6",
     ),
-    _builtin("custom", "自由枠", "その他", (2, 2), tall=True, color="#e4f2d0"),
+    _builtin("custom", "自由枠", "その他", (2, 2), tall=True, color="#e4f2d0", look_keys=("bg",)),
 ):
     register(_wt)

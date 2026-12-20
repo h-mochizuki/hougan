@@ -6,7 +6,7 @@ SettingsMixin にまとめ、EditState が受け継ぐ。
 import json
 import os
 
-from hougan import checks, core, custom_use, menu, widget_types
+from hougan import checks, core, custom_use, look, menu, widget_types
 from hougan.editor import model, prop_fields
 from hougan.ui import CLOSE_MESSAGE
 
@@ -180,6 +180,53 @@ class SettingsMixin:
         wd.clear()
         wd.update(new)
         return None, f"'{wd['id']}' の設定を変えました"
+
+    def look_target(self, wid=None):
+        """見え方を書く部品（wid を渡せばその部品、無ければ選んでいる部品）。
+        (部品, 問題の文) を返す（どちらかは None）"""
+        wd = model.find(self.panel(), wid) if wid else self.widget()
+        if not wd:
+            return None, "見え方を決める部品を 1 つ選んでください"
+        if not look.allowed(wd["type"]):
+            name = core.WIDGET_TYPES[wd["type"]][0]
+            return None, (
+                f"{name}には見え方を書けません"
+                "（書けるのは、tk で作る部品・パネル。画像・自由枠は背景色だけ）"
+            )
+        return wd, None
+
+    def set_look(self, values, wid=None):
+        """選んでいる部品（wid を渡せばその部品）の見え方を values（{項目: 値}）にする
+        （values に無い項目は外す）。(問題の文, 下の欄に出す文) を返す（どちらかは None）"""
+        wd, problem = self.look_target(wid)
+        if problem:
+            return problem, None
+        new = {k: v for k, v in wd.items() if k not in look.KEYS}
+        new.update(values)
+        problems = look.widget_problems(new)
+        if problems:
+            return problems[0], None
+        if new == wd:
+            return None, None
+        self.will_change()
+        wd = model.find(self.panel(), wd["id"])  # 記録を取ったあとの、今の部品
+        wd.clear()
+        wd.update(new)
+        return None, f"'{wd['id']}' の見え方を変えました"
+
+    def set_screen_look(self, values):
+        """画面全体の見え方（中の部品の最初の見え方）を values にする（values に無い項目は外す）。
+        (問題の文, 下の欄に出す文) を返す（どちらかは None）"""
+        problems = look.doc_problems(values)
+        if problems:
+            return problems[0], None
+        if look.own(self.doc) == values:
+            return None, None
+        self.will_change()
+        for k in look.KEYS:
+            self.doc.pop(k, None)
+        self.doc.update(values)
+        return None, "画面の見え方を変えました"
 
     def check_target(self):
         """入力チェックを付ける部品。(部品, 問題の文) を返す（どちらかは None）"""

@@ -75,6 +75,7 @@ from hougan.editor.ui.editor_menu_settings import (  # noqa: F401  画面の動�
     on_key_ctrl_numplus,
     on_set_cell,
     on_set_confirm_close,
+    on_set_screen_look,
     on_set_title,
     on_zoom_auto,
     on_zoom_in,
