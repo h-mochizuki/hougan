@@ -25,6 +25,13 @@ def on_open_part(ui):
     if not os.path.exists(path):
         ui.alert(f"{os.path.basename(path)} が見つかりません", "確認")
         return
+    if core.package_file(state.widget()["file"]):  # 入れてあるパッケージのファイルは書き換えない
+        ui.alert(
+            f"{state.widget()['file']} は、入れてあるパッケージの中のパーツなので、"
+            "ここでは直せません（直すときは、そのパッケージの元のファイルを開いてください）",
+            "確認",
+        )
+        return
     say(ui, f"{os.path.basename(path)} を編集しています（閉じると、こちらに戻ります）")
     ui.open_modal("editor.json", data={"path": path})
     refresh(ui)

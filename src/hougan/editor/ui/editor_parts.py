@@ -25,7 +25,10 @@ class PartFilesMixin:
         wd = wd or self.widget()
         if not wd or not core.is_part(wd) or not self.path:
             return None
-        return core.part_path(self.path, wd)
+        try:
+            return core.part_path(self.path, wd)
+        except FileNotFoundError:
+            return wd["file"]  # パッケージが無い（見つからないファイルとして扱う）
 
     def _relative(self, path):
         """ファイル path を、このレイアウトのフォルダからの相対パス（/ 区切り）にする"""

@@ -438,3 +438,68 @@ def test_ledger_example(app, monkeypatch):
         assert income.items_of("items") == [] and ui.get("balance") == "0 円"
     finally:
         ui.close()
+
+
+def test_part_from_a_package(app, tmp_path, monkeypatch):
+    """ "パッケージ:パス" のパーツは、入れてあるパッケージの中のファイルを埋め込む
+    （そのパーツの handlers も、パッケージの中のものを使う）"""
+    pkg = tmp_path / "lib" / "hg_kit_demo"
+    (pkg / "parts").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    counter = [w("value", "display", 0, 0, 3, 1), w("plus", "button", 3, 0, 2, 1)]
+    write(pkg / "parts", "counter", counter, COUNTER, cols=5, rows=1)
+    monkeypatch.syspath_prepend(str(tmp_path / "lib"))
+    (tmp_path / "app").mkdir()
+    path = write(tmp_path / "app", "main", [
+        w("left", "panel", 0, 0, 6, 3, file="hg_kit_demo:parts/counter.json"),
+        w("right", "panel", 6, 0, 6, 3, file="hg_kit_demo:parts/counter.json"),
+        w("total", "display", 0, 3, 5, 1),
+    ], MAIN, cols=12)  # fmt: skip
+    problems = screen.layout_problems(path)
+    assert not [p for p in problems if "見つかりません" in p or "読めません" in p], problems
+    assert core.part_path(path, {"file": "hg_kit_demo:parts/counter.json"}) == str(
+        pkg / "parts" / "counter.json"
+    )
+    ui = embed.frame(app, path, data=[])
+    try:
+        ui.part("left").call("on_plus")
+        assert ui.part("left").get("value") == "1" and ui.get("total") == "left 1"
+    finally:
+        ui.close()
+
+
+def test_part_from_a_missing_package(app, tmp_path):
+    path = write(tmp_path, "main", [w("box", "panel", 0, 0, 6, 3, file="hg_no_such_pkg:a.json")])
+    assert core.validate(core.load(path), path) == [
+        "'box' のファイル hg_no_such_pkg:a.json: パッケージ hg_no_such_pkg が見つかりません"
+        "（入れてありますか？）"
+    ]
+    ui = embed.frame(app, path)  # 枠の中にそう書く（画面は動く）
+    try:
+        texts = [c.cget("text") for c in ui.outer["box"].winfo_children()]
+        assert any("hg_no_such_pkg が見つかりません" in t for t in texts), texts
+    finally:
+        ui.close()
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        ("hougan:editor/ui/editor_palette.json", ("hougan", "editor/ui/editor_palette.json")),
+        ("my.app:parts/a.json", ("my.app", "parts/a.json")),
+        ("parts/a.json", None),
+        ("C:/parts/a.json", None),  # Windows のドライブ
+        ("C:\\parts\\a.json", None),
+        ("ab:/x.json", None),  # パッケージの中のパスは / で始めない
+    ],
+)
+def test_package_file(name, found):
+    assert core.package_file(name) == found
+
+
+def test_hougan_editor_parts_can_be_embedded(tmp_path):
+    """hougan の標準のパーツも、"hougan:..." で埋め込める（帳票アプリなどが写さずに使う）"""
+    path = write(tmp_path, "main", [
+        w("palette_box", "panel", 0, 0, 4, 20, file="hougan:editor/ui/editor_palette.json"),
+    ], cols=6, rows=21)  # fmt: skip
+    assert core.validate(core.load(path), path) == []

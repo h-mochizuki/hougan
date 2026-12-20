@@ -1226,3 +1226,23 @@ def test_prop_fields_picks_a_file_relative_to_the_layout(root, tmp_path, monkeyp
     fields.pick(STAMP.props[4])
     fields.pick(STAMP.props[3])
     assert fields.read()[0] == {"logo": "img/logo.png", "color": "#00ff00"}
+
+
+def test_part_from_a_package_is_not_edited(editor, alerts, tmp_path):
+    """入れてあるパッケージの中のパーツは、プレビューは出すが、「中を編集」では書き換えない"""
+    ui, h = editor
+    doc = core.new_doc(cols=8, rows=22)
+    doc["panel"]["widgets"].append(
+        {"id": "palette_box", "type": "panel", "text": "", "x": 0, "y": 0, "w": 4, "h": 20,
+         "file": "hougan:editor/ui/editor_palette.json"}
+    )  # fmt: skip
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    assert h.state.problems() == [  # パッケージの中まで調べる（知らせを受ける関数が無い）
+        'hougan:editor/ui/editor_palette.json: ui.emit("select") で知らせても、'
+        "m_handlers.py に on_palette_box_select がありません"
+    ]
+    click(ui, h, 0, 0)
+    assert h.state.part_file().endswith("editor_palette.json")
+    h.on_open_part(ui)
+    assert "入れてあるパッケージの中のパーツなので、ここでは直せません" in alerts[-1]

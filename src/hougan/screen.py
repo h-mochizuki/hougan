@@ -122,7 +122,10 @@ def check_parts(layout_path, doc, deep=True, _opening=()):
     for wd in core.all_widgets(doc["panel"]):
         if not core.is_part(wd) or wd["type"] != "panel":
             continue
-        target = core.part_path(layout_path, wd)
+        try:
+            target = core.part_path(layout_path, wd)
+        except FileNotFoundError:
+            continue  # パッケージが無い（core.validate が知らせる）
         if target in opening:
             continue  # 読み合い（core.validate が知らせる）
         try:

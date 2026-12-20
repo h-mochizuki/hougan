@@ -11,6 +11,7 @@
 x, y, w, h はすべて「マス」単位。
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -188,8 +189,32 @@ def has_inner(wd):
     return wd["type"] in ("panel", "tabs") and not is_part(wd)
 
 
+# パッケージの中のファイル "パッケージ:パス"（"hougan:editor/ui/editor_palette.json"）。
+# パッケージの名前は 2 文字以上（Windows の "C:/..." と区別する）
+PACKAGE_FILE = re.compile(r"([A-Za-z_][\w]+(?:\.[A-Za-z_]\w*)*):(?![\\/])(.+)")
+
+
+def package_file(name):
+    """name が "パッケージ:パス" なら (パッケージ, パス)、そうでなければ None"""
+    m = PACKAGE_FILE.fullmatch(name) if isinstance(name, str) else None
+    return (m.group(1), m.group(2)) if m else None
+
+
 def part_path(layout_path, wd):
-    """埋め込むパネル wd のファイルのパス（レイアウト layout_path のフォルダからの相対）"""
+    """埋め込むパネル wd のファイルのパス。ふつうはレイアウト layout_path のフォルダからの相対、
+    "パッケージ:パス" なら、入れてあるそのパッケージのフォルダからの相対。
+    パッケージが見つからなければ FileNotFoundError（理由の文つき）"""
+    found = package_file(wd["file"])
+    if found:
+        package, rel = found
+        try:
+            spec = importlib.util.find_spec(package)
+        except (ImportError, ValueError):
+            spec = None
+        folders = spec.submodule_search_locations if spec else None
+        if not folders:
+            raise FileNotFoundError(f"パッケージ {package} が見つかりません（入れてありますか？）")
+        return os.path.normpath(os.path.join(list(folders)[0], rel))
     folder = os.path.dirname(os.path.abspath(layout_path)) if layout_path else os.getcwd()
     return os.path.normpath(os.path.join(folder, wd["file"]))
 
@@ -484,7 +509,10 @@ def part_problems(wd, path, opening=()):
         ]
     if path is None:
         return []
-    target = part_path(path, wd)
+    try:
+        target = part_path(path, wd)
+    except FileNotFoundError as e:
+        return [f"'{wid}' のファイル {name}: {e}"]
     if target in opening or target == os.path.normpath(os.path.abspath(path)):
         return [
             f"'{wid}' のファイル {name} は、読み込んでいる途中のファイルをまた読み込みます"

@@ -141,7 +141,7 @@ hougan の標準のエディタも、同じパーツと動作のセットで組�
       `Prop(name, kind, default, label, tip, choices)`、`widget_types.prop_value`）
    2. 設定の欄を `props` から作る（標準のエディタで、アプリの部品の設定を書ける）（済み。今は「部品の設定...」の
       ダイアログ。欄を並べる `hougan.editor.prop_fields.PropFields` は、4 で kit のパーツからも使う）
-   3. パーツをパッケージから読む（`"hougan:..."`）
+   3. パーツをパッケージから読む（`"hougan:..."`）（済み。`core.package_file`・`core.part_path`）
    4. 方眼をパーツに分け、編集の状態と動作を `hougan.editor.kit` にまとめる。標準のエディタを、
       標準のパーツと kit で組み直す（見た目と動きは変えない）
    5. 帳票アプリ（別のフォルダ）で、パーツを並べて帳票のエディタを組み、足りない口（2-f）を足す
