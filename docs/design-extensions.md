@@ -107,9 +107,10 @@ hougan の標準のエディタも、同じパーツと動作のセットで組�
 追加のイベント（`on_<id>_change` の change など）は、名前ごとに説明の文が決まっているので、
 `EventKind(name, when)` として別に登録し、部品の種類は `extra_events` でその名前を挙げる。同じ名前で説明が違えば登録しない。
 
-今の形（`widget_types.py` の `WidgetType`）では、`props` と `check` のほかは、すべてある。
+今の形（`widget_types.py` の `WidgetType`）では、`check` のほかは、すべてある。
 関数は `"モジュール:関数"` の文字で書き、使うときに読む（登録表は tkinter を読まないまま。自由枠の `use` と同じ形）。
-`props` は、進め方の 5 で足す。
+設定の項目は `Prop(name, kind, default, label="", tip="", choices=())` で、`kind` は
+`"text"`・`"int"`・`"bool"`・`"choice"`・`"file"`・`"color"`。値は `widget_types.prop_value(部品, 名前)` で読む。
 
 ## 部品の一覧のツリー（hougan の標準の組）
 
@@ -136,7 +137,8 @@ hougan の標準のエディタも、同じパーツと動作のセットで組�
    設定の欄は `props` を決めるときに、進め方の 5 で）
 4. エディタの部品の一覧をツリーにする（済み。分類は宣言の `group`）
 5. 拡張ポイント 2（エディタを組み立てる）。次の順に、1 つずつ main に入れる。
-   1. 宣言の `props` と、部品の `"props"`・画面の `"app"` の決まり（確かめ・保存で消さない。tkinter 不要）
+   1. 宣言の `props` と、部品の `"props"`・画面の `"app"` の決まり（確かめ・保存で消さない。tkinter 不要）（済み。
+      `Prop(name, kind, default, label, tip, choices)`、`widget_types.prop_value`）
    2. 設定の欄を `props` から作る（標準のエディタで、アプリの部品の設定を書ける）
    3. パーツをパッケージから読む（`"hougan:..."`）
    4. 方眼をパーツに分け、編集の状態と動作を `hougan.editor.kit` にまとめる。標準のエディタを、

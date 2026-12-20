@@ -430,6 +430,7 @@ def validate(doc, path=None, _opening=()):
             if tips.tip_problem(wd):
                 errs.append(tips.tip_problem(wd))
             errs.extend(custom_use.layout_problems(wd))  # 自由枠の "use" / "options"
+            errs.extend(widget_types.props_problems(wd))  # アプリの部品の設定 "props"
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):
                 errs.append(f"'{wid}' がパネルの外に出ています")
             elif overlaps(p, wd["x"], wd["y"], wd["w"], wd["h"], wd):
@@ -437,7 +438,28 @@ def validate(doc, path=None, _opening=()):
     asked = doc.get("confirm_close")
     if asked is not None and not isinstance(asked, bool | str):
         errs.append("confirm_close は true / false か、閉じるときに出す確認の文で書いてください")
+    errs.extend(app_problems(doc))
     return errs + menu.validate_menu(doc, seen)
+
+
+APP_NAME = re.compile(r"[a-z][a-z0-9_]*")
+
+
+def app_problems(doc):
+    """画面全体の、アプリの値 "app": {"アプリ名": {...}} の形の問題
+    （中身はアプリが決めるので見ない）"""
+    if "app" not in doc:
+        return []
+    apps = doc["app"]
+    if not isinstance(apps, dict):
+        return ['"app" は {"アプリ名": {...}} の形で書いてください']
+    errs = []
+    for name, values in apps.items():
+        if not APP_NAME.fullmatch(name):
+            errs.append(f'"app" のアプリ名に使えません（英小文字・数字・_）: {name!r}')
+        elif not isinstance(values, dict):
+            errs.append(f'"app" の {name} は {{...}} の形で書いてください')
+    return errs
 
 
 def part_data_problems(wd):

@@ -14,6 +14,9 @@
 
 ### その他
 
+- 部品の種類の宣言に、設定の項目 `props`（`Prop`。文字・整数・真偽・選択肢・ファイル・色）を足した。
+  値は部品の `"props"` に入り、確かめる。画面全体のアプリの値は `"app": {"アプリ名": {...}}` に書け、
+  hougan は消さない（拡張ポイント 2 の最初。docs/design-extensions.md）
 - 部品の種類の登録表（widget_types.py）を作り、core の部品の種類の表（WIDGET_TYPES・EVENTS・EXTRA_EVENTS・
   GROW_TALL・ALIGN_TYPES）をそこから作るようにした（拡張ポイントの最初の一歩。docs/design-extensions.md）
 - 組み込みの部品の作り方・`ui.get` / `ui.set`・`ui.values()` に入るか・エディタの方眼での色と文字も、

@@ -36,6 +36,39 @@ class EventKind:
     when: str  # 呼ばれるタイミング（ひな形の説明に書く）
 
 
+# 設定の項目の種類 → (説明, 値がその種類か)
+PROP_KINDS = {
+    "text": ("文字", lambda v: isinstance(v, str)),
+    "int": ("整数", lambda v: isinstance(v, int) and not isinstance(v, bool)),
+    "bool": (" true / false ", lambda v: isinstance(v, bool)),
+    "choice": ("選択肢のどれか", lambda v: isinstance(v, str)),
+    "file": ("ファイルのパス（文字）", lambda v: isinstance(v, str)),
+    "color": (' "#rrggbb" の色', lambda v: isinstance(v, str) and COLOR.fullmatch(v) is not None),
+}
+PROP_NAME = re.compile(r"[a-z][a-z0-9_]*")
+
+
+@dataclass(frozen=True)
+class Prop:
+    """部品の種類の、設定の項目の宣言（値は部品の "props" に入る）"""
+
+    name: str  # "props" の中の名前（"font"）
+    kind: str  # PROP_KINDS のどれか（"text"・"int"・"bool"・"choice"・"file"・"color"）
+    default: object  # 書いていないときの値
+    label: str = ""  # 設定の欄に出す名前（無ければ name）
+    tip: str = ""  # 説明
+    choices: tuple = ()  # kind が "choice" のときの項目
+
+    def problem(self, value):
+        """value がこの項目の値として使えなければ、その理由の文（使えれば None）"""
+        what, ok = PROP_KINDS[self.kind]
+        if not ok(value):
+            return f"{self.name} は{what}で書いてください: {value!r}"
+        if self.kind == "choice" and value not in self.choices:
+            return f"{self.name} は {'・'.join(self.choices)} のどれかで書いてください: {value!r}"
+        return None
+
+
 @dataclass(frozen=True)
 class WidgetType:
     """部品の種類の宣言"""
@@ -59,6 +92,7 @@ class WidgetType:
     input: bool = False  # 人が値を入れる部品（ui.values() に入る）
     color: str = "#ffffff"  # エディタの方眼での地の色 "#rrggbb"
     show_text: bool = False  # エディタの方眼に、種類の名前でなく文字を出す
+    props: tuple = ()  # 設定の項目（Prop）。値は部品の "props" に入る
 
 
 _types = {}  # type → WidgetType（登録した順）
@@ -97,6 +131,18 @@ def register(wt):
             raise ValueError(f'{wt.type}: {field} は "モジュール:関数" の形で: {ref!r}')
     if not COLOR.fullmatch(wt.color):
         raise ValueError(f'{wt.type}: 色は "#rrggbb" の形で: {wt.color!r}')
+    names = [pr.name for pr in wt.props]
+    for pr in wt.props:
+        if not isinstance(pr, Prop) or not PROP_NAME.fullmatch(pr.name):
+            raise ValueError(f"{wt.type}: 設定の項目の名前に使えません: {pr!r}")
+        if pr.kind not in PROP_KINDS:
+            raise ValueError(f"{wt.type}: 設定の項目 {pr.name} の種類がありません: {pr.kind!r}")
+        if pr.kind == "choice" and not pr.choices:
+            raise ValueError(f"{wt.type}: 設定の項目 {pr.name} に選択肢がありません")
+        if pr.problem(pr.default):
+            raise ValueError(f"{wt.type}: 既定の値が使えません（{pr.problem(pr.default)}）")
+        if names.count(pr.name) > 1:
+            raise ValueError(f"{wt.type}: 設定の項目 {pr.name} が 2 つあります")
     unknown = [e for e in wt.extra_events if e not in _events]
     if unknown:
         raise ValueError(f"{wt.type}: 登録していないイベントです: {', '.join(unknown)}")
@@ -113,6 +159,37 @@ def unregister(type_name):
 def get(type_name):
     """部品の種類の宣言。無ければ KeyError"""
     return _types[type_name]
+
+
+def prop_value(wd, name):
+    """部品 wd の設定の項目 name の値（"props" に無ければ宣言の既定の値）。
+    宣言に無ければ KeyError"""
+    for pr in _types[wd["type"]].props:
+        if pr.name == name:
+            return wd.get("props", {}).get(name, pr.default)
+    raise KeyError(f"{wd['type']} に設定の項目 {name} はありません")
+
+
+def props_problems(wd):
+    """部品 wd の "props" の問題（文のリスト）。種類が登録されていなければ調べない"""
+    if "props" not in wd or wd.get("type") not in _types:
+        return []
+    wid, values = wd.get("id"), wd["props"]
+    declared = {pr.name: pr for pr in _types[wd["type"]].props}
+    if not declared:
+        return [f"'{wid}': この種類の部品には、設定の項目（\"props\"）がありません"]
+    if not isinstance(values, dict):
+        return [f'\'{wid}\': "props" は {{"名前": 値}} の形で書いてください']
+    errs = []
+    for name, value in values.items():
+        pr = declared.get(name)
+        if pr is None:
+            errs.append(
+                f"'{wid}': 設定の項目 {name} はありません（あるのは {'・'.join(declared)}）"
+            )
+        elif pr.problem(value):
+            errs.append(f"'{wid}': {pr.problem(value)}")
+    return errs
 
 
 _funcs = {}  # "モジュール:関数" → 読んだ関数

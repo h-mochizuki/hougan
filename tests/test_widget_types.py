@@ -200,3 +200,88 @@ def test_app_type_is_built_and_valued(extra_type, make_root, tmp_path, monkeypat
         assert ui.get("n") == 10
     finally:
         ui.close()
+
+
+STAMP_PROPS = (
+    widget_types.Prop("font", "choice", "明朝", "書体", choices=("明朝", "ゴシック")),
+    widget_types.Prop("size", "int", 10, "文字の大きさ"),
+    widget_types.Prop("bold", "bool", False),
+    widget_types.Prop("color", "color", "#000000"),
+    widget_types.Prop("logo", "file", ""),
+    widget_types.Prop("note", "text", ""),
+)
+
+
+@pytest.fixture
+def stamp(extra_type):
+    extra_type.append("demo.stamp")
+    widget_types.register(
+        WidgetType("demo.stamp", "はんこ", "試しの分類", (2, 1), props=STAMP_PROPS)
+    )
+    return {"id": "s", "type": "demo.stamp", "text": "", "x": 0, "y": 0, "w": 2, "h": 1}
+
+
+def test_props_have_defaults_and_are_checked(stamp):
+    assert widget_types.prop_value(stamp, "font") == "明朝"  # 書いていなければ既定の値
+    stamp["props"] = {"font": "ゴシック", "size": 12, "color": "#ff0000", "logo": "a.png"}
+    assert widget_types.prop_value(stamp, "font") == "ゴシック"
+    assert widget_types.prop_value(stamp, "bold") is False
+    with pytest.raises(KeyError):
+        widget_types.prop_value(stamp, "nothing")
+    assert widget_types.props_problems(stamp) == []
+    stamp["props"] = {"font": "楷書", "size": "12", "bold": 1, "color": "red", "width": 3}
+    assert widget_types.props_problems(stamp) == [
+        "'s': font は 明朝・ゴシック のどれかで書いてください: '楷書'",
+        "'s': size は整数で書いてください: '12'",
+        "'s': bold は true / false で書いてください: 1",
+        "'s': color は \"#rrggbb\" の色で書いてください: 'red'",
+        "'s': 設定の項目 width はありません（あるのは font・size・bold・color・logo・note）",
+    ]
+    stamp["props"] = ["font"]
+    assert widget_types.props_problems(stamp) == [
+        '\'s\': "props" は {"名前": 値} の形で書いてください'
+    ]
+
+
+def test_props_on_a_type_without_props():
+    wd = {"id": "b", "type": "button", "props": {"font": "明朝"}}
+    assert '設定の項目（"props"）がありません' in widget_types.props_problems(wd)[0]
+    assert widget_types.props_problems({"id": "b", "type": "button"}) == []
+
+
+@pytest.mark.parametrize(
+    ("props", "message"),
+    [
+        ((widget_types.Prop("Font", "text", ""),), "名前に使えません"),
+        ((widget_types.Prop("font", "number", 0),), "種類がありません"),
+        ((widget_types.Prop("font", "choice", "a"),), "選択肢がありません"),
+        ((widget_types.Prop("size", "int", "10"),), "既定の値が使えません"),
+        ((widget_types.Prop("a", "text", ""), widget_types.Prop("a", "int", 0)), "2 つあります"),
+    ],
+)
+def test_bad_props_are_refused(props, message):
+    with pytest.raises(ValueError, match=message):
+        widget_types.register(WidgetType("demo.bad", "だめ", "試しの分類", (1, 1), props=props))
+    assert "demo.bad" not in core.WIDGET_TYPES
+
+
+def test_props_and_app_values_are_kept_and_validated(stamp, tmp_path):
+    doc = core.new_doc(cols=4, rows=2)
+    stamp["props"] = {"font": "ゴシック"}
+    doc["panel"]["widgets"].append(stamp)
+    doc["app"] = {"report": {"paper": "A4", "margin": [10, 10]}}
+    core.save(tmp_path / "r.json", doc)
+    back = core.load(str(tmp_path / "r.json"))  # 保存して読んでも消えない
+    assert back["app"] == doc["app"] and back["panel"]["widgets"][0]["props"] == {
+        "font": "ゴシック"
+    }
+    assert core.validate(back) == []
+    back["panel"]["widgets"][0]["props"]["size"] = "大"
+    back["app"] = {"Report": {}, "ok": [1]}
+    assert core.validate(back) == [
+        "'s': size は整数で書いてください: '大'",
+        "\"app\" のアプリ名に使えません（英小文字・数字・_）: 'Report'",
+        '"app" の ok は {...} の形で書いてください',
+    ]
+    back["app"] = "report"
+    assert core.validate(back)[1] == '"app" は {"アプリ名": {...}} の形で書いてください'
