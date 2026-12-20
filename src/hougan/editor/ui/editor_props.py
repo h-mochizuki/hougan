@@ -5,21 +5,31 @@ PropsMixin にまとめ、EditState が受け継ぐ。
 
 import os
 
-from hougan import core, tips
+from hougan import core, tips, widget_types
 from hougan.editor import model
 
 ALIGN_NAMES = {"left": "左", "center": "中央", "right": "右"}  # 寄せ方の、欄に出す文字
 MOVE_MESSAGE = "部品をドラッグで移動、右下の赤い■で大きさ変更（Shift+クリックで複数選択）"
+MOVE_ITEM = "▶ 選択・移動"  # 部品の一覧の先頭の項目
 
 
 class PropsMixin:
     # ---- 置く部品
-    def palette_names(self):
-        return ["▶ 選択・移動"] + [core.WIDGET_TYPES[t][0] for t in core.ORDER]
+    def palette_items(self):
+        """部品の一覧のツリーの項目: 先頭に「選択・移動」（値 ""）、続けて宣言の分類ごとに部品
+        （値は種類の名前）。分類は組み込みの順、アプリが足した分類はその後ろ"""
+        groups = {g: [] for g in widget_types.GROUPS}
+        for wt in widget_types.all_types():
+            groups.setdefault(wt.group, []).append({"text": wt.label, "value": wt.type})
+        return [{"text": MOVE_ITEM, "value": ""}] + [
+            {"text": g, "children": items} for g, items in groups.items() if items
+        ]
 
-    def set_tool(self, index):
-        """部品の一覧の index 番を選んだ（0 は選択・移動）。案内の文を返す"""
-        self.tool = core.ORDER[index - 1] if index else None
+    def set_tool(self, value):
+        """部品の一覧で選んだ項目の値（種類の名前、選択・移動は ""、分類は None）。案内の文を返す"""
+        self.tool = value or None
+        if value is None:
+            return "分類です。置く部品は、その中から選んでください"
         if self.tool is None:
             return MOVE_MESSAGE
         mw, mh = core.min_size(self.tool)

@@ -10,9 +10,9 @@ from editor_common import field, redraw, refresh, say
 from editor_menu_file import save
 
 
-def on_palette_box_select(ui, index):  # 部品の一覧（パーツ）で選んだとき
+def on_palette_box_select(ui, value):  # 部品の一覧（パーツ）で選んだとき
     state = ui.edit_state
-    say(ui, state.set_tool(index))
+    say(ui, state.set_tool(value))
 
 
 def on_props_apply(ui):

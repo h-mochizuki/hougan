@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from hougan import core, menu, screen, widgets
+from hougan import core, menu, screen, widget_types, widgets
 from hougan import ui as ui_module
 from hougan.ui import UI
 
@@ -26,16 +26,61 @@ def test_layout_and_handlers_have_no_problem(name):
     assert screen.layout_problems(path, doc, handlers=screen.load_handlers(path), deep=False) == []
 
 
-def test_palette_lists_every_widget_type():
-    doc = core.load(str(Path(LAYOUT).with_name("editor_palette.json")))
-    palette = next(w for w in core.all_widgets(doc["panel"]) if w["id"] == "palette")
-    names = core.split_items(palette["text"])
-    assert names[1:] == [core.WIDGET_TYPES[t][0] for t in core.ORDER]  # 先頭は「選択・移動」
+def test_palette_lists_every_widget_type_by_group(editor):
+    """部品の一覧は、先頭に「選択・移動」、続けて宣言の分類ごとに、すべての部品の種類"""
+    ui, h = editor
+    items = palette_shown(ui)
+    assert items[0] == "▶ 選択・移動"
+    groups = [g for g, _ in items[1:]]
+    assert groups == [g for g in widget_types.GROUPS if g in groups]  # 分類は組み込みの順
+    shown = [name for _, names in items[1:] for name in names]
+    assert sorted(shown) == sorted(core.WIDGET_TYPES[t][0] for t in core.ORDER)
+    assert (
+        "入力",
+        ["入力欄", "チェック", "選択肢", "複数行入力", "ラジオ", "数値入力", "スライダー"],
+    ) in items
+    assert part_of(ui, "palette").tree("palette").is_open(["入力"])  # 分類は開いておく
+
+
+def test_palette_shows_a_type_added_by_an_app(root, monkeypatch):
+    """アプリが宣言した部品の種類も、その分類（新しい分類なら後ろ）に出て、選んで置ける"""
+    from hougan.widget_types import WidgetType
+
+    widget_types.register(WidgetType("demo.stamp", "はんこ", "試しの分類", (2, 2)))
+    try:
+        ui, h = build_editor(root)
+        h.startup(ui)
+        assert palette_shown(ui)[-1] == ("試しの分類", ["はんこ"])
+        pick(ui, "demo.stamp")
+        assert h.state.tool == "demo.stamp" and "はんこ: 最小 2×2" in ui.get("status")
+    finally:
+        widget_types.unregister("demo.stamp")
 
 
 def part_of(ui, wid):
     """右の欄・部品の一覧の欄 wid がある、パーツの ui"""
     return next(p for p in ui.parts().values() if wid in p.items)
+
+
+def palette_shown(ui):
+    """部品の一覧の見えている文字: ["▶ 選択・移動", (分類, [部品, ...]), ...]"""
+    return [
+        (i["text"], [c["text"] for c in i["children"]]) if i.get("children") else i["text"]
+        for i in part_of(ui, "palette").items_of("palette")
+    ]
+
+
+def pick(ui, type_name):
+    """部品の一覧で、種類 type_name の項目（"" なら「選択・移動」）を選ぶ"""
+    for item in part_of(ui, "palette").items_of("palette"):
+        children = item.get("children") or [item]
+        for c in children:
+            if c.get("value") == type_name:
+                path = [item["text"], c["text"]] if item.get("children") else [c["text"]]
+                part_of(ui, "palette").tree("palette").select(path)
+                ui.part("palette_box").call("on_palette")
+                return
+    raise AssertionError(type_name)
 
 
 def value(ui, wid):
@@ -203,16 +248,13 @@ def rect_of(h, wid):
 def test_place_a_widget_by_dragging(editor, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
-    part_of(ui, "palette").select_index("palette", 2)  # ボタン
-    ui.part("palette_box").call("on_palette")
+    pick(ui, "button")  # ボタン
     ghosts = drag(ui, h, (2, 8), (6, 9))
     assert ghosts[0]["dash"] == (4, 3) and ghosts[0]["color"] == "#1a7"  # 置ける: 緑の破線
     assert h.state.selection == ["button1"]
     assert rect_of(h, "button1") == (2, 8, 5, 2)
     assert "button1 を置きました" in ui.get("status")
-    assert (
-        part_of(ui, "palette").selected_index("palette") == 0 and h.state.tool is None
-    )  # 選択・移動に戻る
+    assert value(ui, "palette") == "▶ 選択・移動" and h.state.tool is None  # 選択・移動に戻る
     assert ui.root.title().endswith(" *")  # 変えた印
     assert ui.canvas("grid").items("ghost") == []  # 離したら枠は消える
 
@@ -220,8 +262,7 @@ def test_place_a_widget_by_dragging(editor, tmp_path, monkeypatch):
 def test_cannot_place_over_another_widget(editor, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
-    part_of(ui, "palette").select_index("palette", 2)
-    ui.part("palette_box").call("on_palette")
+    pick(ui, "button")
     ghosts = drag(ui, h, (8, 0), (9, 0))
     assert ghosts[0]["color"] == "#d22"  # 置けない: 赤
     assert "そこには置けません" in ui.get("status")
@@ -296,8 +337,7 @@ def test_save_as_for_a_new_layout_and_problems(editor, tmp_path, monkeypatch):
     monkeypatch.setattr(ui, "alert", lambda msg, *a, **k: alerts.append(msg))
     target = tmp_path / "new.json"
     monkeypatch.setattr(ui, "ask_save_file", lambda **k: str(target))
-    part_of(ui, "palette").select_index("palette", 2)
-    ui.part("palette_box").call("on_palette")
+    pick(ui, "button")
     drag(ui, h, (0, 0), (0, 0))
     (tmp_path / "new_handlers.py").write_text("def on_nothing(ui):\n    pass\n", encoding="utf-8")
     h.on_save(ui)  # ファイル名が無いので、保存先を聞く
@@ -434,8 +474,7 @@ def test_align_of_label(editor, tmp_path, monkeypatch):
     open_sample(ui, h, tmp_path, monkeypatch)
     click(ui, h, 9, 0)  # ボタン
     assert not part_of(ui, "prop_align").is_enabled("prop_align") and value(ui, "prop_align") == ""
-    part_of(ui, "palette").select_index("palette", 1)  # ラベルを置く
-    ui.part("palette_box").call("on_palette")
+    pick(ui, "label")  # ラベルを置く
     drag(ui, h, (0, 8), (3, 8))
     assert part_of(ui, "prop_align").is_enabled("prop_align") and value(ui, "prop_align") == "左"
     put(ui, "prop_align", "右")
@@ -919,8 +958,7 @@ def test_check_dialog(editor, alerts, modal, tmp_path, monkeypatch):
     click(ui, h, 9, 0)
     ui.part("props").call("on_btn_edit_check")
     assert "入力欄・複数行入力・選択肢・数値入力だけ" in alerts[-1]
-    part_of(ui, "palette").select_index("palette", 3)  # 入力欄を置く
-    ui.part("palette_box").call("on_palette")
+    pick(ui, "entry")  # 入力欄を置く
     drag(ui, h, (0, 8), (3, 8))
 
     def fill(dialog, dh):
@@ -950,8 +988,7 @@ def test_check_dialog(editor, alerts, modal, tmp_path, monkeypatch):
 def test_check_dialog_hides_rules_the_widget_cannot_use(editor, modal, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
-    part_of(ui, "palette").select_index("palette", 6)  # 選択肢
-    ui.part("palette_box").call("on_palette")
+    pick(ui, "combobox")  # 選択肢
     drag(ui, h, (0, 8), (3, 8))
     seen = []
     modal.append(lambda dialog, dh: seen.append(
@@ -1015,12 +1052,13 @@ def test_zoom(editor):
 def test_palette_sets_the_tool(editor):
     ui, h = editor
     assert value(ui, "palette") == "▶ 選択・移動"
-    put(ui, "palette", "ボタン")
-    ui.part("palette_box").call("on_palette")
+    pick(ui, "button")
     assert h.state.tool == "button"
     assert "ボタン: 最小" in ui.get("status")
-    put(ui, "palette", "▶ 選択・移動")
+    put(ui, "palette", ["入力"])  # 分類を選んでも、置く部品は決まらない
     ui.part("palette_box").call("on_palette")
+    assert h.state.tool is None and "分類です" in ui.get("status")
+    pick(ui, "")
     assert h.state.tool is None
 
 

@@ -93,7 +93,7 @@ from editor_menu_settings import (  # noqa: F401  画面の動作（on_<id>）�
     on_zoom_out,
     zoom,
 )
-from editor_props import MOVE_MESSAGE
+from editor_props import MOVE_ITEM, MOVE_MESSAGE
 from editor_side import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
     on_columns_box_edit,
     on_inner_box_apply,
@@ -122,8 +122,9 @@ def startup(ui):
         ui.bind_key("grid", key, lambda ui, dx=dx, dy=dy: nudge(ui, dx, dy))
     ui.bind_key("grid", "Escape", clear_selection)
     state.new()
-    palette(ui).set_items("palette", state.palette_names())
-    palette(ui).select_index("palette", 0)
+    palette(ui).set_items("palette", state.palette_items())
+    palette(ui).tree("palette").open_all()
+    palette(ui).set("palette", [MOVE_ITEM])
     ui.set("status", START_MESSAGE)
     refresh(ui)
     path = (ui.data or {}).get("path")  # hougan edit レイアウト.json で開いたとき
@@ -177,8 +178,8 @@ def on_grid_drag(ui):
 
 def on_grid_release(ui):
     message = state.release()
-    if state.tool is None and palette(ui).selected_index("palette") != 0:
-        palette(ui).select_index("palette", 0)  # 置いたら「選択・移動」に戻る
+    if state.tool is None and palette(ui).tree("palette").selected_value != "":
+        palette(ui).set("palette", [MOVE_ITEM])  # 置いたら「選択・移動」に戻る
     refresh(ui)
     if message:
         say(ui, message)
