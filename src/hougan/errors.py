@@ -11,10 +11,10 @@ import tkinter as tk
 import traceback
 from tkinter import messagebox
 
-from hougan import core
+from hougan import core, widget_types
 
 # 値を持たない部品（中に部品を並べるだけ）
-NO_VALUE_TYPES = ("panel", "tabs", "canvas")
+NO_VALUE_TYPES = widget_types.no_value_view()  # 値を持たない部品の種類（宣言に get が無いもの）
 
 
 class UnknownIdError(KeyError):

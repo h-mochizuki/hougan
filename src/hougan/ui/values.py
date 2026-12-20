@@ -4,7 +4,7 @@ import contextlib
 import threading
 import tkinter as tk
 
-from hougan import checks, errors, tips
+from hougan import checks, errors, tips, widget_types
 from hougan.ui.common import INPUT_TYPES, MENU_TYPES
 
 
@@ -128,37 +128,11 @@ class ValuesMixin:
             if not callable(getattr(var, "get", None)):
                 raise errors.CustomValueError(wid, "get")
             return var.get()
-        if t in ("entry", "display", "combobox", "radio"):
-            return var.get()
-        if t == "spinbox":
-            try:
-                return int(var.get())
-            except ValueError:
-                return None  # 空など、数になっていないとき
-        if t == "scale":
-            return var.get()
-        if t == "checkbox":
-            return bool(var.get())
-        if t == "text":
-            return w.get("1.0", "end-1c")
-        if t == "listbox":
-            lb = w.listbox
-            sel = lb.curselection()
-            return lb.get(sel[0]) if sel else ""
-        if t == "table":
-            i = w.selected_index()
-            return list(w.data[i]) if i is not None else []
-        if t == "tree":
-            return w.selected_text
-        if t == "progress":
-            return round(float(w["value"]))  # 0〜100 の整数
-        if t == "image":
-            return w.path
         if t == "menucheck":
             return bool(var.get())
         if t == "menuitem":
             return w.cget("label")
-        return w.cget("text")  # label / button
+        return widget_types.func(t, "get")(w, var)
 
     def set(self, wid, value):
         t, w, var = self._valued_item(wid, "set")
@@ -191,46 +165,12 @@ class ValuesMixin:
                 target.configure(state="disabled")
 
     def _set(self, t, w, var, value):
-        if t in ("entry", "display", "combobox", "radio"):
-            var.set(str(value))
-        elif t in ("spinbox", "scale"):
-            lo, hi = w.range
-            n = min(hi, max(lo, round(float(value))))  # 範囲に収める
-            var.set(n)
-            if t == "scale":
-                w.last = n
-        elif t == "checkbox":
-            var.set(bool(value))
-        elif t == "text":
-            w.delete("1.0", "end")
-            w.insert("1.0", str(value))
-            w.edit_modified(False)
-        elif t == "listbox":
-            lb = w.listbox
-            lb.selection_clear(0, "end")
-            for i in range(lb.size()):
-                if lb.get(i) == str(value):
-                    lb.selection_set(i)
-        elif t == "table":
-            # 行番号なら その行、行（値のリスト）なら同じ値の最初の行を選ぶ。無ければ選択なし
-            if isinstance(value, int) and not isinstance(value, bool):
-                w.select(value)
-            else:
-                row = [str(v) for v in value] if isinstance(value, list | tuple) else None
-                w.select(w.data.index(row) if row in w.data else None)
-        elif t == "tree":
-            # パス（["果物", "りんご"]）か、文字（上から探して最初の項目）。無ければ選択なし
-            w.select(list(value) if isinstance(value, list | tuple) else str(value))
-        elif t == "progress":
-            w["value"] = min(100, max(0, round(float(value))))  # 0〜100 に収める
-        elif t == "image":
-            w.load(value, strict=True)
-        elif t == "menucheck":
+        if t == "menucheck":
             var.set(bool(value))
         elif t == "menuitem":
             w.configure(label=str(value))
         else:
-            w.config(text=str(value))
+            widget_types.func(t, "set")(w, var, value)
 
     LABEL_TYPES = ("menuitem", "menucheck", "button", "label", "checkbox")
 

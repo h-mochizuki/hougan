@@ -1,26 +1,8 @@
 """エディタの真ん中の方眼の色などの決まり（描くのは ui/editor_draw.py）"""
 
-COLORS = {
-    "label": "#f4f4f4",
-    "button": "#cfe3ff",
-    "entry": "#ffffff",
-    "display": "#fff6c8",
-    "checkbox": "#e8f5e1",
-    "combobox": "#e9ddff",
-    "listbox": "#ffe3d1",
-    "table": "#ffd9c2",
-    "tree": "#f5dcc0",
-    "text": "#ffffff",
-    "progress": "#cdeeea",
-    "radio": "#e8f5e1",
-    "spinbox": "#ffffff",
-    "scale": "#cdeeea",
-    "panel": "#dddddd",
-    "tabs": "#d9d4c7",
-    "image": "#e6f0f8",
-    "canvas": "#fdfdf6",
-    "custom": "#e4f2d0",
-}
+from hougan import widget_types
+
+COLORS = widget_types.color_view()  # 部品の種類 → 地の色（宣言の color）
 HANDLE = 10  # 右下のリサイズ用つまみ(px、倍率 1 のとき)
 GROW_COL_BG = "#dcecff"  # 伸びる列の背景
 GROW_ROW_BG = "#dcf5dc"  # 伸びる行の背景
@@ -32,12 +14,8 @@ LINE_SHADE = (
 TAB_NUMBER = "#6a3d9a"  # Tab キーで移る順番の番号の地の色
 SELECTED = "#d22"  # 選択中の部品の枠とつまみ
 SHOW_TEXT = (
-    "label",
-    "button",
-    "checkbox",
-    "image",
-    "panel",
-)  # 方眼に、種類の名前でなく文字を出す部品
+    widget_types.show_text_view()
+)  # 方眼に、種類の名前でなく文字を出す部品（宣言の show_text）
 BAND = "#1a5fb4"  # ドラッグで範囲を選ぶときの枠
 
 

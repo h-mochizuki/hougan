@@ -5,10 +5,14 @@ register で登録する
 （設計は docs/design-extensions.md）。core の WIDGET_TYPES・EVENTS などの表は、
 この登録表から作るビューで、後から登録した種類も見える。
 
+作り方（build）と値の読み書き（get / set）は、"モジュール:関数" の文字で書き、使うときに読む
+（この登録表は tkinter を読まない）。
+
 on_<id>_<名前> で呼ばれる追加のイベント（change・double など）は、名前ごとに説明の文が
 決まっているので、EventKind として別に登録し、部品の種類はその名前を挙げる。
 """
 
+import importlib
 import re
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
@@ -20,6 +24,8 @@ GROUPS = ("文字", "操作", "入力", "一覧", "まとめる", "絵", "状態
 # 部品の種類の名前: 組み込みは英小文字・数字・_、アプリが足す部品は "アプリ名.部品名"
 TYPE_NAME = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?")
 EVENT_NAME = re.compile(r"[a-z][a-z0-9]*")
+FUNC_REF = re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*:[A-Za-z_]\w*")
+COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,16 @@ class WidgetType:
     extra_events: tuple = ()  # 呼ばれる追加のイベントの名前（EventKind の name）
     tall: bool = False  # 伸びる行をまたぐと、縦にも伸びる
     align: bool = False  # 文字の寄せ方（"align"）を決められる
+    build: str | None = (
+        None  # 作る関数 "モジュール:関数"。(作るときの情報) で呼ぶ。None なら画面に出さない
+    )
+    get: str | None = (
+        None  # ui.get の関数 "モジュール:関数"。(部品, 変数) で呼ぶ。None なら値を持たない
+    )
+    set: str | None = None  # ui.set の関数 "モジュール:関数"。(部品, 変数, 値) で呼ぶ
+    input: bool = False  # 人が値を入れる部品（ui.values() に入る）
+    color: str = "#ffffff"  # エディタの方眼での地の色 "#rrggbb"
+    show_text: bool = False  # エディタの方眼に、種類の名前でなく文字を出す
 
 
 _types = {}  # type → WidgetType（登録した順）
@@ -75,6 +91,12 @@ def register(wt):
     w, h = wt.min_size
     if not (isinstance(w, int) and isinstance(h, int) and w >= 1 and h >= 1):
         raise ValueError(f"{wt.type}: 最小の大きさは 1 以上の整数で: {wt.min_size!r}")
+    for field in ("build", "get", "set"):
+        ref = getattr(wt, field)
+        if ref is not None and not FUNC_REF.fullmatch(ref):
+            raise ValueError(f'{wt.type}: {field} は "モジュール:関数" の形で: {ref!r}')
+    if not COLOR.fullmatch(wt.color):
+        raise ValueError(f'{wt.type}: 色は "#rrggbb" の形で: {wt.color!r}')
     unknown = [e for e in wt.extra_events if e not in _events]
     if unknown:
         raise ValueError(f"{wt.type}: 登録していないイベントです: {', '.join(unknown)}")
@@ -91,6 +113,21 @@ def unregister(type_name):
 def get(type_name):
     """部品の種類の宣言。無ければ KeyError"""
     return _types[type_name]
+
+
+_funcs = {}  # "モジュール:関数" → 読んだ関数
+
+
+def func(type_name, field):
+    """部品の種類の build・get・set の関数（読んで覚えておく）。書いていなければ None"""
+    ref = getattr(_types[type_name], field)
+    if ref is None:
+        return None
+    fn = _funcs.get(ref)
+    if fn is None:
+        module, name = ref.split(":")
+        fn = _funcs[ref] = getattr(importlib.import_module(module), name)
+    return fn
 
 
 def all_types():
@@ -179,6 +216,28 @@ def extra_events_view():
     return _MapView(make)
 
 
+def input_view():
+    """人が値を入れる種類（ui.INPUT_TYPES）"""
+    return _SeqView(lambda: tuple(t.type for t in _types.values() if t.input))
+
+
+def no_value_view():
+    """値を持たない種類（ui.get / ui.set がエラーにする。errors.NO_VALUE_TYPES）"""
+    return _SeqView(
+        lambda: tuple(t.type for t in _types.values() if t.get is None and t.type != "custom")
+    )
+
+
+def color_view():
+    """type → エディタの方眼での地の色（editor.grid.COLORS）"""
+    return _MapView(lambda: {t.type: t.color for t in _types.values()})
+
+
+def show_text_view():
+    """エディタの方眼に、種類の名前でなく文字を出す種類（editor.grid.SHOW_TEXT）"""
+    return _SetView(lambda: {t.type for t in _types.values() if t.show_text})
+
+
 def tall_view():
     """縦にも伸びる種類（core.GROW_TALL）"""
     return _SetView(lambda: {t.type for t in _types.values() if t.tall})
@@ -207,46 +266,179 @@ for _kind in (
     register_event(_kind)
 
 _PICKED = "項目が選ばれたとき"
+_B = "hougan.widgets.build:make_"  # 組み込みの作る関数
+_V = "hougan.widgets.value:"  # 組み込みの値の読み書き
+
+
+def _builtin(type_, label, group, min_size, text="", value=None, **kw):
+    """組み込みの部品の宣言（作る関数は make_<種類>、値は value の get_<value> / set_<value>）"""
+    if value:
+        kw.update(get=f"{_V}get_{value}", set=f"{_V}set_{value}")
+    return WidgetType(type_, label, group, min_size, text, build=_B + type_, **kw)
+
+
 for _wt in (
-    WidgetType("label", "ラベル", "文字", (1, 1), "ラベル", align=True),
-    WidgetType("button", "ボタン", "操作", (2, 1), "ボタン", event="押されたとき"),
-    WidgetType(
-        "entry", "入力欄", "入力", (3, 1), event="Enter キーが押されたとき",
+    _builtin(
+        "label",
+        "ラベル",
+        "文字",
+        (1, 1),
+        "ラベル",
+        "label",
+        align=True,
+        color="#f4f4f4",
+        show_text=True,
+    ),
+    _builtin(
+        "button",
+        "ボタン",
+        "操作",
+        (2, 1),
+        "ボタン",
+        "label",
+        event="押されたとき",
+        color="#cfe3ff",
+        show_text=True,
+    ),
+    _builtin(
+        "entry",
+        "入力欄",
+        "入力",
+        (3, 1),
+        value="var",
+        event="Enter キーが押されたとき",
         extra_events=("change",),
+        input=True,
     ),
-    WidgetType("display", "表示欄", "文字", (3, 1), align=True),
-    WidgetType(
-        "checkbox", "チェック", "入力", (2, 1), "チェック", event="チェックが切り替わったとき"
+    _builtin("display", "表示欄", "文字", (3, 1), value="var", align=True, color="#fff6c8"),
+    _builtin(
+        "checkbox",
+        "チェック",
+        "入力",
+        (2, 1),
+        "チェック",
+        "check",
+        event="チェックが切り替わったとき",
+        input=True,
+        color="#e8f5e1",
+        show_text=True,
     ),
-    WidgetType("combobox", "選択肢", "入力", (3, 1), "A,B,C", event=_PICKED),
-    WidgetType(
-        "listbox", "リスト", "一覧", (3, 3), "A,B,C", event=_PICKED,
-        extra_events=("double", "right"), tall=True,
+    _builtin(
+        "combobox",
+        "選択肢",
+        "入力",
+        (3, 1),
+        "A,B,C",
+        "var",
+        event=_PICKED,
+        input=True,
+        color="#e9ddff",
     ),
-    WidgetType(
-        "table", "表", "一覧", (4, 3), "列1,列2,列3", event="行が選ばれたとき",
-        extra_events=("double", "right", "edit"), tall=True,
+    _builtin(
+        "listbox",
+        "リスト",
+        "一覧",
+        (3, 3),
+        "A,B,C",
+        "listbox",
+        event=_PICKED,
+        extra_events=("double", "right"),
+        tall=True,
+        input=True,
+        color="#ffe3d1",
     ),
-    WidgetType(
-        "tree", "ツリー", "一覧", (3, 3), "フォルダ/ファイル", event=_PICKED,
-        extra_events=("double", "right", "open"), tall=True,
+    _builtin(
+        "table",
+        "表",
+        "一覧",
+        (4, 3),
+        "列1,列2,列3",
+        "table",
+        event="行が選ばれたとき",
+        extra_events=("double", "right", "edit"),
+        tall=True,
+        input=True,
+        color="#ffd9c2",
     ),
-    WidgetType("text", "複数行入力", "入力", (4, 3), extra_events=("change",), tall=True),
-    WidgetType("progress", "進捗バー", "状態", (3, 1)),
-    WidgetType("radio", "ラジオ", "入力", (3, 1), "A,B,C", event=_PICKED),
-    WidgetType(
-        "spinbox", "数値入力", "入力", (2, 1), "0,100", event="値が変わったとき（矢印・Enter キー）"
+    _builtin(
+        "tree",
+        "ツリー",
+        "一覧",
+        (3, 3),
+        "フォルダ/ファイル",
+        "tree",
+        event=_PICKED,
+        extra_events=("double", "right", "open"),
+        tall=True,
+        input=True,
+        color="#f5dcc0",
     ),
-    WidgetType(
-        "scale", "スライダー", "入力", (3, 1), "0,100", event="動かしたとき（動かしている間ずっと）"
+    _builtin(
+        "text",
+        "複数行入力",
+        "入力",
+        (4, 3),
+        value="text",
+        extra_events=("change",),
+        tall=True,
+        input=True,
     ),
-    WidgetType("panel", "パネル", "まとめる", (3, 3), tall=True),
-    WidgetType("tabs", "タブ", "まとめる", (4, 4), "タブ1,タブ2", tall=True),
-    WidgetType("image", "画像", "絵", (1, 1), event="クリックされたとき", tall=True),
-    WidgetType(
-        "canvas", "キャンバス", "絵", (3, 3), event="マウスの左ボタンが押されたとき",
-        extra_events=("double", "drag", "release", "right", "wheel", "move"), tall=True,
+    _builtin("progress", "進捗バー", "状態", (3, 1), value="progress", color="#cdeeea"),
+    _builtin(
+        "radio",
+        "ラジオ",
+        "入力",
+        (3, 1),
+        "A,B,C",
+        "var",
+        event=_PICKED,
+        input=True,
+        color="#e8f5e1",
     ),
-    WidgetType("custom", "自由枠", "その他", (2, 2), tall=True),
-):  # fmt: skip
+    _builtin(
+        "spinbox",
+        "数値入力",
+        "入力",
+        (2, 1),
+        "0,100",
+        "spinbox",
+        event="値が変わったとき（矢印・Enter キー）",
+        input=True,
+    ),
+    _builtin(
+        "scale",
+        "スライダー",
+        "入力",
+        (3, 1),
+        "0,100",
+        "scale",
+        event="動かしたとき（動かしている間ずっと）",
+        input=True,
+        color="#cdeeea",
+    ),
+    _builtin("panel", "パネル", "まとめる", (3, 3), tall=True, color="#dddddd", show_text=True),
+    _builtin("tabs", "タブ", "まとめる", (4, 4), "タブ1,タブ2", tall=True, color="#d9d4c7"),
+    _builtin(
+        "image",
+        "画像",
+        "絵",
+        (1, 1),
+        value="image",
+        event="クリックされたとき",
+        tall=True,
+        color="#e6f0f8",
+        show_text=True,
+    ),
+    _builtin(
+        "canvas",
+        "キャンバス",
+        "絵",
+        (3, 3),
+        event="マウスの左ボタンが押されたとき",
+        extra_events=("double", "drag", "release", "right", "wheel", "move"),
+        tall=True,
+        color="#fdfdf6",
+    ),
+    _builtin("custom", "自由枠", "その他", (2, 2), tall=True, color="#e4f2d0"),
+):
     register(_wt)

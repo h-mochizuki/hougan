@@ -15,6 +15,9 @@
 
 - 部品の種類の登録表（widget_types.py）を作り、core の部品の種類の表（WIDGET_TYPES・EVENTS・EXTRA_EVENTS・
   GROW_TALL・ALIGN_TYPES）をそこから作るようにした（拡張ポイントの最初の一歩。docs/design-extensions.md）
+- 組み込みの部品の作り方・`ui.get` / `ui.set`・`ui.values()` に入るか・エディタの方眼での色と文字も、
+  部品の種類の宣言（`build`・`get`・`set`・`input`・`color`・`show_text`）から引くようにした。
+  値の読み書きは widgets/value.py に分けた
 - 画面の問題の調べ方を screen.layout_problems にまとめ、画面を開くとき・エディタの「問題を調べる」・テストで
   同じものを使うようにした。サンプルのテストも、パーツの `ui.emit` を受ける関数まで調べる
 

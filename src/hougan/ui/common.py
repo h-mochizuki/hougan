@@ -1,5 +1,7 @@
 """UI を分けたファイルどうしで使う、決まりと関数"""
 
+from hougan import widget_types
+
 POLL_MS = 50  # 別スレッドからの依頼（ui.post）を確認する間隔(ms)
 # 閉じるときに、動いている別スレッドの処理（ui.run_in_thread）が終わるのを待つ長さ(秒)。
 # 画面ごとに ui.thread_wait で変えられる
@@ -12,10 +14,7 @@ KEY_TYPES = (
     "spinbox", "scale", "canvas", "custom",
 )  # fmt: skip
 # ui.values() でまとめて読む部品（人が入力・選択する部品）
-INPUT_TYPES = (
-    "entry", "text", "checkbox", "combobox", "listbox", "table", "tree", "radio", "spinbox",
-    "scale",
-)  # fmt: skip
+INPUT_TYPES = widget_types.input_view()  # 人が値を入れる部品の種類（ui.values() に入る）
 
 
 def _descendants(widget):

@@ -5,7 +5,7 @@ import os
 import tkinter as tk
 from tkinter import ttk
 
-from hougan import core, custom_use, errors
+from hougan import core, custom_use, errors, widget_types
 from hougan.widgets.canvas import CanvasArea
 from hougan.widgets.common import _ANCHORS, PAD, _auto_bar, _right_button
 from hougan.widgets.image import ImageView
@@ -89,7 +89,9 @@ def wrap_to_width(w, width):
 
 
 class _Build:
-    """部品を 1 つ作るのに要るもの（_make_<種類> に渡す）"""
+    """部品を 1 つ作るのに要るもの（宣言の build の関数に渡す）。
+    parent: 置く先の枠。wd: レイアウトの部品。id・type・text。ui・handlers。
+    fire(event=""): on_<id>（on_<id>_<event>）を呼ぶ"""
 
     def __init__(self, parent, wd, cell, ui, handlers):
         self.parent, self.wd, self.cell, self.ui, self.handlers = parent, wd, cell, ui, handlers
@@ -138,7 +140,7 @@ class _Build:
 
 
 class _Made:
-    """_make_<種類> が作ったもの。
+    """make_<種類> が作ったもの（作る関数は、部品だけを返してもよい）。
     widget: ui.items に入れる部品。var: 値の変数（無ければ None）。
     outer: 画面に置く外側の枠（部品そのものを置くなら None）"""
 
@@ -154,15 +156,15 @@ def _text_align(wd):
     return {"anchor": _ANCHORS[align], "justify": align}
 
 
-def _make_label(b):
+def make_label(b):
     return _Made(tk.Label(b.parent, text=b.text, **_text_align(b.wd)))
 
 
-def _make_button(b):
+def make_button(b):
     return _Made(tk.Button(b.parent, text=b.text, command=b.fire))
 
 
-def _make_entry(b):
+def make_entry(b):
     var = tk.StringVar(b.parent, value=b.text)
     w = tk.Entry(b.parent, textvariable=var)
     w.bind("<Return>", b.fire)
@@ -170,7 +172,7 @@ def _make_entry(b):
     return _Made(w, var)
 
 
-def _make_display(b):
+def make_display(b):
     var = tk.StringVar(b.parent, value=b.text)
     w = tk.Label(
         b.parent, textvariable=var, bg="white", relief="sunken", borderwidth=1, **_text_align(b.wd)
@@ -178,13 +180,13 @@ def _make_display(b):
     return _Made(w, var)
 
 
-def _make_checkbox(b):
+def make_checkbox(b):
     var = tk.BooleanVar(b.parent, value=False)
     w = tk.Checkbutton(b.parent, text=b.text, variable=var, anchor="w", command=b.fire)
     return _Made(w, var)
 
 
-def _make_combobox(b):
+def make_combobox(b):
     items = core.split_items(b.text)
     var = tk.StringVar(b.parent, value=items[0] if items else "")
     w = ttk.Combobox(b.parent, textvariable=var, values=items, state="readonly")
@@ -192,7 +194,7 @@ def _make_combobox(b):
     return _Made(w, var)
 
 
-def _make_listbox(b):
+def make_listbox(b):
     w = tk.Frame(b.parent)
     lb = tk.Listbox(w, exportselection=False)
     sb = ttk.Scrollbar(w, orient="vertical", command=lb.yview)
@@ -224,7 +226,7 @@ def _make_listbox(b):
     return _Made(w)
 
 
-def _make_table(b):
+def make_table(b):
     cols = core.table_columns(b.wd)
     columns = [
         (c.title, None if c.width is None else c.width * b.cell, c.align)  # 幅はマスで書く
@@ -262,7 +264,7 @@ def _make_table(b):
     return _Made(w)
 
 
-def _make_tree(b):
+def make_tree(b):
     open_name = f"on_{b.id}_open"
     on_open = (lambda: b.fire(event="open")) if b.has_handler(open_name) else None
     w = TreeView(b.parent, b.fire, on_open, open_name, base_dir=b.base_dir())
@@ -284,7 +286,7 @@ def _make_tree(b):
     return _Made(w)
 
 
-def _make_text(b):
+def make_text(b):
     outer = tk.Frame(b.parent)
     tx = tk.Text(outer, wrap="word", width=1, height=1)
     sb = ttk.Scrollbar(outer, orient="vertical", command=tx.yview)
@@ -305,11 +307,11 @@ def _make_text(b):
     return _Made(tx, outer=outer)
 
 
-def _make_progress(b):
+def make_progress(b):
     return _Made(ttk.Progressbar(b.parent, maximum=100))
 
 
-def _make_radio(b):
+def make_radio(b):
     var = tk.StringVar(b.parent)
     w = tk.Frame(b.parent)
     w.rows = b.wd["h"]
@@ -334,7 +336,7 @@ def _make_radio(b):
     return _Made(w, var)
 
 
-def _make_spinbox(b):
+def make_spinbox(b):
     lo, hi = core.number_range(b.text)
     var = tk.StringVar(b.parent, value=str(lo))
     w = tk.Spinbox(b.parent, from_=lo, to=hi, increment=1, textvariable=var, command=b.fire)
@@ -344,7 +346,7 @@ def _make_spinbox(b):
     return _Made(w, var)
 
 
-def _make_scale(b):
+def make_scale(b):
     lo, hi = core.number_range(b.text)
     var = tk.IntVar(b.parent, value=lo)
     w = tk.Scale(
@@ -362,7 +364,7 @@ def _make_scale(b):
     return _Made(w, var)
 
 
-def _make_panel(b):
+def make_panel(b):
     # 文字があれば、それを見出しにした枠（LabelFrame）。無ければ、見出しの無い枠
     title = b.text.strip()
     if title:
@@ -386,20 +388,20 @@ def _make_panel(b):
     return _Made(w)
 
 
-def _make_tabs(b):
+def make_tabs(b):
     w = ttk.Notebook(b.parent, style=_notebook_style(b.parent))
     for tab in b.wd["tabs"]:
         w.add(b.sub_area(w, tab["panel"]), text=tab["title"])
     return _Made(w)
 
 
-def _make_image(b):
+def make_image(b):
     w = ImageView(b.parent, b.ui, b.fire)
     w.load(b.text.strip())
     return _Made(w)
 
 
-def _make_canvas(b):
+def make_canvas(b):
     # キャンバスとスクロールバーを枠に入れる（スクロールバーは、描く範囲を決めたときだけ出す）
     outer = tk.Frame(b.parent)
     outer.grid_rowconfigure(0, weight=1)
@@ -433,7 +435,7 @@ def _make_canvas(b):
     return _Made(w, area, outer)  # ui.items の 3 つ目は、描くための CanvasArea
 
 
-def _make_custom(b):
+def make_custom(b):
     # 中身は handlers の build_<id>(ui, frame) か、"use" に書いた関数 (ui, frame, options) が作る。
     # ほかの部品がそろってから呼ぶよう、ここでは覚えておくだけ（screen.open_window が
     # ui._run_builders で呼ぶ）。"use" の関数が読めないことは、画面を開くときに知らせる
@@ -464,37 +466,15 @@ def _use_builder(wd):
     return build
 
 
-# 部品の種類 → それを作る関数（新しい部品は、_make_<種類> を書いてここに足す）
-_MAKERS = {
-    "label": _make_label,
-    "button": _make_button,
-    "entry": _make_entry,
-    "display": _make_display,
-    "checkbox": _make_checkbox,
-    "combobox": _make_combobox,
-    "listbox": _make_listbox,
-    "table": _make_table,
-    "tree": _make_tree,
-    "text": _make_text,
-    "progress": _make_progress,
-    "radio": _make_radio,
-    "spinbox": _make_spinbox,
-    "scale": _make_scale,
-    "panel": _make_panel,
-    "tabs": _make_tabs,
-    "image": _make_image,
-    "canvas": _make_canvas,
-    "custom": _make_custom,
-}
-
-
 def make_widget(parent, wd, cell, ui, handlers):
     """部品を作って設計どおりの位置に置き、画面に置いたいちばん外側のウィジェットを返す"""
     t, wid = wd["type"], wd["id"]
-    make = _MAKERS.get(t)
+    make = widget_types.func(t, "build") if t in core.WIDGET_TYPES else None
     if make is None:
         raise ValueError(f"未対応の部品: {t}")
     made = make(_Build(parent, wd, cell, ui, handlers))
+    if not isinstance(made, _Made):
+        made = _Made(made)
     w = made.widget
     if t in ("label", "display") and wd.get("h", 1) >= 2:
         wrap_to_width(w, wd["w"] * cell - 2 * PAD)

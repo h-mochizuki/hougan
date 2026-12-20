@@ -529,10 +529,11 @@ def test_table_widget_and_handler_stub():
 
 
 def test_every_widget_type_can_be_made():
-    """エディタで置ける部品の種類は、どれも実行のときに作れる（作る関数の表に漏れが無い）"""
-    from hougan import widgets
+    """エディタで置ける部品の種類は、どれも実行のときに作れる（宣言の作る関数が読める）"""
+    from hougan import widget_types
 
-    assert set(widgets.build._MAKERS) == set(core.WIDGET_TYPES)
+    for t in core.WIDGET_TYPES:
+        assert callable(widget_types.func(t, "build")), t
 
 
 def test_validate_align():
