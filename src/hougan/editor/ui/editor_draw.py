@@ -50,7 +50,8 @@ def draw(ui, cv, state):
     for j in range(1, panel["rows"]):
         cv.line(0, j * s, W, j * s, color=LINE, width=1)
     numbers = state.tab_numbers()
-    for wd in panel["widgets"]:
+    # 重なってよい部品（帳票の枠など）を先に、下に描く（ほかの部品は、その上に）
+    for wd in sorted(panel["widgets"], key=lambda wd: not core.can_overlap(wd["type"])):
         sel = wd["id"] in selected
         _draw_widget(
             cv, s, panel, wd, sel, sel and len(selected) == 1, _inner_of(state, wd), state.doc

@@ -413,17 +413,32 @@ def fits(panel, x, y, w, h):
     return x >= 0 and y >= 0 and x + w <= panel["cols"] and y + h <= panel["rows"]
 
 
-def overlaps(panel, x, y, w, h, ignore=None):
+def can_overlap(type_name):
+    """部品の種類 type_name が、ほかの部品と重なってよいか（宣言の overlap。知らない種類は偽）"""
+    try:
+        return widget_types.get(type_name).overlap
+    except KeyError:
+        return False
+
+
+def overlaps(panel, x, y, w, h, ignore=None, type_=None):
+    """(x, y, w, h) に置く部品が、ほかの部品（ignore は除く）と重なるか。
+    type_ は置く部品の種類（省略すると ignore の種類）。どちらかが重なってよい部品なら数えない"""
+    if type_ is None and isinstance(ignore, dict):
+        type_ = ignore.get("type")
+    if type_ is not None and can_overlap(type_):
+        return False
     for o in panel["widgets"]:
-        if o is ignore:
+        if o is ignore or can_overlap(o.get("type")):
             continue
         if x < o["x"] + o["w"] and o["x"] < x + w and y < o["y"] + o["h"] and o["y"] < y + h:
             return True
     return False
 
 
-def can_place(panel, x, y, w, h, ignore=None):
-    return fits(panel, x, y, w, h) and not overlaps(panel, x, y, w, h, ignore)
+def can_place(panel, x, y, w, h, ignore=None, type_=None):
+    """パネルの中に収まり、ほかの部品と重ならないか（type_ は overlaps と同じ）"""
+    return fits(panel, x, y, w, h) and not overlaps(panel, x, y, w, h, ignore, type_)
 
 
 def validate(doc, path=None, _opening=()):

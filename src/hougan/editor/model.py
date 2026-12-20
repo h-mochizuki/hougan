@@ -75,11 +75,15 @@ def find(panel, wid):
 
 
 def hit(panel, cx, cy):
-    """マス (cx, cy) にある部品（重なっていれば後から置いたもの。無ければ None）"""
-    for wd in reversed(panel["widgets"]):
-        if wd["x"] <= cx < wd["x"] + wd["w"] and wd["y"] <= cy < wd["y"] + wd["h"]:
-            return wd
-    return None
+    """マス (cx, cy) にある部品（無ければ None）。重なっていれば、重なってよい部品（帳票の枠など）
+    でない部品を先に、その中では後から置いたものを先に"""
+    found = [
+        wd
+        for wd in reversed(panel["widgets"])
+        if wd["x"] <= cx < wd["x"] + wd["w"] and wd["y"] <= cy < wd["y"] + wd["h"]
+    ]
+    found.sort(key=lambda wd: core.can_overlap(wd["type"]))  # 並びは保ったまま
+    return found[0] if found else None
 
 
 # ---------------------------------------------------------------- ドラッグ中の枠
@@ -107,7 +111,7 @@ def ghost(panel, drag, cx, cy, tool=None):
             x, y = ign["x"], ign["y"]
             w = max(mw, cx - x + 1)
             h = max(mh, cy - y + 1)
-    return x, y, w, h, core.can_place(panel, x, y, w, h, ign)
+    return x, y, w, h, core.can_place(panel, x, y, w, h, ign, tool if ign is None else None)
 
 
 # ---------------------------------------------------------------- 伸びる列・行
@@ -215,7 +219,7 @@ def move_group(panel, ids, dx, dy):
     others = {"cols": panel["cols"], "rows": panel["rows"]}
     others["widgets"] = [wd for wd in panel["widgets"] if wd["id"] not in ids]
     rects = [(w["x"] + dx, w["y"] + dy, w["w"], w["h"]) for w in group]
-    ok = all(core.can_place(others, *r) for r in rects)
+    ok = all(core.can_place(others, *r, type_=w["type"]) for r, w in zip(rects, group, strict=True))
     return rects, (dx, dy), ok
 
 
@@ -289,10 +293,11 @@ def align(panel, ids, how):
     # 選んでいない部品と、先に確かめた（選んだ）部品の新しい位置に、重ならずに置けるか
     placed = {"cols": panel["cols"], "rows": panel["rows"]}
     placed["widgets"] = [wd for wd in panel["widgets"] if wd["id"] not in rects]
-    for x, y, w, h in rects.values():
-        if not core.can_place(placed, x, y, w, h):
+    types = {w["id"]: w["type"] for w in group}
+    for wid, (x, y, w, h) in rects.items():
+        if not core.can_place(placed, x, y, w, h, type_=types[wid]):
             return {}, "そろえると、範囲からはみ出すか、ほかの部品と重なります"
-        placed["widgets"].append({"x": x, "y": y, "w": w, "h": h})
+        placed["widgets"].append({"x": x, "y": y, "w": w, "h": h, "type": types[wid]})
     return {wid: tuple(r) for wid, r in rects.items()}, None
 
 
@@ -409,7 +414,9 @@ def paste_widgets(doc, panel, clip):
     cands += [(x, y) for y in range(panel["rows"]) for x in range(panel["cols"])]
     for x, y in cands:
         rects = [(w["x"] - left + x, w["y"] - top + y, w["w"], w["h"]) for w in group]
-        if all(core.can_place(panel, *r) for r in rects):
+        if all(
+            core.can_place(panel, *r, type_=w["type"]) for r, w in zip(rects, group, strict=True)
+        ):
             break
     else:
         return None

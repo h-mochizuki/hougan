@@ -1240,6 +1240,27 @@ def test_widget_type_draws_itself_on_the_grid(editor, rule_type, tmp_path, capsy
     assert "demo.rule の draw で描けません" in capsys.readouterr().err
 
 
+def test_overlap_widgets_are_drawn_underneath(editor, tmp_path):
+    """重なってよい部品（帳票の枠など）は、後から置いても下に描き、クリックでは中の部品を選ぶ"""
+    ui, h = editor
+    widget_types.register(WidgetType("demo.frame", "枠", "試しの分類", (2, 2), overlap=True))
+    try:
+        doc = core.new_doc()
+        doc["panel"]["widgets"] += [
+            {"id": "t", "type": "label", "text": "t", "x": 1, "y": 1, "w": 2, "h": 1},
+            {"id": "f", "type": "demo.frame", "text": "", "x": 0, "y": 0, "w": 5, "h": 3},
+        ]
+        core.save(tmp_path / "m.json", doc)
+        h.load_path(ui, str(tmp_path / "m.json"))
+        assert drawn_ids(ui) == ["f", "t"]  # 枠が下
+        click(ui, h, 1, 1)
+        assert h.state.selection == ["t"]
+        click(ui, h, 4, 2)
+        assert h.state.selection == ["f"]
+    finally:
+        widget_types.unregister("demo.frame")
+
+
 def test_widget_props_dialog(editor, alerts, modal, stamp_type, tmp_path, monkeypatch):
     """アプリが足した部品の種類の設定の項目を、宣言から作った欄で書く"""
     ui, h = editor

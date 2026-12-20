@@ -326,3 +326,55 @@ def test_widgets_from_text_reads_copied_widgets():
 )
 def test_widgets_from_text_rejects_what_is_not_a_widget(text):
     assert model.widgets_from_text(text) is None
+
+
+# ---------------------------------------------------------------- 重なってよい部品
+@pytest.fixture
+def frame_type():
+    """重なってよい部品の種類 demo.frame（帳票の枠のようなもの）"""
+    from hougan import widget_types
+    from hougan.widget_types import WidgetType
+
+    widget_types.register(WidgetType("demo.frame", "枠", "試しの分類", (2, 2), overlap=True))
+    yield
+    widget_types.unregister("demo.frame")
+
+
+def frame_doc():
+    """枠（0,0 から 6×4）の中にラベル、外にボタン"""
+    return doc_with(("demo.frame", 0, 0, 6, 4), ("label", 1, 1, 3, 1), ("button", 7, 0, 2, 1))
+
+
+def test_overlap_widgets_may_overlap_others(frame_type):
+    doc = frame_doc()
+    assert core.validate(doc) == []
+    p = doc["panel"]
+    assert core.can_place(p, 1, 2, 3, 1, type_="label")  # 枠の中に置ける
+    assert core.can_place(p, 6, 0, 2, 2, type_="demo.frame")  # 枠はボタンにも重ねられる
+    assert not core.can_place(p, 2, 1, 3, 1, type_="label")  # 枠でない部品どうしは重なれない
+    p["widgets"].append(core.make_widget(doc, "label", 2, 1, 3, 1))
+    assert core.validate(doc)[-1] == "'label2' が他の部品と重なっています"
+
+
+def test_hit_prefers_widgets_that_cannot_overlap(frame_type):
+    p = frame_doc()["panel"]
+    assert model.hit(p, 2, 1)["type"] == "label"  # 枠を後から置いても、中の部品を先に
+    assert model.hit(p, 0, 3)["type"] == "demo.frame"  # 中で何も無いマスなら枠
+    p["widgets"].reverse()
+    assert model.hit(p, 2, 1)["type"] == "label"
+
+
+def test_ghost_move_group_align_and_paste_with_overlap(frame_type):
+    doc = frame_doc()
+    p = doc["panel"]
+    assert model.ghost(p, {"mode": "new", "x0": 1, "y0": 2}, 3, 2, "label")[4]  # 枠の中に新しく
+    assert model.ghost(p, {"mode": "move", "id": "frame1", "ox": 0, "oy": 0}, 3, 0)[4]
+    assert not model.ghost(p, {"mode": "move", "id": "label1", "ox": 0, "oy": 0}, 7, 0)[4]
+    _, _, ok = model.move_group(p, ["label1"], 0, 1)
+    assert ok  # 枠の中で動かせる
+    _, _, ok = model.move_group(p, ["frame1"], 1, 0)
+    assert ok  # 枠は、中の部品をそのままにして動かせる
+    rects, problem = model.align(p, ["frame1", "button1"], "top")
+    assert problem is None and rects["button1"][1] == 0
+    pasted = model.paste_widgets(doc, p, model.copy_widgets(p, ["frame1"]))
+    assert (pasted[0]["x"], pasted[0]["y"]) == (0, 0)  # 元の位置に重ねて貼れる
