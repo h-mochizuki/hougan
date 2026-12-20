@@ -140,6 +140,8 @@ def test_registered_type_shows_up_in_core_tables(extra_type):
         (WidgetType("video", "動画", "試しの分類", (1, 1), extra_events=("ended",)), "ended"),
         (WidgetType("video", "動画", "試しの分類", (1, 1), build="video.make"), "モジュール:関数"),
         (WidgetType("video", "動画", "試しの分類", (1, 1), get="video:"), "モジュール:関数"),
+        (WidgetType("video", "動画", "試しの分類", (1, 1), draw="video.draw"), "draw は"),
+        (WidgetType("video", "動画", "試しの分類", (1, 1), look_keys=("color",)), "見え方の項目"),
         (WidgetType("video", "動画", "試しの分類", (1, 1), color="red"), "#rrggbb"),
     ],
 )

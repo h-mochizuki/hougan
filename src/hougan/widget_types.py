@@ -91,6 +91,10 @@ class WidgetType:
         None  # ui.get の関数 "モジュール:関数"。(部品, 変数) で呼ぶ。None なら値を持たない
     )
     set: str | None = None  # ui.set の関数 "モジュール:関数"。(部品, 変数, 値) で呼ぶ
+    # エディタの方眼に部品を描く関数 "モジュール:関数"。(描くときの情報 DrawInfo) で呼ぶ。
+    # 書くと、地の塗りと種類の名前の代わりに、この関数が描く（hougan は薄い枠と選択だけを描く）。
+    # None なら、色の付いた箱と種類の名前
+    draw: str | None = None
     input: bool = False  # 人が値を入れる部品（ui.values() に入る）
     color: str = "#ffffff"  # エディタの方眼での地の色 "#rrggbb"
     show_text: bool = False  # エディタの方眼に、種類の名前でなく文字を出す
@@ -130,7 +134,7 @@ def register(wt):
     w, h = wt.min_size
     if not (isinstance(w, int) and isinstance(h, int) and w >= 1 and h >= 1):
         raise ValueError(f"{wt.type}: 最小の大きさは 1 以上の整数で: {wt.min_size!r}")
-    for field in ("build", "get", "set"):
+    for field in ("build", "get", "set", "draw"):
         ref = getattr(wt, field)
         if ref is not None and not FUNC_REF.fullmatch(ref):
             raise ValueError(f'{wt.type}: {field} は "モジュール:関数" の形で: {ref!r}')
@@ -204,7 +208,7 @@ _funcs = {}  # "モジュール:関数" → 読んだ関数
 
 
 def func(type_name, field):
-    """部品の種類の build・get・set の関数（読んで覚えておく）。書いていなければ None"""
+    """部品の種類の build・get・set・draw の関数（読んで覚えておく）。書いていなければ None"""
     ref = getattr(_types[type_name], field)
     if ref is None:
         return None

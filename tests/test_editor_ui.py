@@ -1175,6 +1175,70 @@ def stamp_type():
     widget_types.unregister("demo.stamp")
 
 
+@pytest.fixture
+def rule_type(monkeypatch):
+    """方眼に自分で描く部品の種類 demo.rule（真ん中に横線）。描いた DrawInfo を calls に入れる"""
+    calls = []
+
+    def draw(d):
+        calls.append(d)
+        if d.prop("color") == "#ff0000":
+            raise RuntimeError("描けない色")
+        y = (d.y0 + d.y1) / 2
+        d.cv.line(d.x0, y, d.x1, y, color=d.prop("color"), width=2, tag="rule")
+
+    monkeypatch.setitem(widget_types._funcs, "demo_draw:rule", draw)  # 読んだことにする
+    widget_types.register(
+        WidgetType(
+            "demo.rule", "横線", "試しの分類", (1, 1), draw="demo_draw:rule",
+            props=(Prop("color", "color", "#000000", "色"),),
+        )
+    )  # fmt: skip
+    yield calls
+    widget_types.unregister("demo.rule")
+
+
+def test_widget_type_draws_itself_on_the_grid(editor, rule_type, tmp_path, capsys):
+    """宣言に draw があれば、地の塗りと種類の名前の代わりに、その関数が描く"""
+    ui, h = editor
+    doc = core.new_doc()
+    doc["panel"]["widgets"] += [
+        {"id": "r", "type": "demo.rule", "text": "", "x": 1, "y": 2, "w": 4, "h": 1},
+        {"id": "b", "type": "button", "text": "b", "x": 6, "y": 2, "w": 2, "h": 1},
+    ]
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    cv = grid_of(ui).canvas("grid")
+    s = editor_draw.cell_px(ui, h.state.doc)
+    d = rule_type[-1]
+    assert (d.wd["id"], d.x0, d.y0, d.x1, d.y1, d.cell, d.selected) == (
+        "r",
+        s,
+        2 * s,
+        5 * s,
+        3 * s,
+        s,
+        False,
+    )
+    assert len(cv.items("rule")) == 1
+    assert drawn_ids(ui) == ["r", "b"]  # 占めるマスの枠（選ぶ・数える目印）は hougan が描く
+    outline = cv.items("r")[0]
+    assert cv.style(outline)["fill"] == "" and cv.style(outline)["color"] == editor_draw.APP_OUTLINE
+    texts = [cv.style(i).get("text") for i in cv.items() if cv.kind(i) == "text"]
+    assert not any("横線" in t or "[r]" in t for t in texts)  # 種類の名前・id は出さない
+    click(ui, h, 2, 2)
+    assert rule_type[-1].selected
+    texts = [cv.style(i).get("text") for i in cv.items() if cv.kind(i) == "text"]
+    assert "[r]" in texts  # 選んだときだけ id を出す
+    assert cv.items("handle")  # 大きさを変える■
+
+    h.state.widget()["props"] = {"color": "#ff0000"}  # 描く関数がエラーになる
+    editor_draw.draw(ui, cv, h.state)
+    texts = [cv.style(i).get("text") or "" for i in cv.items() if cv.kind(i) == "text"]
+    assert any(t.startswith("横線\n[r]") for t in texts)  # 色の付いた箱で描き直す
+    assert "demo.rule の draw で描けません" in capsys.readouterr().err
+
+
 def test_widget_props_dialog(editor, alerts, modal, stamp_type, tmp_path, monkeypatch):
     """アプリが足した部品の種類の設定の項目を、宣言から作った欄で書く"""
     ui, h = editor
