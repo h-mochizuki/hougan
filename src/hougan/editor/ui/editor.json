@@ -40,13 +40,14 @@
         "file": "editor_palette.json"
       },
       {
-        "id": "grid",
-        "type": "canvas",
-        "text": "#777777",
+        "id": "grid_box",
+        "type": "panel",
+        "text": "",
         "x": 5,
         "y": 1,
         "w": 28,
-        "h": 29
+        "h": 29,
+        "file": "editor_grid.json"
       },
       {
         "id": "status",
@@ -357,68 +358,5 @@
       ]
     }
   ],
-  "popups": {
-    "grid_menu": [
-      {
-        "id": "grow_col",
-        "label": "この列を伸ばす",
-        "check": true
-      },
-      {
-        "id": "grow_row",
-        "label": "この行を伸ばす",
-        "check": true
-      },
-      "-",
-      {
-        "label": "整列",
-        "items": [
-          {
-            "id": "popup_align_left",
-            "label": "左端をそろえる"
-          },
-          {
-            "id": "popup_align_right",
-            "label": "右端をそろえる"
-          },
-          {
-            "id": "popup_align_hcenter",
-            "label": "左右の中央をそろえる"
-          },
-          "-",
-          {
-            "id": "popup_align_top",
-            "label": "上端をそろえる"
-          },
-          {
-            "id": "popup_align_bottom",
-            "label": "下端をそろえる"
-          },
-          {
-            "id": "popup_align_vcenter",
-            "label": "上下の中央をそろえる"
-          },
-          "-",
-          {
-            "id": "popup_align_width",
-            "label": "幅をそろえる（最初に選んだ部品に合わせる）"
-          },
-          {
-            "id": "popup_align_height",
-            "label": "高さをそろえる（最初に選んだ部品に合わせる）"
-          },
-          "-",
-          {
-            "id": "popup_align_hspace",
-            "label": "横に等間隔に並べる"
-          },
-          {
-            "id": "popup_align_vspace",
-            "label": "縦に等間隔に並べる"
-          }
-        ]
-      }
-    ]
-  },
   "confirm_close": false
 }

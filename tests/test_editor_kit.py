@@ -133,3 +133,33 @@ def test_catalog_with_an_app_type(app, tmp_path):
             ui.close()
     finally:
         widget_types.unregister("demo.box")
+
+
+def test_app_editor_places_a_widget_on_its_grid(app, tmp_path):
+    """アプリの画面に方眼のパーツを好きな id で置けば、部品の一覧で選んで方眼に置ける"""
+    doc = core.new_doc(cols=30, rows=22)
+    doc["panel"]["widgets"] += [
+        w("left", "panel", 0, 0, 5, 20, file=kit.PARTS["palette"]),
+        w("sheet", "panel", 5, 0, 25, 20, file=kit.PARTS["grid"]),
+    ]
+    core.save(tmp_path / "e.json", doc)
+    (tmp_path / "e_handlers.py").write_text(textwrap.dedent(HANDLERS), encoding="utf-8")
+    assert screen.layout_problems(str(tmp_path / "e.json")) == []
+    ui = embed.frame(app, str(tmp_path / "e.json"))
+    try:
+        palette, grid = kit.part(ui, "palette"), kit.part(ui, "grid")
+        palette.tree("palette").select(["文字", "ラベル"])
+        palette.call("on_palette")
+        cv = grid.canvas("grid")
+        s = core.scaled_cell(kit.state_of(ui).doc["cell"], grid.scale)
+        cv.mouse = (s // 2, s // 2)
+        cv.shift = cv.ctrl = False
+        grid.call("on_grid")
+        grid.call("on_grid_release")
+        state = kit.state_of(ui)
+        assert [wd["type"] for wd in core.all_widgets(state.doc["panel"])] == ["label"]
+        assert state.tool is None and palette.get("palette") == "▶ 選択・移動"
+        state.dirty = False
+        kit.refresh(ui)
+    finally:
+        ui.close()

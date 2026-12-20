@@ -14,6 +14,7 @@ from hougan.editor.ui import editor_draw
 # このファイルの名前で見つける（アプリが自分の画面に、好きな id で置ける。
 # 置いていないパーツは使わない）
 PART_FILES = {
+    "grid": "editor_grid.json",
     "palette": "editor_palette.json",
     "props": "editor_props.json",
     "columns": "editor_columns.json",
@@ -94,8 +95,9 @@ def refresh(ui):
 
 def redraw(ui):
     state = ui.edit_state
-    if has(ui, "grid"):  # 方眼を置いていない画面もある
-        editor_draw.draw(ui, ui.canvas("grid"), state)
+    grid = part(ui, "grid")
+    if grid is not None:  # 方眼を置いていない画面もある
+        editor_draw.draw(grid, grid.canvas("grid"), state)
 
 
 def say(ui, text):

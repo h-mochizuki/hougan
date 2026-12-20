@@ -1,0 +1,88 @@
+{
+  "title": "真ん中: 方眼",
+  "cell": 28,
+  "panel": {
+    "cols": 4,
+    "rows": 4,
+    "widgets": [
+      {
+        "id": "grid",
+        "type": "canvas",
+        "text": "#777777",
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    ],
+    "grow_cols": [
+      3
+    ],
+    "grow_rows": [
+      3
+    ]
+  },
+  "popups": {
+    "grid_menu": [
+      {
+        "id": "grow_col",
+        "label": "この列を伸ばす",
+        "check": true
+      },
+      {
+        "id": "grow_row",
+        "label": "この行を伸ばす",
+        "check": true
+      },
+      "-",
+      {
+        "label": "整列",
+        "items": [
+          {
+            "id": "popup_align_left",
+            "label": "左端をそろえる"
+          },
+          {
+            "id": "popup_align_right",
+            "label": "右端をそろえる"
+          },
+          {
+            "id": "popup_align_hcenter",
+            "label": "左右の中央をそろえる"
+          },
+          "-",
+          {
+            "id": "popup_align_top",
+            "label": "上端をそろえる"
+          },
+          {
+            "id": "popup_align_bottom",
+            "label": "下端をそろえる"
+          },
+          {
+            "id": "popup_align_vcenter",
+            "label": "上下の中央をそろえる"
+          },
+          "-",
+          {
+            "id": "popup_align_width",
+            "label": "幅をそろえる（最初に選んだ部品に合わせる）"
+          },
+          {
+            "id": "popup_align_height",
+            "label": "高さをそろえる（最初に選んだ部品に合わせる）"
+          },
+          "-",
+          {
+            "id": "popup_align_hspace",
+            "label": "横に等間隔に並べる"
+          },
+          {
+            "id": "popup_align_vspace",
+            "label": "縦に等間隔に並べる"
+          }
+        ]
+      }
+    ]
+  }
+}

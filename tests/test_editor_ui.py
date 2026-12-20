@@ -7,6 +7,8 @@ import pytest
 
 from hougan import core, menu, screen, widget_types, widgets
 from hougan import ui as ui_module
+from hougan.editor import model
+from hougan.editor.ui import editor_draw
 from hougan.ui import UI
 from hougan.widget_types import Prop, WidgetType
 
@@ -15,7 +17,14 @@ LAYOUT = str(
 )
 
 
-PARTS = ["editor_palette", "editor_props", "editor_columns", "editor_inner", "editor_panel"]
+PARTS = [
+    "editor_grid",
+    "editor_palette",
+    "editor_props",
+    "editor_columns",
+    "editor_inner",
+    "editor_panel",
+]
 
 
 @pytest.mark.parametrize("name", ["editor", "menu_dialog", "check_dialog", "props_dialog", *PARTS])
@@ -56,6 +65,11 @@ def test_palette_shows_a_type_added_by_an_app(root, monkeypatch):
         assert h.state.tool == "demo.stamp" and "はんこ: 最小 2×2" in ui.get("status")
     finally:
         widget_types.unregister("demo.stamp")
+
+
+def grid_of(ui):
+    """方眼のパーツ（editor_grid.json）の ui"""
+    return part_of(ui, "grid")
 
 
 def part_of(ui, wid):
@@ -145,15 +159,15 @@ def open_sample(ui, h, tmp_path, monkeypatch):
 
 def click(ui, h, cx, cy, shift=False, double=False):
     """方眼のマス (cx, cy) の真ん中をクリックする"""
-    cv = ui.canvas("grid")
-    s = h.editor_draw.cell_px(ui, h.state.doc)
+    cv = grid_of(ui).canvas("grid")
+    s = editor_draw.cell_px(ui, h.state.doc)
     cv.mouse = (cx * s + s // 2, cy * s + s // 2)
     cv.shift, cv.ctrl = shift, False
-    (h.on_grid_double if double else h.on_grid)(ui)
+    grid_of(ui).call("on_grid_double" if double else "on_grid")
 
 
 def drawn_ids(ui):
-    cv = ui.canvas("grid")
+    cv = grid_of(ui).canvas("grid")
     return [t for i in cv.items("widget") for t in cv.tags_of(i) if t != "widget"]
 
 
@@ -177,12 +191,12 @@ def test_click_selects_and_fills_the_side_panel(editor, tmp_path, monkeypatch):
         value(ui, "prop_text"),
         value(ui, "prop_w"),
     ) == ("ok", "OK", "3")
-    assert len(ui.canvas("grid").items("handle")) == 1  # 右下のつまみ
+    assert len(grid_of(ui).canvas("grid").items("handle")) == 1  # 右下のつまみ
     click(ui, h, 9, 3, shift=True)  # Shift で足す
     assert h.state.selection == ["ok", "tbl"]
     assert value(ui, "prop_id") == ""  # 2 つ選んでいるときは右の欄は空
     assert "2 個を選択中" in ui.get("status")
-    assert ui.canvas("grid").items("handle") == []
+    assert grid_of(ui).canvas("grid").items("handle") == []
     click(ui, h, 20, 10)  # 空いた所: 選択を外す
     assert h.state.selection == []
 
@@ -225,24 +239,24 @@ def test_enter_button_needs_a_panel(editor, tmp_path, monkeypatch):
 
 def drag(ui, h, start, end, shift=False, handle=False):
     """方眼をマス start から end までドラッグする（handle: 選んでいる部品の右下のつまみから）"""
-    cv = ui.canvas("grid")
-    s = h.editor_draw.cell_px(ui, h.state.doc)
+    cv = grid_of(ui).canvas("grid")
+    s = editor_draw.cell_px(ui, h.state.doc)
     cv.shift, cv.ctrl = shift, False
     if handle:
         wd = h.state.widget()
         cv.mouse = ((wd["x"] + wd["w"]) * s - 2, (wd["y"] + wd["h"]) * s - 2)
     else:
         cv.mouse = (start[0] * s + s // 2, start[1] * s + s // 2)
-    h.on_grid(ui)
+    grid_of(ui).call("on_grid")
     cv.mouse = (end[0] * s + s // 2, end[1] * s + s // 2)
-    h.on_grid_drag(ui)
+    grid_of(ui).call("on_grid_drag")
     ghosts = [cv.style(i) for i in cv.items("ghost")]
-    h.on_grid_release(ui)
+    grid_of(ui).call("on_grid_release")
     return ghosts
 
 
 def rect_of(h, wid):
-    wd = h.model.find(h.state.panel(), wid)
+    wd = model.find(h.state.panel(), wid)
     return wd["x"], wd["y"], wd["w"], wd["h"]
 
 
@@ -257,7 +271,7 @@ def test_place_a_widget_by_dragging(editor, tmp_path, monkeypatch):
     assert "button1 を置きました" in ui.get("status")
     assert value(ui, "palette") == "▶ 選択・移動" and h.state.tool is None  # 選択・移動に戻る
     assert ui.root.title().endswith(" *")  # 変えた印
-    assert ui.canvas("grid").items("ghost") == []  # 離したら枠は消える
+    assert grid_of(ui).canvas("grid").items("ghost") == []  # 離したら枠は消える
 
 
 def test_cannot_place_over_another_widget(editor, tmp_path, monkeypatch):
@@ -290,7 +304,7 @@ def test_band_selects_and_group_moves(editor, tmp_path, monkeypatch):
     assert "2 個を選択中" in ui.get("status")
     drag(ui, h, (9, 0), (9, 2))  # 選んだ部品をまとめて 2 マス下へ
     assert rect_of(h, "ok")[1] == 2 and rect_of(h, "tbl")[1] == 4
-    h.nudge(ui, 1, 0)  # 矢印キー
+    grid_of(ui).call("nudge", 1, 0)  # 矢印キー
     assert rect_of(h, "ok")[0] == 9 and rect_of(h, "tbl")[0] == 9
     assert not h.state.move_selected(0, -10)  # はみ出すなら動かさない
     h.on_delete(ui)
@@ -410,10 +424,10 @@ def test_apply_props(editor, alerts, tmp_path, monkeypatch):
     put(ui, "prop_y", "8")
     put(ui, "prop_tip", "押すと決まる")
     ui.part("props").call("on_prop_y")  # 入力欄で Enter
-    wd = h.model.find(h.state.panel(), "ok")
+    wd = model.find(h.state.panel(), "ok")
     assert (wd["text"], wd["y"], wd["tip"]) == ("決定", 8, "押すと決まる")
     h.on_undo(ui)
-    assert h.model.find(h.state.panel(), "ok")["y"] == 0
+    assert model.find(h.state.panel(), "ok")["y"] == 0
     for field, value, problem in [
         ("prop_x", "a", "整数で入力"),
         ("prop_id", "1abc", "id は英数字と _ だけ"),
@@ -424,7 +438,7 @@ def test_apply_props(editor, alerts, tmp_path, monkeypatch):
         put(ui, field, value)
         ui.part("props").call("on_btn_apply")
         assert problem in alerts[-1]
-    assert h.model.find(h.state.panel(), "ok")["w"] == 3  # 変わっていない
+    assert model.find(h.state.panel(), "ok")["w"] == 3  # 変わっていない
 
 
 def test_rename_rewrites_handlers(editor, alerts, tmp_path, monkeypatch):
@@ -448,7 +462,7 @@ def test_table_column_cells_apply_at_once(editor, alerts, tmp_path, monkeypatch)
     part_of(ui, "columns").set_cell("columns", 1, 1, "3")
     part_of(ui, "columns").set_cell("columns", 1, 2, "中央")
     ui.part("columns_box").call("on_columns_edit")
-    wd = h.model.find(h.state.panel(), "tbl")
+    wd = model.find(h.state.panel(), "tbl")
     assert wd["columns"] == [
         {"title": "a", "width": 2, "align": "right"},
         {"title": "b", "width": 3, "align": "center"},
@@ -480,9 +494,9 @@ def test_align_of_label(editor, tmp_path, monkeypatch):
     assert part_of(ui, "prop_align").is_enabled("prop_align") and value(ui, "prop_align") == "左"
     put(ui, "prop_align", "右")
     ui.part("props").call("on_prop_align")
-    assert h.model.find(h.state.panel(), "label1")["align"] == "right"
+    assert model.find(h.state.panel(), "label1")["align"] == "right"
     h.on_undo(ui)
-    assert "align" not in h.model.find(h.state.panel(), "label1")
+    assert "align" not in model.find(h.state.panel(), "label1")
     assert value(ui, "prop_align") == "左"
 
 
@@ -517,32 +531,32 @@ def test_split_embed_and_inline_part(editor, alerts, tmp_path, monkeypatch):
     monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "parts" / "box.json"))
     (tmp_path / "parts").mkdir()
     h.on_split_part(ui)
-    box = h.model.find(h.state.panel(), "box")
+    box = model.find(h.state.panel(), "box")
     assert box["file"] == "parts/box.json" and "panel" not in box
     part = core.load(tmp_path / "parts" / "box.json")
     assert [w["id"] for w in part["panel"]["widgets"]] == ["inner"]
     assert "box.json に分けました" in ui.get("status")
     assert ui.is_enabled("inline_part") and not ui.is_enabled("split_part")
-    cv = ui.canvas("grid")  # 分けたファイルの中身（ボタン inner）を、灰色で描く
+    cv = grid_of(ui).canvas("grid")  # 分けたファイルの中身（ボタン inner）を、灰色で描く
     assert [cv.style(i).get("text") for i in cv.items("part_preview") if cv.kind(i) == "text"] == [
         "中"
     ]
-    assert any("→ parts/box.json" in ui.canvas("grid").style(i).get("text", "")
-               for i in ui.canvas("grid").items())  # fmt: skip
+    assert any("→ parts/box.json" in grid_of(ui).canvas("grid").style(i).get("text", "")
+               for i in grid_of(ui).canvas("grid").items())  # fmt: skip
     opened = []
     monkeypatch.setattr(ui, "open_modal", lambda layout, data=None: opened.append((layout, data)))
     click(ui, h, 0, 0, double=True)  # ダブルクリックで、そのファイルをモーダルのエディタで開く
     assert opened == [("editor.json", {"path": str(tmp_path / "parts" / "box.json")})]
     assert "box.json の編集を終えました" in ui.get("status")
     h.on_inline_part(ui)
-    box = h.model.find(h.state.panel(), "box")
+    box = model.find(h.state.panel(), "box")
     assert "file" not in box and box["panel"]["widgets"][0]["id"] == "inner"
     monkeypatch.setattr(ui, "confirm", lambda *a, **k: True)
     monkeypatch.setattr(ui, "ask_open_file", lambda *a, **k: str(tmp_path / "parts" / "box.json"))
     h.on_embed_part(ui)
-    assert h.model.find(h.state.panel(), "box")["file"] == "parts/box.json"
+    assert model.find(h.state.panel(), "box")["file"] == "parts/box.json"
     h.on_undo(ui)
-    assert "file" not in h.model.find(h.state.panel(), "box")
+    assert "file" not in model.find(h.state.panel(), "box")
     assert alerts == []
 
 
@@ -557,7 +571,7 @@ def test_new_part_makes_an_empty_layout_that_fits(editor, alerts, tmp_path, monk
     monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "card.json"))
     h.on_new_part(ui)
     assert "部品 1 個は消えます" in asked[0]
-    box = h.model.find(h.state.panel(), "box")
+    box = model.find(h.state.panel(), "box")
     assert box["file"] == "card.json" and "panel" not in box
     part = core.load(tmp_path / "card.json")
     assert (part["title"], part["panel"]["cols"], part["panel"]["rows"]) == ("枠", 6, 3)
@@ -567,7 +581,7 @@ def test_new_part_makes_an_empty_layout_that_fits(editor, alerts, tmp_path, monk
     assert "空のパーツ card.json（6x3 マス）を作って埋め込みました" in ui.get("status")
     assert h.state.problems() == []  # 大きさの警告も出ない
     h.on_undo(ui)
-    assert "file" not in h.model.find(h.state.panel(), "box")
+    assert "file" not in model.find(h.state.panel(), "box")
     assert alerts == []
 
 
@@ -580,7 +594,7 @@ def test_new_part_keeps_existing_files(editor, alerts, tmp_path, monkeypatch):
     monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "t.json"))
     h.on_new_part(ui)  # 編集中のファイル（もうある）
     assert "t.json はもうあります" in alerts[0]
-    assert "file" not in h.model.find(h.state.panel(), "box")
+    assert "file" not in model.find(h.state.panel(), "box")
     (tmp_path / "card_handlers.py").write_text("def on_x(ui):\n    pass\n", encoding="utf-8")
     monkeypatch.setattr(ui, "ask_save_file", lambda *a, **k: str(tmp_path / "card.json"))
     h.on_new_part(ui)
@@ -640,7 +654,7 @@ def test_split_part_moves_handlers(editor, alerts, tmp_path, monkeypatch):
 
 
 def preview_texts(ui):
-    cv = ui.canvas("grid")
+    cv = grid_of(ui).canvas("grid")
     return [cv.style(i).get("text") for i in cv.items("part_preview") if cv.kind(i) == "text"]
 
 
@@ -659,8 +673,8 @@ def test_inner_of_panel_and_tabs_is_drawn_in_gray(editor, alerts, tmp_path):
     core.save(tmp_path / "tb.json", doc)
     h.load_path(ui, str(tmp_path / "tb.json"))
     assert preview_texts(ui) == ["一"]
-    assert any("▸ A（1/2）" in (ui.canvas("grid").style(i).get("text") or "")
-               for i in ui.canvas("grid").items())  # fmt: skip
+    assert any("▸ A（1/2）" in (grid_of(ui).canvas("grid").style(i).get("text") or "")
+               for i in grid_of(ui).canvas("grid").items())  # fmt: skip
     click(ui, h, 1, 0)
     put(ui, "inner_tab", 2)
     ui.part("inner_box").call("on_inner_tab")
@@ -687,14 +701,14 @@ def test_part_data_is_set_with_json(editor, alerts, tmp_path, monkeypatch):
     h.on_part_data(ui)
     assert alerts[-1] == '{"名前": 値, ...} の形で書いてください'
     h.on_part_data(ui)
-    box = h.model.find(h.state.panel(), "box")
+    box = model.find(h.state.panel(), "box")
     assert box["data"] == {"title": "売上"} and "ui.data で読む" in ui.get("status")
     assert h.state.part_data_text() == '{"title": "売上"}'
     h.on_undo(ui)
-    assert "data" not in h.model.find(h.state.panel(), "box")
+    assert "data" not in model.find(h.state.panel(), "box")
     h.on_redo(ui)
     h.on_inline_part(ui)
-    assert "data" not in h.model.find(h.state.panel(), "box")
+    assert "data" not in model.find(h.state.panel(), "box")
 
 
 def test_fit_part_panel_to_its_file(editor, alerts, tmp_path):
@@ -715,14 +729,14 @@ def test_fit_part_panel_to_its_file(editor, alerts, tmp_path):
     click(ui, h, 1, 1)
     h.on_fit_part(ui)  # 横 6・縦 4 + 見出し 1 だと、ボタン ok に重なる
     assert "6x5 マスにできません" in alerts[-1]
-    h.model.find(h.state.panel(), "ok")["x"] = 10
+    model.find(h.state.panel(), "ok")["x"] = 10
     h.on_fit_part(ui)
-    box = h.model.find(h.state.panel(), "box")
+    box = model.find(h.state.panel(), "box")
     assert (box["w"], box["h"]) == (6, 5) and "6x5 マスにしました" in ui.get("status")
     h.on_fit_part(ui)
     assert "もう中身の大きさ" in ui.get("status")
     h.on_undo(ui)
-    box = h.model.find(h.state.panel(), "box")
+    box = model.find(h.state.panel(), "box")
     assert (box["w"], box["h"]) == (4, 3)
     h.on_redo(ui)
     assert h.state.problems() == []
@@ -748,7 +762,7 @@ def test_apply_inner_and_panel_size(editor, alerts, tmp_path, monkeypatch):
     assert "中の部品が入らなくなります" in alerts[-1]
     put(ui, "inner_cols", "8")
     ui.part("inner_box").call("on_btn_apply_inner")
-    assert h.model.find(h.state.panel(), "box")["panel"]["cols"] == 8
+    assert model.find(h.state.panel(), "box")["panel"]["cols"] == 8
     put(ui, "panel_cols", "30")
     put(ui, "panel_grow_cols", "3,29")
     put(ui, "panel_grow_rows", "x")
@@ -834,7 +848,7 @@ def test_align(editor, tmp_path, monkeypatch):
     click(ui, h, 9, 3, shift=True)
     h.on_align_left(ui)
     assert ui.get("status") == "もうそろっています"
-    h.on_popup_align_right(ui)  # 右クリックメニューからも同じ
+    grid_of(ui).call("on_popup_align_right")  # 右クリックメニューからも同じ
     assert rect_of(h, "ok")[0] == 11  # 右端（14）にそろう
     assert "2 個を「右端をそろえる」でそろえました" in ui.get("status")
     h.on_undo(ui)
@@ -846,7 +860,7 @@ def test_align(editor, tmp_path, monkeypatch):
 def test_tab_order(editor, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
-    cv = ui.canvas("grid")
+    cv = grid_of(ui).canvas("grid")
     assert cv.items("tab_number") == []
     h.on_tab_first(ui)
     assert "Tab キーで止まる部品" in ui.get("status")
@@ -868,28 +882,31 @@ def test_right_click_menu(editor, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
     shown = []
-    monkeypatch.setattr(ui, "popup", shown.append)
-    cv = ui.canvas("grid")
-    s = h.editor_draw.cell_px(ui, h.state.doc)
+    monkeypatch.setattr(grid_of(ui), "popup", shown.append)
+    cv = grid_of(ui).canvas("grid")
+    s = editor_draw.cell_px(ui, h.state.doc)
     cv.mouse = (3 * s + 1, 2 * s + 1)
-    h.on_grid_right(ui)
+    grid_of(ui).call("on_grid_right")
     assert shown == ["grid_menu"]
-    assert not ui.get("grow_col") and not ui.is_enabled("popup_align_left")
-    label = ui.items["grow_col"][1].cget("label"), ui.items["grow_row"][1].cget("label")
+    assert not grid_of(ui).get("grow_col") and not grid_of(ui).is_enabled("popup_align_left")
+    label = (
+        grid_of(ui).items["grow_col"][1].cget("label"),
+        grid_of(ui).items["grow_row"][1].cget("label"),
+    )
     assert label == ("列 3 を伸ばす", "行 2 を伸ばす")
-    ui.set("grow_col", True)
-    h.on_grow_col(ui)  # 列 3 を伸ばす
+    grid_of(ui).set("grow_col", True)
+    grid_of(ui).call("on_grow_col")  # 列 3 を伸ばす
     assert h.state.panel()["grow_cols"] == [3]
     assert "列 3 を伸ばす設定にしました" in ui.get("status")
-    h.on_grid_right(ui)
-    assert ui.get("grow_col")
+    grid_of(ui).call("on_grid_right")
+    assert grid_of(ui).get("grow_col")
     cv.mouse = (100 * s, 1)  # パネルの外: メニューを出さない
-    h.on_grid_right(ui)
+    grid_of(ui).call("on_grid_right")
     assert shown == ["grid_menu", "grid_menu"]
     h.state.select_all()
     cv.mouse = (1, 1)
-    h.on_grid_right(ui)
-    assert ui.is_enabled("popup_align_left")  # 2 つ以上選んでいれば整列できる
+    grid_of(ui).call("on_grid_right")
+    assert grid_of(ui).is_enabled("popup_align_left")  # 2 つ以上選んでいれば整列できる
 
 
 @pytest.fixture
@@ -972,7 +989,7 @@ def test_check_dialog(editor, alerts, modal, tmp_path, monkeypatch):
 
     modal.append(fill)
     ui.part("props").call("on_btn_edit_check")
-    assert h.model.find(h.state.panel(), "entry1")["check"] == {
+    assert model.find(h.state.panel(), "entry1")["check"] == {
         "required": True, "kind": "int", "max": 10,
     }  # fmt: skip
     assert "入力チェックを付けました" in ui.get("status")
@@ -983,7 +1000,7 @@ def test_check_dialog(editor, alerts, modal, tmp_path, monkeypatch):
 
     modal.append(remove)
     ui.part("props").call("on_btn_edit_check")
-    assert "check" not in h.model.find(h.state.panel(), "entry1")
+    assert "check" not in model.find(h.state.panel(), "entry1")
 
 
 def test_check_dialog_hides_rules_the_widget_cannot_use(editor, modal, tmp_path, monkeypatch):
@@ -1017,7 +1034,7 @@ def test_escape_and_ctrl_shift_z(editor, tmp_path, monkeypatch):
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
     click(ui, h, 9, 0)
-    h.clear_selection(ui)  # Esc
+    grid_of(ui).call("clear_selection")  # Esc
     assert h.state.selection == [] and value(ui, "prop_id") == ""
     drag(ui, h, (9, 0), (9, 8))
     h.on_undo(ui)
@@ -1027,7 +1044,7 @@ def test_escape_and_ctrl_shift_z(editor, tmp_path, monkeypatch):
 
 def test_zoom_keys(editor):
     ui, h = editor
-    cv = ui.canvas("grid")
+    cv = grid_of(ui).canvas("grid")
     start = cv.zoom
     h.on_key_ctrl_equal(ui)
     h.on_key_ctrl_numplus(ui)
@@ -1039,14 +1056,14 @@ def test_zoom_keys(editor):
 
 def test_zoom(editor):
     ui, h = editor
-    cv = ui.canvas("grid")
+    cv = grid_of(ui).canvas("grid")
     h.on_zoom_in(ui)
     assert cv.zoom > 1
     assert "表示の倍率" in ui.get("status")
     h.on_zoom_auto(ui)
     assert cv.zoom == 1
     cv.mouse, cv.ctrl, cv.shift, cv.wheel = (10, 10), True, False, -1
-    h.on_grid_wheel(ui)  # Ctrl+ホイールを手前へ: 縮小
+    grid_of(ui).call("on_grid_wheel")  # Ctrl+ホイールを手前へ: 縮小
     assert cv.zoom < 1
 
 
@@ -1067,7 +1084,11 @@ def test_startup_draws_an_empty_grid(root):
     ui, h = build_editor(root)
     h.startup(ui)
     empty = core.new_doc()["panel"]
-    lines = [i for i in ui.canvas("grid").items() if ui.canvas("grid").kind(i) == "line"]
+    lines = [
+        i
+        for i in grid_of(ui).canvas("grid").items()
+        if grid_of(ui).canvas("grid").kind(i) == "line"
+    ]
     assert len(lines) == (empty["cols"] - 1) + (empty["rows"] - 1)
 
 
@@ -1090,10 +1111,10 @@ def test_custom_use_is_set_in_the_editor(editor, alerts, tmp_path, monkeypatch):
     answers = iter(["hg_editor_player:make", '{"controls": true}'])
     monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
     ui.part("props").call("on_btn_custom_use")
-    wd = h.model.find(h.state.panel(), "player")
+    wd = model.find(h.state.panel(), "player")
     assert (wd["use"], wd["options"]) == ("hg_editor_player:make", {"controls": True})
     assert "'player' を hg_editor_player:make で作ります" == ui.get("status")
-    cv = ui.canvas("grid")
+    cv = grid_of(ui).canvas("grid")
     assert any("hg_editor_player:make" in cv.style(i).get("text", "") for i in cv.items())
     h.on_write_handlers(ui)  # 作る関数の知らせ（ended）のひな形を書く
     src = (tmp_path / "m_handlers.py").read_text(encoding="utf-8")
@@ -1101,11 +1122,11 @@ def test_custom_use_is_set_in_the_editor(editor, alerts, tmp_path, monkeypatch):
     assert h.state.problems() == []
     monkeypatch.setattr(ui, "ask_text", lambda *a, **k: "")  # 空にすると外す
     ui.part("props").call("on_btn_custom_use")
-    wd = h.model.find(h.state.panel(), "player")
+    wd = model.find(h.state.panel(), "player")
     assert "use" not in wd and "options" not in wd
     assert "build_player(ui, frame) で作ります" in ui.get("status")
     h.on_undo(ui)
-    assert h.model.find(h.state.panel(), "player")["use"] == "hg_editor_player:make"
+    assert model.find(h.state.panel(), "player")["use"] == "hg_editor_player:make"
     assert alerts == []
 
 
@@ -1189,7 +1210,7 @@ def test_widget_props_dialog(editor, alerts, modal, stamp_type, tmp_path, monkey
 
     modal.append(wrong)
     ui.part("props").call("on_btn_widget_props")
-    wd = h.model.find(h.state.panel(), "s")
+    wd = model.find(h.state.panel(), "s")
     assert wd["props"] == {"font": "ゴシック", "size": 12, "bold": True, "color": "#ff0000"}
     assert ui.get("status") == "'s' の設定を変えました"
 
@@ -1207,9 +1228,9 @@ def test_widget_props_dialog(editor, alerts, modal, stamp_type, tmp_path, monkey
 
     modal.append(back_to_default)
     ui.part("props").call("on_btn_widget_props")
-    assert "props" not in h.model.find(h.state.panel(), "s")  # 既定の値だけなら書かない
+    assert "props" not in model.find(h.state.panel(), "s")  # 既定の値だけなら書かない
     h.on_undo(ui)
-    assert h.model.find(h.state.panel(), "s")["props"]["size"] == 12
+    assert model.find(h.state.panel(), "s")["props"]["size"] == 12
     assert len(alerts) == 4
 
 

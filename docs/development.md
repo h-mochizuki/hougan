@@ -15,12 +15,13 @@ src/hougan/    本体
     model.py       編集の決まりごと（元に戻す・ドラッグ中の枠・入力の検査など。tkinter 不要）
     move_handlers.py  パネルを別のファイルに分けるとき、中の部品の動作を移す（tkinter 不要）
     ui/            hougan で作ったエディタ（hougan edit の標準。画面 editor.json、動作 editor_handlers.py
-                   （方眼のマウスとキー・起動。ほかの動作は editor_side.py・editor_menu_*.py・
+                   （起動とメニュー。方眼のマウスとキーは editor_grid_handlers.py、ほかは editor_side.py・editor_menu_*.py・
                    editor_common.py に分け、editor_handlers.py で import して並べる。分担はその冒頭）、
                    編集の状態 editor_state.py（役割ごとに editor_mouse.py などに分けてある。分担は
                    editor_state.py の冒頭）、方眼を描く editor_draw.py、ダイアログ
-                   menu_dialog・check_dialog）。左の部品の一覧と右の欄は、パネルに埋め込んだ別のファイル
-                   （パーツ）: editor_palette・editor_props・editor_columns・editor_inner・editor_panel。
+                   menu_dialog・check_dialog）。方眼・左の部品の一覧・右の欄は、パネルに埋め込んだ別のファイル
+                   （パーツ）: editor_grid・editor_palette・editor_props・editor_columns・editor_inner・
+                   editor_panel。
                    パーツの handlers は、決める処理（editor_side.py の <パーツの種類>_<名前>）を呼ぶだけ。
                    ui.emit は使わず、editor_common.host でエディタの画面を見つけて直接呼ぶ。アプリが自分のエディタを組むための入口は editor/kit.py。
                    ファイルどうしは hougan.editor.ui.<名前> で読み合う

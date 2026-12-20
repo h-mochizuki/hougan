@@ -7,7 +7,7 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 
 from hougan import menu
 from hougan.editor import model
-from hougan.editor.ui.editor_common import refresh, say
+from hougan.editor.ui.editor_common import part, refresh, say
 
 MENU_EXAMPLE = (
     "例:\nファイル\n  開く... = open [Ctrl+O]\n  -\n  終了 = quit [Ctrl+Q]\n"
@@ -16,11 +16,20 @@ MENU_EXAMPLE = (
 POPUP_EXAMPLE = "例:\nshape_menu\n  塗る = paint\n  手前へ = front\n  -\n  消す = remove"
 
 
+def _zoom_now(ui):
+    """方眼の今の倍率（方眼を置いていなければ 1）"""
+    grid = part(ui, "grid")
+    return grid.canvas("grid").zoom if grid is not None else 1
+
+
 def zoom(ui, factor, x=None, y=None):
     """表示の倍率を factor にする（None で自動）"""
     state = ui.edit_state
     state.zoom = factor
-    cv = ui.canvas("grid")
+    grid = part(ui, "grid")
+    if grid is None:
+        return
+    cv = grid.canvas("grid")
     cv.set_zoom(factor or 1, x, y)
     say(ui, f"表示の倍率: {round(cv.zoom * 100)}%（Ctrl++ / Ctrl+- / Ctrl+0）")
 
@@ -95,11 +104,11 @@ def on_set_cell(ui):
 
 
 def on_zoom_in(ui):
-    zoom(ui, model.next_zoom(ui.canvas("grid").zoom, 1))
+    zoom(ui, model.next_zoom(_zoom_now(ui), 1))
 
 
 def on_zoom_out(ui):
-    zoom(ui, model.next_zoom(ui.canvas("grid").zoom, -1))
+    zoom(ui, model.next_zoom(_zoom_now(ui), -1))
 
 
 def on_key_ctrl_equal(ui):
