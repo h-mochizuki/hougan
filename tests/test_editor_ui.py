@@ -8,6 +8,7 @@ import pytest
 from hougan import core, menu, screen, widget_types, widgets
 from hougan import ui as ui_module
 from hougan.ui import UI
+from hougan.widget_types import Prop, WidgetType
 
 LAYOUT = str(
     Path(__file__).resolve().parent.parent / "src" / "hougan" / "editor" / "ui" / "editor.json"
@@ -17,7 +18,7 @@ LAYOUT = str(
 PARTS = ["editor_palette", "editor_props", "editor_columns", "editor_inner", "editor_panel"]
 
 
-@pytest.mark.parametrize("name", ["editor", "menu_dialog", "check_dialog", *PARTS])
+@pytest.mark.parametrize("name", ["editor", "menu_dialog", "check_dialog", "props_dialog", *PARTS])
 def test_layout_and_handlers_have_no_problem(name):
     path = str(Path(LAYOUT).with_name(name + ".json"))
     doc = core.load(path)
@@ -1132,3 +1133,96 @@ def test_custom_use_problems_in_the_editor(editor, alerts, tmp_path, monkeypatch
     h.on_props_custom_use(ui)
     assert "見つかりません" in ui.get("status")
     assert any("hg_no_such" in p for p in h.state.problems())
+
+
+STAMP = WidgetType(
+    "demo.stamp", "はんこ", "試しの分類", (2, 1),
+    props=(
+        Prop("font", "choice", "明朝", "書体", choices=("明朝", "ゴシック")),
+        Prop("size", "int", 10, "文字の大きさ", tip="ポイント"),
+        Prop("bold", "bool", False, "太字"),
+        Prop("color", "color", "#000000", "色"),
+        Prop("logo", "file", "", "ロゴ"),
+    ),
+)  # fmt: skip
+
+
+@pytest.fixture
+def stamp_type():
+    widget_types.register(STAMP)
+    yield
+    widget_types.unregister("demo.stamp")
+
+
+def test_widget_props_dialog(editor, alerts, modal, stamp_type, tmp_path, monkeypatch):
+    """アプリが足した部品の種類の設定の項目を、宣言から作った欄で書く"""
+    ui, h = editor
+    ui.part("props").call("on_btn_widget_props")
+    assert alerts[-1] == "設定を書く部品を 1 つ選んでください"
+    doc = core.new_doc()
+    doc["panel"]["widgets"] += [
+        {"id": "s", "type": "demo.stamp", "text": "", "x": 0, "y": 0, "w": 2, "h": 1},
+        {"id": "b", "type": "button", "text": "b", "x": 4, "y": 0, "w": 2, "h": 1},
+    ]
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    click(ui, h, 4, 0)
+    ui.part("props").call("on_btn_widget_props")
+    assert alerts[-1].startswith("この部品には、設定の項目がありません")
+    click(ui, h, 0, 0)
+
+    def wrong(dialog, dh):
+        assert dialog.root.title() == "部品の設定（s）"
+        fields = dialog.custom("fields")
+        assert fields.read() == ({}, [])  # 書いていなければ既定の値
+        fields.set("size", "大きい")
+        dh.on_ok(dialog)  # 整数でないので閉じない
+        assert alerts[-1] == "文字の大きさ は整数で書いてください: '大きい'"
+        fields.set("size", "12")
+        fields.set("font", "ゴシック")
+        fields.set("bold", True)
+        fields.set("color", "red")
+        dh.on_ok(dialog)
+        assert alerts[-1] == "color は \"#rrggbb\" の色で書いてください: 'red'"
+        fields.set("color", "#ff0000")
+        dh.on_ok(dialog)
+
+    modal.append(wrong)
+    ui.part("props").call("on_btn_widget_props")
+    wd = h.model.find(h.state.panel(), "s")
+    assert wd["props"] == {"font": "ゴシック", "size": 12, "bold": True, "color": "#ff0000"}
+    assert ui.get("status") == "'s' の設定を変えました"
+
+    def back_to_default(dialog, dh):
+        fields = dialog.custom("fields")
+        assert fields.read()[0] == wd["props"]  # 今の値が入っている
+        for name, value in (
+            ("font", "明朝"),
+            ("size", "10"),
+            ("bold", False),
+            ("color", "#000000"),
+        ):
+            fields.set(name, value)
+        dh.on_ok(dialog)
+
+    modal.append(back_to_default)
+    ui.part("props").call("on_btn_widget_props")
+    assert "props" not in h.model.find(h.state.panel(), "s")  # 既定の値だけなら書かない
+    h.on_undo(ui)
+    assert h.model.find(h.state.panel(), "s")["props"]["size"] == 12
+    assert len(alerts) == 4
+
+
+def test_prop_fields_picks_a_file_relative_to_the_layout(root, tmp_path, monkeypatch):
+    from hougan.editor import prop_fields
+
+    monkeypatch.setattr(
+        prop_fields.filedialog, "askopenfilename", lambda **k: str(tmp_path / "img" / "logo.png")
+    )
+    monkeypatch.setattr(prop_fields.colorchooser, "askcolor", lambda *a, **k: (None, "#00ff00"))
+    frame = tk.Frame(root)
+    fields = prop_fields.PropFields(frame, STAMP.props, {"logo": "old.png"}, str(tmp_path))
+    assert fields.read()[0] == {"logo": "old.png"}
+    fields.pick(STAMP.props[4])
+    fields.pick(STAMP.props[3])
+    assert fields.read()[0] == {"logo": "img/logo.png", "color": "#00ff00"}

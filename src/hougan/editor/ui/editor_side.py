@@ -5,6 +5,8 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 このファイルには持たず、ui.edit_state から受け取る（このファイルは、どの画面からも共有される）。
 """
 
+import os
+
 import editor_menu_edit  # 互いに import し合うので、モジュールごと
 from editor_common import field, redraw, refresh, say
 from editor_menu_file import save
@@ -87,6 +89,32 @@ def write_handlers(ui, every=False):
     if not state.path and not save(ui):  # ファイル名はレイアウトの保存先で決まる
         return
     say(ui, state.write_stubs(widgets))
+
+
+def on_props_widget_props(ui):
+    """選択中の部品の設定の項目（props）を書くダイアログ（props_dialog.json）を開く"""
+    state = ui.edit_state
+    wd, problem = state.props_target()
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    said = []
+
+    def try_apply(values):
+        problem, message = state.set_props(values)
+        if message:
+            said.append(message)
+        return problem
+
+    base_dir = os.path.dirname(state.path) if state.path else ""
+    data = {
+        "id": wd["id"], "type": wd["type"], "values": dict(wd.get("props", {})),
+        "base_dir": base_dir, "apply": try_apply,
+    }  # fmt: skip
+    if ui.open_modal("props_dialog.json", data=data):
+        refresh(ui)
+        if said:
+            say(ui, said[-1])
 
 
 def on_props_custom_use(ui):

@@ -6,8 +6,8 @@ SettingsMixin にまとめ、EditState が受け継ぐ。
 import json
 import os
 
-from hougan import checks, core, custom_use, menu
-from hougan.editor import model
+from hougan import checks, core, custom_use, menu, widget_types
+from hougan.editor import model, prop_fields
 from hougan.ui import CLOSE_MESSAGE
 
 
@@ -147,6 +147,38 @@ class SettingsMixin:
         _, missing = custom_use.resolve(use)
         note = f"（{missing}）" if missing else ""
         return None, f"'{wd['id']}' を {use} で作ります{note}"
+
+    def props_target(self):
+        """設定の項目（props）を書く部品。(部品, 問題の文) を返す（どちらかは None）"""
+        wd = self.widget()
+        if not wd:
+            return None, "設定を書く部品を 1 つ選んでください"
+        if not prop_fields.props_of(wd["type"]):
+            return None, (
+                "この部品には、設定の項目がありません"
+                "（設定の項目は、アプリが足した部品の種類が宣言します）"
+            )
+        return wd, None
+
+    def set_props(self, values):
+        """選んでいる部品の "props" を values にする（空なら外す）。
+        (問題の文, 下の欄に出す文) を返す（どちらかは None）"""
+        wd, problem = self.props_target()
+        if problem:
+            return problem, None
+        new = {k: v for k, v in wd.items() if k != "props"}
+        if values:
+            new["props"] = dict(values)
+        problems = widget_types.props_problems(new)
+        if problems:
+            return problems[0], None
+        if new == wd:
+            return None, None
+        self.will_change()
+        wd = self.widget()
+        wd.clear()
+        wd.update(new)
+        return None, f"'{wd['id']}' の設定を変えました"
 
     def check_target(self):
         """入力チェックを付ける部品。(部品, 問題の文) を返す（どちらかは None）"""

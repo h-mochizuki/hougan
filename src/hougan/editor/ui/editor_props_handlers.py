@@ -57,5 +57,9 @@ def on_btn_edit_check(ui):
     ui.emit("edit_check")
 
 
+def on_btn_widget_props(ui):
+    ui.emit("widget_props")
+
+
 def on_btn_custom_use(ui):
     ui.emit("custom_use")

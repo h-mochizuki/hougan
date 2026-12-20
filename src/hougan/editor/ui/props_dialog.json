@@ -1,0 +1,43 @@
+{
+  "title": "部品の設定",
+  "cell": 32,
+  "panel": {
+    "cols": 16,
+    "rows": 10,
+    "widgets": [
+      {
+        "id": "fields",
+        "type": "custom",
+        "text": "",
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 8
+      },
+      {
+        "id": "ok",
+        "type": "button",
+        "text": "OK",
+        "x": 8,
+        "y": 9,
+        "w": 4,
+        "h": 1
+      },
+      {
+        "id": "cancel",
+        "type": "button",
+        "text": "キャンセル",
+        "x": 12,
+        "y": 9,
+        "w": 4,
+        "h": 1
+      }
+    ],
+    "grow_cols": [
+      0
+    ],
+    "grow_rows": [
+      0
+    ]
+  }
+}

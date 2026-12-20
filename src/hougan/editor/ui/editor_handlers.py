@@ -106,6 +106,7 @@ from editor_side import (  # noqa: F401  画面の動作（on_<id>）として�
     on_props_delete,
     on_props_duplicate,
     on_props_edit_check,
+    on_props_widget_props,
     on_props_write_handlers,
 )
 from editor_state import START_MESSAGE, EditState
