@@ -3,9 +3,10 @@
 SettingsMixin にまとめ、EditState が受け継ぐ。
 """
 
+import json
 import os
 
-from hougan import checks, core, menu
+from hougan import checks, core, custom_use, menu
 from hougan.editor import model
 from hougan.ui import CLOSE_MESSAGE
 
@@ -103,6 +104,50 @@ class SettingsMixin:
         return "\n".join(problems) if problems else None
 
     # ---- 入力チェック
+    def custom_target(self):
+        """作り方（"use"）を決める自由枠。(部品, 問題の文) を返す（どちらかは None）"""
+        wd = self.widget()
+        if not wd or wd["type"] != "custom":
+            return None, "自由枠を 1 つ選んでください"
+        return wd, None
+
+    def custom_use_texts(self):
+        """選んでいる自由枠の "use" と "options"（JSON の文字。無ければ空）"""
+        wd = self.widget()
+        options = wd.get("options")
+        return wd.get("use", ""), json.dumps(options, ensure_ascii=False) if options else ""
+
+    def set_custom_use(self, use, options_text):
+        """選んでいる自由枠の "use" を use に、"options" を JSON の文字 options_text にする
+        （use が空なら、どちらも外して build_<id> で作る）。
+        (問題の文, 下の欄に出す文) を返す（どちらかは None）"""
+        wd, problem = self.custom_target()
+        if problem:
+            return problem, None
+        new = {k: v for k, v in wd.items() if k not in ("use", "options")}
+        use, options_text = use.strip(), options_text.strip()
+        if use:
+            new["use"] = use
+            if options_text:
+                try:
+                    new["options"] = json.loads(options_text)
+                except json.JSONDecodeError as e:
+                    return f"渡す値を JSON として読めません（{e.msg}、{e.colno} 文字目）", None
+        problems = custom_use.layout_problems(new)
+        if problems:
+            return problems[0], None
+        if new == wd:
+            return None, None
+        self.will_change()
+        wd = self.widget()
+        wd.clear()
+        wd.update(new)
+        if not use:
+            return None, f"'{wd['id']}' は、handlers の build_{wd['id']}(ui, frame) で作ります"
+        _, missing = custom_use.resolve(use)
+        note = f"（{missing}）" if missing else ""
+        return None, f"'{wd['id']}' を {use} で作ります{note}"
+
     def check_target(self):
         """入力チェックを付ける部品。(部品, 問題の文) を返す（どちらかは None）"""
         wd = self.widget()

@@ -11,7 +11,7 @@ import sys
 import tkinter as tk
 from tkinter import messagebox
 
-from hougan import checks, core, errors, menu, tips
+from hougan import checks, core, custom_use, errors, menu, tips
 from hougan.ui import UI
 from hougan.widgets import build_panel
 
@@ -160,6 +160,12 @@ def layout_problems(layout_path, doc=None, handlers=READ_FILE, deep=True):
     if doc is None:
         doc = core.load(layout_path)
     problems = core.validate(doc, layout_path if deep else None)
+    # 自由枠の "use" のモジュールを読めるか（画面と同じフォルダのモジュールも読めるように）
+    make_importable(os.path.dirname(os.path.abspath(layout_path)))
+    for wid, use in custom_use.uses(core.all_widgets(doc["panel"])).items():
+        _, problem = custom_use.resolve(use)
+        if problem:
+            problems.append(f"自由枠 '{wid}' の \"use\": {problem}")
     if handlers is READ_FILE:
         problems += check_handlers_file(core.handlers_path(layout_path), doc)
     else:
@@ -175,9 +181,15 @@ def check_handler_names(names, doc):
     ids = list(types) + sorted(menu_ids - set(types))
     problems = menu.check_key_handlers(names, doc, set(ids))
     part_ids = [wd["id"] for wd in core.all_widgets(doc["panel"]) if core.is_part(wd)]
+    used = custom_use.uses(core.all_widgets(doc["panel"]))  # "use" で作る自由枠 id → use
     for name in sorted(set(names)):
         if any(name.startswith(f"on_{pid}_") for pid in part_ids):
             continue  # パーツの ui.emit("名前") で呼ばれる on_<パネルのid>_<名前>
+        use_problem = _custom_use_name_problem(name, used, ids)
+        if use_problem is not None:
+            if use_problem:
+                problems.append(use_problem)
+            continue
         if name.startswith(menu.HANDLER_PREFIX) and name[len("on_") :] not in ids:
             continue  # on_key_<キー>（check_key_handlers で調べた）
         if name.startswith("build_"):
@@ -223,9 +235,34 @@ def check_handler_names(names, doc):
                 f"（_{event} は {usable} だけ）"
             )
     for wid, t in types.items():
-        if t == "custom" and f"build_{wid}" not in names:
+        if t == "custom" and wid not in used and f"build_{wid}" not in names:
             problems.append(f"自由枠 '{wid}' の中身を作る build_{wid}(ui, frame) がありません")
     return problems
+
+
+def _custom_use_name_problem(name, used, ids):
+    """関数名 name が、"use" で作る自由枠（used: id → use）の build_<id> か on_<id>_<名前> なら、
+    その問題の文（問題が無ければ ""）。そうでなければ None（ほかの決まりで調べる）"""
+    if name[len("on_") :] in ids:
+        return None  # 部品の id そのもの（on_<id>）
+    wid, _ = core.split_handler_name(name, ids)
+    if wid is not None and wid not in used:
+        return None  # ほかの部品の on_<id>_change など（id 'player_btn' の on_player_btn_change）
+    for wid, use in used.items():
+        if name == f"build_{wid}":
+            return f"{name}: 自由枠 '{wid}' は \"use\" の {use} で作るので、呼ばれません"
+        if not name.startswith(f"on_{wid}_"):
+            continue
+        fn, _ = custom_use.resolve(use)
+        if fn is None:
+            return ""  # 読めない（そのことは別に知らせる）ので、知らせの名前は調べない
+        events = custom_use.events_of(fn)
+        ev = name[len(f"on_{wid}_") :]
+        if ev in events:
+            return ""
+        known = "・".join(events) or "無し"
+        return f"{name}: 自由枠 '{wid}' の {use} は {ev} を知らせません（知らせるのは {known}）"
+    return None
 
 
 def set_dpi_aware():

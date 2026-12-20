@@ -89,6 +89,41 @@ def write_handlers(ui, every=False):
     say(ui, state.write_stubs(widgets))
 
 
+def on_props_custom_use(ui):
+    """選択中の自由枠の作り方（"use" と "options"）を書いてもらう"""
+    state = ui.edit_state
+    _, problem = state.custom_target()
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    use, options = state.custom_use_texts()
+    use = ui.ask_text(
+        "自由枠の中身を作る関数を「モジュール:関数」で書いてください\n"
+        "（例: videoplayer.widget:Player）。その関数が (ui, frame, options) で中身を作ります。\n"
+        "空にすると、handlers の build_<id> で作ります。",
+        "自由枠の作り方（use）",
+        use,
+    )
+    if use is None:
+        return
+    if use.strip():
+        options = ui.ask_text(
+            '作る関数に渡す値を JSON で書いてください（例: {"controls": true}）。\n'
+            "空なら渡しません。",
+            "渡す値（options）",
+            options,
+        )
+        if options is None:
+            return
+    problem, message = state.set_custom_use(use, options)
+    if problem:
+        ui.alert(problem, "確認")
+        return
+    refresh(ui)
+    if message:
+        say(ui, message)
+
+
 def on_props_edit_check(ui):
     """選択中の部品の入力チェックを決めるダイアログ（check_dialog.json）を開く"""
     state = ui.edit_state

@@ -17,7 +17,7 @@ import re
 import unicodedata
 from typing import NamedTuple
 
-from . import checks, menu, tips, widget_types
+from . import checks, custom_use, menu, tips, widget_types
 
 # 部品の種類の表は、登録表（widget_types.py）から作るビュー。拡張が後から登録した種類も見える
 # type: (表示名, 最小の横マス, 最小の縦マス, 初期の文字)
@@ -429,6 +429,7 @@ def validate(doc, path=None, _opening=()):
                 errs.extend(part_data_problems(wd))
             if tips.tip_problem(wd):
                 errs.append(tips.tip_problem(wd))
+            errs.extend(custom_use.layout_problems(wd))  # 自由枠の "use" / "options"
             if not fits(p, wd["x"], wd["y"], wd["w"], wd["h"]):
                 errs.append(f"'{wid}' がパネルの外に出ています")
             elif overlaps(p, wd["x"], wd["y"], wd["w"], wd["h"], wd):
@@ -574,10 +575,10 @@ def handlers_path(layout_path):
 
 
 def handler_name(wd):
-    """部品 wd のために handlers に書く関数の名前。自由枠は build_<id>、操作で呼ばれる部品は
-    on_<id>。どちらでもない（書く関数が無い）部品は None"""
+    """部品 wd のために handlers に書く関数の名前。自由枠は build_<id>（"use" で作る自由枠は
+    書かない）、操作で呼ばれる部品は on_<id>。どちらでもない（書く関数が無い）部品は None"""
     if wd["type"] == "custom":
-        return "build_" + wd["id"]
+        return None if "use" in wd else "build_" + wd["id"]
     if wd["type"] in EVENTS or wd["type"] == "menuitem":
         return "on_" + wd["id"]
     return None
@@ -666,6 +667,22 @@ def menu_stub(item):
     return f"def on_{wid}(ui):\n{note}    pass\n"
 
 
+def custom_use_stubs(wd):
+    """ "use" で作る自由枠 wd の、知らせ（作る関数の events）ごとの on_<id>_<名前>(ui) のひな形。
+    [(関数名, ひな形), ...]（関数が読めない・知らせが無ければ空）"""
+    fn, _ = (
+        custom_use.resolve(wd["use"])
+        if custom_use.USE.fullmatch(wd.get("use", ""))
+        else (None, None)
+    )
+    out = []
+    for ev, when in custom_use.events_of(fn).items() if fn else ():
+        name = f"on_{wd['id']}_{ev}"
+        note = comment_lines(f"自由枠（{wd['use']}）: {when}に呼ばれる")
+        out.append((name, f"def {name}(ui):\n{note}    pass\n"))
+    return out
+
+
 def handler_stub(wd):
     """部品 wd 用の on_<id>(ui)（自由枠なら build_<id>(ui, frame)）のひな形（関数1つ分の文字列）"""
     wid, t = wd["id"], wd["type"]
@@ -718,15 +735,18 @@ def add_handler_stubs(path, widgets):
     defined = set(re.findall(r"^def ((?:on|build)_\w+)\s*\(", src, re.MULTILINE))
     added, already = [], []
     for wd in widgets:
-        fname = handler_name(wd)
-        if fname is None:
-            continue
-        if fname in defined:
-            already.append(fname)
-            continue
-        src = src.rstrip("\n") + "\n\n\n" + handler_stub(wd)
-        defined.add(fname)
-        added.append(fname)
+        if wd["type"] == "custom" and "use" in wd:
+            stubs = custom_use_stubs(wd)  # 作る関数が知らせる on_<id>_<名前>
+        else:
+            fname = handler_name(wd)
+            stubs = [(fname, None)] if fname else []
+        for fname, stub in stubs:
+            if fname in defined:
+                already.append(fname)
+                continue
+            src = src.rstrip("\n") + "\n\n\n" + (stub or handler_stub(wd))
+            defined.add(fname)
+            added.append(fname)
     if added:
         with open(path, "w", encoding="utf-8") as f:
             f.write(src)

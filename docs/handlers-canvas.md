@@ -201,6 +201,44 @@ def build_memo(ui, frame):                        # 自由枠 memo の中身を�
 - `ui.focus` は、返したものに `focus_set()` があればそこへ、無ければ枠へカーソルを移す
 - `build_<id>` が無い自由枠や、自由枠でない部品を指す `build_<id>` は、画面を開くときとエディタで保存するときに警告する
 
+### 中身を作る関数を、レイアウトに書く（use）
+
+同じ中身の自由枠をいくつもの画面で使うとき（自分で作った部品を、別のモジュールやパッケージにまとめたときなど）は、
+`build_<id>` を画面ごとに書く代わりに、自由枠に中身を作る関数を書けます。
+
+```json
+{"id": "player", "type": "custom", "x": 0, "y": 0, "w": 12, "h": 8,
+ "use": "videoplayer.widget:Player", "options": {"controls": true}}
+```
+
+```python
+# videoplayer/widget.py（use に書いたモジュール）
+import tkinter as tk
+
+
+class Player:
+    def __init__(self, ui, frame, options):       # (ui, frame, options) で呼ばれる
+        self.ui = ui
+        tk.Label(frame, text="ここに動画").pack(fill="both", expand=True)
+
+    def finished(self):                            # 再生し終わったら
+        self.ui.notify("player", "ended")          # handlers の on_player_ended(ui) を呼ぶ
+
+
+Player.events = {"ended": "最後まで再生したとき"}  # 知らせる名前と、そのタイミング
+```
+
+- `"use"` は `"モジュール:関数"`。その関数が `(ui, frame, options)` で呼ばれ、返したものは `build_<id>` と同じように
+  `ui.custom(id)` で取り出せる（`get()` / `set(値)` も同じ）。`"options"` は、その関数に渡す値（部品ごとに別の写し）
+- モジュールは、画面のファイルと同じフォルダに置くか、Python のパッケージとして入れておく。読めないときは、
+  画面を開くときと「問題を調べる」で、そのことを知らせる
+- 中身から `ui.notify(id, "名前", ...)` を呼ぶと、handlers の `on_<id>_<名前>(ui, ...)` が呼ばれ、その戻り値が返る
+  （無ければ何もしない）。別のスレッドから呼んでもよい（画面の側で後から呼ぶ）
+- 関数（クラス）に `events = {"名前": "タイミング"}` を付けておくと、「問題を調べる」が `on_<id>_<名前>` の
+  打ち間違いを知らせ、エディタの「動作を書く」がそのひな形を書く。
+  そのため、モジュールは重いライブラリを import の時点で読まず、作る関数の中で読むようにする
+- エディタでは、自由枠を選んで「自由枠の作り方（use）...」で書ける。方眼には、自由枠の中に `use` の名前が出る
+
 ## サンプル
 
 | サンプル | 見どころ |

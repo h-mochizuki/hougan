@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+### 追加
+
+- 自由枠に `"use": "モジュール:関数"` と書くと、`build_<id>` の代わりにその関数 `(ui, frame, options)` で中身を作る
+  （`"options"` はその関数に渡す値）。中身からは `ui.notify(id, "名前", ...)` で `on_<id>_<名前>` を呼べる
+  （別のスレッドからでもよい）。関数に `events` を付けると、「問題を調べる」と「動作を書く」がその名前を知る。
+  エディタでは「自由枠の作り方（use）...」で書ける（docs/handlers-canvas.md）
+
 ### その他
 
 - 部品の種類の登録表（widget_types.py）を作り、core の部品の種類の表（WIDGET_TYPES・EVENTS・EXTRA_EVENTS・

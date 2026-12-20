@@ -1,6 +1,7 @@
 """UI の部品の値の読み書き・入力チェック・まとめて読み書き（ValuesMixin）"""
 
 import contextlib
+import threading
 import tkinter as tk
 
 from hougan import checks, errors, tips
@@ -43,6 +44,26 @@ class ValuesMixin:
         if t != "custom":
             raise TypeError(f"ui.custom は自由枠だけで使えます（'{wid}' は {t}）")
         return w if obj is None else obj
+
+    def notify(self, wid, name, *args):
+        """自由枠 wid の中身から、handlers に知らせる。on_<wid>_<name>(ui, *args) を呼び、
+        その戻り値を返す（無ければ何もしない。エラーはダイアログで知らせ、None を返す）。
+        どのスレッドからでも呼べる（画面を作ったスレッドでなければ、画面の側で後から呼び、
+        None を返す）"""
+        t, _, _ = self._item(wid)
+        if t != "custom":
+            raise TypeError(f"ui.notify は自由枠だけで使えます（'{wid}' は {t}）")
+        if threading.current_thread() is not self._thread:
+            self.post(lambda ui, *a: ui.notify(wid, name, *a), *args)
+            return None
+        fn = getattr(self._handlers, f"on_{wid}_{name}", None)
+        if not callable(fn):
+            return None
+        try:
+            return fn(self, *args)
+        except Exception as e:
+            errors.report_error(self.root, f"on_{wid}_{name}", e)
+            return None
 
     def canvas(self, wid):
         """キャンバスの描画の窓口（hougan.widgets.CanvasArea）。cv.line(...) などで描く"""

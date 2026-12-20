@@ -91,6 +91,8 @@ def _draw_widget(cv, s, panel, wd, sel, handle, inner=None):
     label = f"{shown}\n[{wd['id']}]"
     if core.is_part(wd):  # 別のファイルを埋め込むパネル: ファイル名も出す
         label += f"\n→ {wd['file']}"
+    if wd["type"] == "custom" and wd.get("use"):  # 中身を作る関数を書いた自由枠: その名前も出す
+        label += f"\n{wd['use']}"
     if wd["type"] == "tabs" and inner is not None:  # どのタブの中身を描いているか
         titles = [t["title"] for t in wd.get("tabs", [])]
         n = next((i for i, t in enumerate(wd["tabs"]) if t["panel"] is inner), 0)

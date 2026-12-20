@@ -1030,3 +1030,67 @@ def test_startup_draws_an_empty_grid(root):
     empty = core.new_doc()["panel"]
     lines = [i for i in ui.canvas("grid").items() if ui.canvas("grid").kind(i) == "line"]
     assert len(lines) == (empty["cols"] - 1) + (empty["rows"] - 1)
+
+
+def test_custom_use_is_set_in_the_editor(editor, alerts, tmp_path, monkeypatch):
+    """自由枠の作り方（"use" と "options"）を決め、方眼に出し、知らせのひな形を書く"""
+    ui, h = editor
+    (tmp_path / "hg_editor_player.py").write_text(
+        "def make(ui, frame, options):\n    return None\n\n\n"
+        'make.events = {"ended": "最後まで再生したとき"}\n',
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    doc = core.new_doc()
+    doc["panel"]["widgets"].append(
+        {"id": "player", "type": "custom", "text": "", "x": 0, "y": 0, "w": 6, "h": 3}
+    )
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    click(ui, h, 0, 0)
+    answers = iter(["hg_editor_player:make", '{"controls": true}'])
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
+    h.on_props_custom_use(ui)
+    wd = h.model.find(h.state.panel(), "player")
+    assert (wd["use"], wd["options"]) == ("hg_editor_player:make", {"controls": True})
+    assert "'player' を hg_editor_player:make で作ります" == ui.get("status")
+    cv = ui.canvas("grid")
+    assert any("hg_editor_player:make" in cv.style(i).get("text", "") for i in cv.items())
+    h.on_write_handlers(ui)  # 作る関数の知らせ（ended）のひな形を書く
+    src = (tmp_path / "m_handlers.py").read_text(encoding="utf-8")
+    assert "def on_player_ended(ui):" in src and "def build_player" not in src
+    assert h.state.problems() == []
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: "")  # 空にすると外す
+    h.on_props_custom_use(ui)
+    wd = h.model.find(h.state.panel(), "player")
+    assert "use" not in wd and "options" not in wd
+    assert "build_player(ui, frame) で作ります" in ui.get("status")
+    h.on_undo(ui)
+    assert h.model.find(h.state.panel(), "player")["use"] == "hg_editor_player:make"
+    assert alerts == []
+
+
+def test_custom_use_problems_in_the_editor(editor, alerts, tmp_path, monkeypatch):
+    ui, h = editor
+    open_sample(ui, h, tmp_path, monkeypatch)
+    click(ui, h, 9, 0)  # ボタン
+    h.on_props_custom_use(ui)
+    assert alerts == ["自由枠を 1 つ選んでください"]
+    doc = core.new_doc()
+    doc["panel"]["widgets"].append(
+        {"id": "player", "type": "custom", "text": "", "x": 0, "y": 0, "w": 6, "h": 3}
+    )
+    core.save(tmp_path / "m.json", doc)
+    h.load_path(ui, str(tmp_path / "m.json"))
+    click(ui, h, 0, 0)
+    answers = iter(["hg_no_such:make", "{not json"])
+    monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
+    h.on_props_custom_use(ui)
+    assert alerts[-1].startswith("渡す値を JSON として読めません")
+    answers = iter(["no colon", ""])
+    h.on_props_custom_use(ui)
+    assert '"モジュール:関数" の形' in alerts[-1]
+    answers = iter(["hg_no_such:make", ""])  # 読めないモジュールでも決められる（後で書くかも）
+    h.on_props_custom_use(ui)
+    assert "見つかりません" in ui.get("status")
+    assert any("hg_no_such" in p for p in h.state.problems())

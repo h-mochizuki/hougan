@@ -107,6 +107,7 @@ class UI(ValuesMixin, StateMixin, KeysMixin, TimersMixin, PartsMixin):
         self._closed = False
         self._closing = False
         self._posted = queue.Queue()  # 別スレッドからの依頼: (関数, 引数)
+        self._thread = threading.current_thread()  # 画面を作ったスレッド（ui.notify が見る）
         self._poll_id = None
         self._poll()
         root.bind("<Destroy>", self._destroyed, add="+")

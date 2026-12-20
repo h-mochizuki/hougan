@@ -55,3 +55,7 @@ def on_btn_write_handlers(ui):
 
 def on_btn_edit_check(ui):
     ui.emit("edit_check")
+
+
+def on_btn_custom_use(ui):
+    ui.emit("custom_use")

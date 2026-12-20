@@ -102,6 +102,7 @@ from editor_side import (  # noqa: F401  画面の動作（on_<id>）として�
     on_palette_box_select,
     on_panel_box_apply,
     on_props_apply,
+    on_props_custom_use,
     on_props_delete,
     on_props_duplicate,
     on_props_edit_check,

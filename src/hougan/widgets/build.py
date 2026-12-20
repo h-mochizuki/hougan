@@ -1,10 +1,11 @@
 """レイアウトの部品を、tkinter のウィジェットとして組み立てる"""
 
+import copy
 import os
 import tkinter as tk
 from tkinter import ttk
 
-from hougan import core, errors
+from hougan import core, custom_use, errors
 from hougan.widgets.canvas import CanvasArea
 from hougan.widgets.common import _ANCHORS, PAD, _auto_bar, _right_button
 from hougan.widgets.image import ImageView
@@ -433,13 +434,34 @@ def _make_canvas(b):
 
 
 def _make_custom(b):
-    # 中身は handlers の build_<id>(ui, frame) が作る。ほかの部品がそろってから呼ぶよう、
-    # ここでは覚えておくだけ（screen.open_window が ui._run_builders で呼ぶ）
+    # 中身は handlers の build_<id>(ui, frame) か、"use" に書いた関数 (ui, frame, options) が作る。
+    # ほかの部品がそろってから呼ぶよう、ここでは覚えておくだけ（screen.open_window が
+    # ui._run_builders で呼ぶ）。"use" の関数が読めないことは、画面を開くときに知らせる
     w = tk.Frame(b.parent)
-    fn = getattr(b.handlers, f"build_{b.id}", None) if b.handlers else None
+    if "use" in b.wd:
+        fn = _use_builder(b.wd)
+    else:
+        fn = getattr(b.handlers, f"build_{b.id}", None) if b.handlers else None
     if fn:
         b.ui._builders.append((b.id, fn))
     return _Made(w)
+
+
+def _use_builder(wd):
+    """自由枠 wd の "use" の関数を、build_<id> と同じ (ui, frame) で呼べる形にする
+    （読めなければ None）"""
+    if custom_use.layout_problems(wd):
+        return None
+    fn, _ = custom_use.resolve(wd["use"])
+    if fn is None:
+        return None
+    options = wd.get("options", {})
+
+    def build(ui, frame):
+        return fn(ui, frame, copy.deepcopy(options))  # 部品ごとに別の写し
+
+    build.__name__ = wd["use"]  # エラーのダイアログに出す名前
+    return build
 
 
 # 部品の種類 → それを作る関数（新しい部品は、_make_<種類> を書いてここに足す）
