@@ -1211,6 +1211,7 @@ def test_widget_type_draws_itself_on_the_grid(editor, rule_type, tmp_path, capsy
     cv = grid_of(ui).canvas("grid")
     s = editor_draw.cell_px(ui, h.state.doc)
     d = rule_type[-1]
+    assert d.doc is h.state.doc  # 画面全体のアプリの値（doc["app"]）も読める
     assert (d.wd["id"], d.x0, d.y0, d.x1, d.y1, d.cell, d.selected) == (
         "r",
         s,
