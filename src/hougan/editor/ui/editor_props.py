@@ -20,6 +20,8 @@ class PropsMixin:
         （値は種類の名前）。分類は組み込みの順、アプリが足した分類はその後ろ"""
         groups = {g: [] for g in widget_types.GROUPS}
         for wt in widget_types.all_types():
+            if self.catalog is not None and wt.type not in self.catalog:
+                continue  # アプリが決めた部品の組（kit.start の catalog）に無い
             groups.setdefault(wt.group, []).append({"text": wt.label, "value": wt.type})
         return [{"text": MOVE_ITEM, "value": ""}] + [
             {"text": g, "children": items} for g, items in groups.items() if items

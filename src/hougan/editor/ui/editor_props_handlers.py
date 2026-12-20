@@ -1,65 +1,68 @@
 """editor_props.json（右の欄: 選択中の部品）の動作。
 
-どれも、埋め込んだ側（editor_handlers.py の on_props_<名前>）に知らせるだけ。
-欄の値を読んで部品に決めるのは、埋め込んだ側がする。
+どれも editor_side.py の props_<名前>(エディタの ui) を直接呼ぶ（ui.emit は使わない）。
+エディタの ui は editor_common.host でたどる（パーツを置いた画面に、受け取る関数は要らない）。
 """
+
+from hougan.editor.ui import editor_side
+from hougan.editor.ui.editor_common import host
 
 
 def on_prop_id(ui):  # 入力欄で Enter を押したら、適用する
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_prop_text(ui):
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_prop_tip(ui):
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_prop_align(ui):  # 寄せ方を選んだら、すぐ変える
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_prop_x(ui):
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_prop_y(ui):
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_prop_w(ui):
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_prop_h(ui):
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_btn_apply(ui):
-    ui.emit("apply")
+    editor_side.props_apply(host(ui))
 
 
 def on_btn_delete(ui):
-    ui.emit("delete")
+    editor_side.props_delete(host(ui))
 
 
 def on_btn_duplicate(ui):
-    ui.emit("duplicate")
+    editor_side.props_duplicate(host(ui))
 
 
 def on_btn_write_handlers(ui):
-    ui.emit("write_handlers")
+    editor_side.props_write_handlers(host(ui))
 
 
 def on_btn_edit_check(ui):
-    ui.emit("edit_check")
+    editor_side.props_edit_check(host(ui))
 
 
 def on_btn_widget_props(ui):
-    ui.emit("widget_props")
+    editor_side.props_widget_props(host(ui))
 
 
 def on_btn_custom_use(ui):
-    ui.emit("custom_use")
+    editor_side.props_custom_use(host(ui))

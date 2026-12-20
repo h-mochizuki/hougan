@@ -1089,7 +1089,7 @@ def test_custom_use_is_set_in_the_editor(editor, alerts, tmp_path, monkeypatch):
     click(ui, h, 0, 0)
     answers = iter(["hg_editor_player:make", '{"controls": true}'])
     monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
-    h.on_props_custom_use(ui)
+    ui.part("props").call("on_btn_custom_use")
     wd = h.model.find(h.state.panel(), "player")
     assert (wd["use"], wd["options"]) == ("hg_editor_player:make", {"controls": True})
     assert "'player' を hg_editor_player:make で作ります" == ui.get("status")
@@ -1100,7 +1100,7 @@ def test_custom_use_is_set_in_the_editor(editor, alerts, tmp_path, monkeypatch):
     assert "def on_player_ended(ui):" in src and "def build_player" not in src
     assert h.state.problems() == []
     monkeypatch.setattr(ui, "ask_text", lambda *a, **k: "")  # 空にすると外す
-    h.on_props_custom_use(ui)
+    ui.part("props").call("on_btn_custom_use")
     wd = h.model.find(h.state.panel(), "player")
     assert "use" not in wd and "options" not in wd
     assert "build_player(ui, frame) で作ります" in ui.get("status")
@@ -1113,7 +1113,7 @@ def test_custom_use_problems_in_the_editor(editor, alerts, tmp_path, monkeypatch
     ui, h = editor
     open_sample(ui, h, tmp_path, monkeypatch)
     click(ui, h, 9, 0)  # ボタン
-    h.on_props_custom_use(ui)
+    ui.part("props").call("on_btn_custom_use")
     assert alerts == ["自由枠を 1 つ選んでください"]
     doc = core.new_doc()
     doc["panel"]["widgets"].append(
@@ -1124,13 +1124,13 @@ def test_custom_use_problems_in_the_editor(editor, alerts, tmp_path, monkeypatch
     click(ui, h, 0, 0)
     answers = iter(["hg_no_such:make", "{not json"])
     monkeypatch.setattr(ui, "ask_text", lambda *a, **k: next(answers))
-    h.on_props_custom_use(ui)
+    ui.part("props").call("on_btn_custom_use")
     assert alerts[-1].startswith("渡す値を JSON として読めません")
     answers = iter(["no colon", ""])
-    h.on_props_custom_use(ui)
+    ui.part("props").call("on_btn_custom_use")
     assert '"モジュール:関数" の形' in alerts[-1]
     answers = iter(["hg_no_such:make", ""])  # 読めないモジュールでも決められる（後で書くかも）
-    h.on_props_custom_use(ui)
+    ui.part("props").call("on_btn_custom_use")
     assert "見つかりません" in ui.get("status")
     assert any("hg_no_such" in p for p in h.state.problems())
 
@@ -1238,10 +1238,7 @@ def test_part_from_a_package_is_not_edited(editor, alerts, tmp_path):
     )  # fmt: skip
     core.save(tmp_path / "m.json", doc)
     h.load_path(ui, str(tmp_path / "m.json"))
-    assert h.state.problems() == [  # パッケージの中まで調べる（知らせを受ける関数が無い）
-        'hougan:editor/ui/editor_palette.json: ui.emit("select") で知らせても、'
-        "m_handlers.py に on_palette_box_select がありません"
-    ]
+    assert h.state.problems() == []  # 標準のパーツは、受け取る関数を書かなくても使える
     click(ui, h, 0, 0)
     assert h.state.part_file().endswith("editor_palette.json")
     h.on_open_part(ui)

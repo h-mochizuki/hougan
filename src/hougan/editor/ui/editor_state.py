@@ -33,6 +33,7 @@ class EditState(
     MouseMixin, ClipboardMixin, ArrangeMixin, SettingsMixin, PropsMixin, PartFilesMixin
 ):
     def __init__(self):
+        self.catalog = None  # 部品の一覧に出す種類の名前（None なら全部。kit.start で決める）
         self.doc = core.new_doc()
         self.path = None
         self.dirty = False
@@ -52,7 +53,9 @@ class EditState(
 
     # ---- ファイル
     def new(self):
+        catalog = self.catalog  # 部品の組は、アプリが決めたもの（新しくしても、開き直しても残す）
         self.__init__()
+        self.catalog = catalog
 
     def load(self, path):
         """path のレイアウトを読む。読めなければ例外のまま。読めたら問題のリストを返す"""

@@ -5,20 +5,53 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 このファイルには持たず、ui.edit_state から受け取る（このファイルは、どの画面からも共有される）。
 """
 
+import os
+
 from hougan import core
 from hougan.editor.ui import editor_draw
 
-# 右の欄は、パネルに埋め込んだ別のファイル（パーツ）。欄の id の頭で、どのパーツのものかが決まる
-FIELD_PARTS = {"prop_": "props", "inner_": "inner_box", "panel_": "panel_box"}
+# エディタの標準のパーツ: 種類 → ファイルの名前。パーツは、埋め込んだパネルの id ではなく、
+# このファイルの名前で見つける（アプリが自分の画面に、好きな id で置ける。
+# 置いていないパーツは使わない）
+PART_FILES = {
+    "palette": "editor_palette.json",
+    "props": "editor_props.json",
+    "columns": "editor_columns.json",
+    "inner": "editor_inner.json",
+    "panel": "editor_panel.json",
+}
+# 右の欄の欄の id の頭 → どのパーツのものか
+FIELD_PARTS = {"prop_": "props", "inner_": "inner", "panel_": "panel"}
+
+
+def part(ui, kind):
+    """エディタの画面 ui に埋め込んだ、種類 kind（PART_FILES）の標準のパーツの ui。無ければ None"""
+    for p in ui.parts().values():
+        if os.path.basename(p.layout_path or "") == PART_FILES[kind]:
+            return p
+    return None
+
+
+def host(ui):
+    """パーツの ui から、編集の状態（ui.edit_state）を持つ画面（エディタ）の ui をたどる"""
+    while getattr(ui, "edit_state", None) is None and ui.parent is not None:
+        ui = ui.parent
+    return ui
 
 
 def field(ui, wid):
-    """右の欄の欄 wid があるパーツの ui"""
-    return ui.part(next(pid for pre, pid in FIELD_PARTS.items() if wid.startswith(pre)))
+    """右の欄の欄 wid があるパーツの ui（そのパーツを置いていなければ None）"""
+    return part(ui, next(kind for pre, kind in FIELD_PARTS.items() if wid.startswith(pre)))
 
 
 def palette(ui):
-    return ui.part("palette_box")
+    return part(ui, "palette")
+
+
+def has(ui, *ids):
+    """画面 ui に、部品・メニューの項目 ids がみんなあるか
+    （アプリが組んだ画面には、無いものもある）"""
+    return all(i in ui.items for i in ids)
 
 
 def refresh(ui):
@@ -26,19 +59,31 @@ def refresh(ui):
     state = ui.edit_state
     redraw(ui)
     for wid, value in state.props().items():
-        field(ui, wid).set(wid, value)
-    ui.part("columns_box").set_items("columns", state.columns_rows())
-    props = ui.part("props")
-    (props.enable if state.can_align() else props.disable)("prop_align")
+        box = field(ui, wid)
+        if box is not None:
+            box.set(wid, value)
+    columns = part(ui, "columns")
+    if columns is not None:
+        columns.set_items("columns", state.columns_rows())
+    props = part(ui, "props")
+    if props is not None:
+        (props.enable if state.can_align() else props.disable)("prop_align")
     panel, _ = state.part_panel()
-    part = panel is not None and core.is_part(panel)
-    (ui.enable if part else ui.disable)(["open_part", "inline_part", "part_data", "fit_part"])
-    (ui.enable if panel is not None and not part else ui.disable)("split_part")
-    (ui.enable if panel is not None else ui.disable)(["embed_part", "new_part"])
-    ui.set("crumb", "  >  ".join(state.crumbs))
-    (ui.enable if state.stack else ui.disable)("go_up")
+    is_part = panel is not None and core.is_part(panel)
+    for ids, on in (
+        (["open_part", "inline_part", "part_data", "fit_part"], is_part),
+        (["split_part"], panel is not None and not is_part),
+        (["embed_part", "new_part"], panel is not None),
+        (["go_up"], bool(state.stack)),
+    ):
+        ids = [i for i in ids if has(ui, i)]
+        if ids:
+            (ui.enable if on else ui.disable)(ids)
+    if has(ui, "crumb"):
+        ui.set("crumb", "  >  ".join(state.crumbs))
     ui.set_title(state.title())
-    ui.set("show_tab", state.show_tab)
+    if has(ui, "show_tab"):
+        ui.set("show_tab", state.show_tab)
     # 変えたあとは、閉じるときに「保存しますか？」と聞く
     from hougan.editor.ui.editor_menu_file import (
         save,  # editor_menu_file はこのファイルを import するので、使うときに
@@ -49,8 +94,10 @@ def refresh(ui):
 
 def redraw(ui):
     state = ui.edit_state
-    editor_draw.draw(ui, ui.canvas("grid"), state)
+    if has(ui, "grid"):  # 方眼を置いていない画面もある
+        editor_draw.draw(ui, ui.canvas("grid"), state)
 
 
 def say(ui, text):
-    ui.set("status", text)
+    if has(ui, "status"):
+        ui.set("status", text)

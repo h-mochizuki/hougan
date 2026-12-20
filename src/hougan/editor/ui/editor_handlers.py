@@ -96,37 +96,20 @@ from hougan.editor.ui.editor_menu_settings import (  # noqa: F401  画面の動�
     zoom,
 )
 from hougan.editor.ui.editor_props import MOVE_ITEM, MOVE_MESSAGE
-from hougan.editor.ui.editor_side import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
-    on_columns_box_edit,
-    on_inner_box_apply,
-    on_inner_box_enter,
-    on_inner_box_tab,
-    on_palette_box_select,
-    on_panel_box_apply,
-    on_props_apply,
-    on_props_custom_use,
-    on_props_delete,
-    on_props_duplicate,
-    on_props_edit_check,
-    on_props_widget_props,
-    on_props_write_handlers,
-)
 from hougan.editor.ui.editor_state import START_MESSAGE, EditState
 
 state = EditState()
 
 
 def startup(ui):
-    ui.edit_state = state  # 分けたファイル（editor_side.py など）は、ここから状態を受け取る
+    from hougan.editor import kit  # kit はこのフォルダのファイルを読むので、使うときに
+
     for key, (dx, dy) in ARROWS.items():  # 矢印キーで、選んでいる部品を 1 マス動かす
         ui.bind_key("grid", key, lambda ui, dx=dx, dy=dy: nudge(ui, dx, dy))
     ui.bind_key("grid", "Escape", clear_selection)
-    state.new()
-    palette(ui).set_items("palette", state.palette_items())
-    palette(ui).tree("palette").open_all()
-    palette(ui).set("palette", [MOVE_ITEM])
-    ui.set("status", START_MESSAGE)
-    refresh(ui)
+    kit.start(
+        ui, state
+    )  # 分けたファイル（editor_side.py など）は、ui.edit_state から状態を受け取る
     path = (ui.data or {}).get("path")  # hougan edit レイアウト.json で開いたとき
     if path:
         load_path(ui, path)
@@ -178,8 +161,9 @@ def on_grid_drag(ui):
 
 def on_grid_release(ui):
     message = state.release()
-    if state.tool is None and palette(ui).tree("palette").selected_value != "":
-        palette(ui).set("palette", [MOVE_ITEM])  # 置いたら「選択・移動」に戻る
+    box = palette(ui)
+    if state.tool is None and box is not None and box.tree("palette").selected_value != "":
+        box.set("palette", [MOVE_ITEM])  # 置いたら「選択・移動」に戻る
     refresh(ui)
     if message:
         say(ui, message)

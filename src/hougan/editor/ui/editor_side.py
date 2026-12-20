@@ -1,5 +1,8 @@
 """editor.json（hougan で作ったエディタ）の動作のうち、
-左の部品の一覧と、右の欄（パーツ）から知らせを受ける動作（on_<パネルのid>_<名前>）。
+左の部品の一覧と、右の欄（パーツ）が呼ぶ動作（<パーツの種類>_<名前>(エディタの ui)）。
+パーツの handlers は、ui.emit で知らせずに、editor_common.host でエディタの ui を見つけて、
+ここを直接呼ぶ
+（アプリが組んだ画面にも、受け取る on_<パネルのid>_<名前> を書かなくてよい）。
 
 editor_handlers.py が import して、画面の動作にする。編集の状態（EditState）は画面ごとに別なので、
 このファイルには持たず、ui.edit_state から受け取る（このファイルは、どの画面からも共有される）。
@@ -8,25 +11,27 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 import os
 
 from hougan.editor.ui import editor_menu_edit  # 互いに import し合うので、モジュールごと
-from hougan.editor.ui.editor_common import field, redraw, refresh, say
+from hougan.editor.ui.editor_common import field, part, redraw, refresh, say
 from hougan.editor.ui.editor_menu_file import save
 
 
-def on_palette_box_select(ui, value):  # 部品の一覧（パーツ）で選んだとき
+def palette_select(ui, value):  # 部品の一覧（パーツ）で選んだとき
     state = ui.edit_state
     say(ui, state.set_tool(value))
 
 
-def on_props_apply(ui):
+def props_apply(ui):
     """選んでいる部品を、右の欄の値にする（入力欄で Enter を押しても）。変えたら True"""
     state = ui.edit_state
     wd = state.widget()
     if not wd:
         return False
     old_id = wd["id"]
-    props = ui.part("props")
+    props = part(ui, "props")
     values = {k: props.get("prop_" + k) for k in ("id", "text", "tip", "align", "x", "y", "w", "h")}
-    problem = state.apply_props(values, ui.part("columns_box").items_of("columns"))
+    columns = part(ui, "columns")  # 表の列のパーツが無ければ、列は今のまま
+    rows = columns.items_of("columns") if columns is not None else state.columns_rows()
+    problem = state.apply_props(values, rows)
     if problem:
         ui.alert(problem, "確認")
         return False
@@ -67,15 +72,15 @@ def rename_in_handlers(ui, old_id, new_id):
     )
 
 
-def on_props_delete(ui):
+def props_delete(ui):
     editor_menu_edit.on_delete(ui)
 
 
-def on_props_duplicate(ui):
+def props_duplicate(ui):
     editor_menu_edit.on_duplicate(ui)
 
 
-def on_props_write_handlers(ui):
+def props_write_handlers(ui):
     write_handlers(ui)
 
 
@@ -91,7 +96,7 @@ def write_handlers(ui, every=False):
     say(ui, state.write_stubs(widgets))
 
 
-def on_props_widget_props(ui):
+def props_widget_props(ui):
     """選択中の部品の設定の項目（props）を書くダイアログ（props_dialog.json）を開く"""
     state = ui.edit_state
     wd, problem = state.props_target()
@@ -117,7 +122,7 @@ def on_props_widget_props(ui):
             say(ui, said[-1])
 
 
-def on_props_custom_use(ui):
+def props_custom_use(ui):
     """選択中の自由枠の作り方（"use" と "options"）を書いてもらう"""
     state = ui.edit_state
     _, problem = state.custom_target()
@@ -152,7 +157,7 @@ def on_props_custom_use(ui):
         say(ui, message)
 
 
-def on_props_edit_check(ui):
+def props_edit_check(ui):
     """選択中の部品の入力チェックを決めるダイアログ（check_dialog.json）を開く"""
     state = ui.edit_state
     wd, problem = state.check_target()
@@ -174,13 +179,13 @@ def on_props_edit_check(ui):
             say(ui, said[-1])
 
 
-def on_columns_box_edit(ui):  # 表の列の幅・寄せ方を書き換えたら、すぐ決める
+def columns_edit(ui):  # 表の列の幅・寄せ方を書き換えたら、すぐ決める
     state = ui.edit_state
-    if not on_props_apply(ui):  # 決められなければ、表を元に戻す
-        ui.part("columns_box").set_items("columns", state.columns_rows())
+    if not props_apply(ui):  # 決められなければ、表を元に戻す
+        part(ui, "columns").set_items("columns", state.columns_rows())
 
 
-def on_inner_box_tab(ui, number):  # タブ番号を変えたとき
+def inner_tab(ui, number):  # タブ番号を変えたとき
     state = ui.edit_state
     state.tab = number - 1
     for wid, value in state.props().items():
@@ -189,9 +194,9 @@ def on_inner_box_tab(ui, number):  # タブ番号を変えたとき
     redraw(ui)  # 方眼のタブにも、そのタブの中身を描く
 
 
-def on_inner_box_apply(ui):
+def inner_apply(ui):
     state = ui.edit_state
-    inner = ui.part("inner_box")
+    inner = part(ui, "inner")
     problem, message = state.apply_inner(inner.get("inner_cols"), inner.get("inner_rows"))
     if problem:
         ui.alert(problem, "確認")
@@ -201,7 +206,7 @@ def on_inner_box_apply(ui):
         say(ui, message)
 
 
-def on_inner_box_enter(ui):
+def inner_enter(ui):
     state = ui.edit_state
     problem = state.enter()
     if problem:
@@ -210,9 +215,9 @@ def on_inner_box_enter(ui):
     refresh(ui)
 
 
-def on_panel_box_apply(ui):
+def panel_apply(ui):
     state = ui.edit_state
-    box = ui.part("panel_box")
+    box = part(ui, "panel")
     problem = state.apply_panel(
         box.get("panel_cols"), box.get("panel_rows"),
         box.get("panel_grow_cols"), box.get("panel_grow_rows"),
