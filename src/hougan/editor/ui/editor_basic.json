@@ -1,0 +1,156 @@
+{
+  "title": "右の欄: 選択中の部品（基本）",
+  "cell": 28,
+  "panel": {
+    "cols": 10,
+    "rows": 5,
+    "widgets": [
+      {
+        "id": "lbl_id",
+        "type": "label",
+        "text": "id",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "prop_id",
+        "type": "entry",
+        "text": "",
+        "x": 3,
+        "y": 0,
+        "w": 7,
+        "h": 1
+      },
+      {
+        "id": "lbl_text",
+        "type": "label",
+        "text": "文字",
+        "x": 0,
+        "y": 1,
+        "w": 3,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "prop_text",
+        "type": "entry",
+        "text": "",
+        "x": 3,
+        "y": 1,
+        "w": 7,
+        "h": 1,
+        "tip": "選択肢・リスト・ラジオ・タブの文字、表の列見出しは「A,B,C」のようにカンマ区切り。数値入力・スライダーは「最小,最大」。パネルの文字は見出し（空なら見出し無し）。ツリーは「親/子,親/子2」"
+      },
+      {
+        "id": "lbl_x",
+        "type": "label",
+        "text": "x (左)",
+        "x": 0,
+        "y": 2,
+        "w": 2,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "prop_x",
+        "type": "entry",
+        "text": "",
+        "x": 2,
+        "y": 2,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "lbl_y",
+        "type": "label",
+        "text": "y (上)",
+        "x": 5,
+        "y": 2,
+        "w": 2,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "prop_y",
+        "type": "entry",
+        "text": "",
+        "x": 7,
+        "y": 2,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "lbl_w",
+        "type": "label",
+        "text": "横マス",
+        "x": 0,
+        "y": 3,
+        "w": 2,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "prop_w",
+        "type": "entry",
+        "text": "",
+        "x": 2,
+        "y": 3,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "lbl_h",
+        "type": "label",
+        "text": "縦マス",
+        "x": 5,
+        "y": 3,
+        "w": 2,
+        "h": 1,
+        "align": "right"
+      },
+      {
+        "id": "prop_h",
+        "type": "entry",
+        "text": "",
+        "x": 7,
+        "y": 3,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "btn_apply",
+        "type": "button",
+        "text": "適用",
+        "x": 0,
+        "y": 4,
+        "w": 3,
+        "h": 1,
+        "tip": "入力欄で Enter を押しても適用する"
+      },
+      {
+        "id": "btn_delete",
+        "type": "button",
+        "text": "削除",
+        "x": 3,
+        "y": 4,
+        "w": 3,
+        "h": 1
+      },
+      {
+        "id": "btn_duplicate",
+        "type": "button",
+        "text": "複製",
+        "x": 6,
+        "y": 4,
+        "w": 4,
+        "h": 1
+      }
+    ],
+    "grow_cols": [
+      9
+    ]
+  }
+}

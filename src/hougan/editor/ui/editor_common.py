@@ -17,12 +17,14 @@ PART_FILES = {
     "grid": "editor_grid.json",
     "palette": "editor_palette.json",
     "props": "editor_props.json",
+    "basic": "editor_basic.json",
+    "widget_props": "editor_widget_props.json",
     "columns": "editor_columns.json",
     "inner": "editor_inner.json",
     "panel": "editor_panel.json",
 }
-# 右の欄の欄の id の頭 → どのパーツのものか
-FIELD_PARTS = {"prop_": "props", "inner_": "inner", "panel_": "panel"}
+# 右の欄の欄の id の頭 → どのパーツのものか（選択中の部品の欄は、props か basic のどちらか）
+FIELD_PARTS = {"prop_": ("props", "basic"), "inner_": ("inner",), "panel_": ("panel",)}
 
 
 def part(ui, kind):
@@ -41,8 +43,13 @@ def host(ui):
 
 
 def field(ui, wid):
-    """右の欄の欄 wid があるパーツの ui（そのパーツを置いていなければ None）"""
-    return part(ui, next(kind for pre, kind in FIELD_PARTS.items() if wid.startswith(pre)))
+    """右の欄の欄 wid があるパーツの ui（その欄のあるパーツを置いていなければ None）"""
+    kinds = next(kinds for pre, kinds in FIELD_PARTS.items() if wid.startswith(pre))
+    for kind in kinds:
+        box = part(ui, kind)
+        if box is not None and wid in box.items:
+            return box
+    return None
 
 
 def palette(ui):
@@ -69,6 +76,9 @@ def refresh(ui):
     props = part(ui, "props")
     if props is not None:
         (props.enable if state.can_align() else props.disable)("prop_align")
+    settings = part(ui, "widget_props")
+    if settings is not None:  # 選んだ部品の設定の項目を、その場に並べるパーツ
+        settings.call("show", state.widget())
     panel, _ = state.part_panel()
     is_part = panel is not None and core.is_part(panel)
     for ids, on in (

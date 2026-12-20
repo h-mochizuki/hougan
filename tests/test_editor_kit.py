@@ -204,3 +204,96 @@ def test_go_up(made):
     assert state.stack
     kit.go_up(ui)
     assert not state.stack
+
+
+SLIP_PROPS = (
+    widget_types.Prop("font", "choice", "明朝", "書体", choices=("明朝", "ゴシック")),
+    widget_types.Prop("size", "int", 10, "大きさ"),
+    widget_types.Prop("bold", "bool", False, "太字"),
+)
+
+
+@pytest.fixture
+def slip_editor(app, tmp_path):
+    """基本の欄（basic）と、部品の設定をその場に並べる欄（widget_props）を置いた、アプリのエディタ"""
+    widget_types.register(
+        widget_types.WidgetType("demo.field", "差し込み欄", "差し込む", (2, 1), props=SLIP_PROPS)
+    )
+    doc = core.new_doc(cols=12, rows=12)
+    doc["panel"]["widgets"] += [
+        w("basic", "panel", 0, 0, 11, 6, file=kit.PARTS["basic"], text="選択中の部品"),
+        w("settings", "panel", 0, 6, 11, 6, file=kit.PARTS["widget_props"], text="部品の設定"),
+    ]
+    core.save(tmp_path / "e.json", doc)
+    (tmp_path / "e_handlers.py").write_text(
+        "from hougan.editor import kit\n\n\ndef startup(ui):\n"
+        '    kit.start(ui, catalog=["demo.field", "label"])\n',
+        encoding="utf-8",
+    )
+    target = core.new_doc(cols=8, rows=4)
+    target["panel"]["widgets"] += [
+        w("f", "demo.field", 0, 0, 3, 1, text="氏名"),
+        w("g", "demo.field", 0, 1, 3, 1, text="住所", props={"size": 8}),
+        w("l", "label", 4, 0, 2, 1, text="見出し"),
+    ]
+    core.save(tmp_path / "slip.json", target)
+    assert screen.layout_problems(str(tmp_path / "e.json")) == []
+    ui = embed.frame(app, str(tmp_path / "e.json"))
+    kit.load(ui, str(tmp_path / "slip.json"))
+    yield ui
+    kit.state_of(ui).dirty = False
+    kit.refresh(ui)
+    ui.close()
+    widget_types.unregister("demo.field")
+
+
+def select(ui, wid):
+    kit.state_of(ui).selection = [wid]
+    kit.refresh(ui)
+
+
+def find(ui, wid):
+    return next(x for x in core.all_widgets(kit.state_of(ui).doc["panel"]) if x["id"] == wid)
+
+
+def test_basic_part_edits_only_the_basics(slip_editor):
+    ui = slip_editor
+    basic = kit.part(ui, "basic")
+    assert kit.part(ui, "props") is None and "prop_tip" not in basic.items
+    select(ui, "f")
+    assert basic.get("prop_id") == "f" and basic.get("prop_x") == "0"
+    basic.set("prop_text", "お名前")
+    basic.set("prop_w", "4")
+    basic.call("on_btn_apply")
+    assert (find(ui, "f")["text"], find(ui, "f")["w"]) == ("お名前", 4)
+    basic.set("prop_id", "name")
+    basic.call("on_prop_id")  # id も変えられる（handlers が無いので、書き換えは聞かない）
+    assert kit.state_of(ui).selection == ["name"]
+    kit.undo(ui)
+    kit.undo(ui)
+    assert find(ui, "f")["text"] == "氏名"
+
+
+def test_widget_props_part_shows_and_applies(slip_editor, dialogs):
+    ui = slip_editor
+    panel = kit.part(ui, "widget_props").custom("fields")
+    assert panel.fields is None  # 何も選んでいない
+    select(ui, "l")
+    assert panel.fields is None  # ラベルには設定の項目が無い
+    select(ui, "g")
+    assert panel.fields.read() == ({"size": 8}, [])  # 今の値が出る
+    panel.fields.set("font", "ゴシック")
+    panel.fields.changed()  # 選択肢を選んだ: すぐ決める
+    assert find(ui, "g")["props"] == {"size": 8, "font": "ゴシック"}
+    old = panel.fields
+    old.set("size", "大きい")
+    old.changed()  # 整数でない: 知らせて、欄を今の値に戻す
+    name, args = dialogs.pop()
+    assert args == ("確認", "大きさ は整数で書いてください: '大きい'")
+    assert panel.fields.read()[0] == {"size": 8, "font": "ゴシック"}
+    select(ui, "f")  # 別の部品を選ぶと、その部品の欄になる
+    assert panel.fields is not old and panel.fields.read() == ({}, [])
+    old.on_change()  # 前の部品の欄から遅れて届いた知らせは、今の部品に決めない
+    assert "props" not in find(ui, "f")
+    kit.undo(ui)
+    assert find(ui, "g").get("props") == {"size": 8}

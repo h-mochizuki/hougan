@@ -1,0 +1,25 @@
+{
+  "title": "右の欄: 部品の設定（props）",
+  "cell": 28,
+  "panel": {
+    "cols": 10,
+    "rows": 4,
+    "widgets": [
+      {
+        "id": "fields",
+        "type": "custom",
+        "text": "",
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 4
+      }
+    ],
+    "grow_cols": [
+      9
+    ],
+    "grow_rows": [
+      3
+    ]
+  }
+}

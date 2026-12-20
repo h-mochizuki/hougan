@@ -27,8 +27,11 @@ def props_apply(ui):
     if not wd:
         return False
     old_id = wd["id"]
-    props = part(ui, "props")
-    values = {k: props.get("prop_" + k) for k in ("id", "text", "tip", "align", "x", "y", "w", "h")}
+    now = state.props()  # 欄を置いていない項目（basic には説明・寄せ方が無い）は、今の値のまま
+    values = {}
+    for k in ("id", "text", "tip", "align", "x", "y", "w", "h"):
+        box = field(ui, "prop_" + k)
+        values[k] = box.get("prop_" + k) if box is not None else now["prop_" + k]
     columns = part(ui, "columns")  # 表の列のパーツが無ければ、列は今のまま
     rows = columns.items_of("columns") if columns is not None else state.columns_rows()
     problem = state.apply_props(values, rows)
@@ -94,6 +97,17 @@ def write_handlers(ui, every=False):
     if not state.path and not save(ui):  # ファイル名はレイアウトの保存先で決まる
         return
     say(ui, state.write_stubs(widgets))
+
+
+def widget_props_apply(ui, wid, values):
+    """部品の設定のパーツ（editor_widget_props）で書いた値を、部品 wid に決める"""
+    state = ui.edit_state
+    problem, message = state.set_props(values, wid)
+    if problem:
+        ui.alert(problem, "確認")
+    refresh(ui)  # 決められなければ、欄を今の値に戻す
+    if message:
+        say(ui, message)
 
 
 def props_widget_props(ui):

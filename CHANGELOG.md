@@ -6,6 +6,7 @@
 
 ### 追加
 
+- エディタの標準のパーツに、id・文字・位置・大きさだけの `kit.PARTS["basic"]` と、選んだ部品の設定の項目（props）をその場に並べて、変えたらすぐ決める `kit.PARTS["widget_props"]` を足した
 - `kit.start(ui, new_doc=関数)`: 新しいレイアウトのたびに、アプリが最初の値（`doc["app"]` など）を入れる。`kit.go_up(ui)`: 1 つ上の階層に戻る
 - `hougan.editor.kit`（試しの段階）: アプリが、hougan のエディタのパーツ（`kit.PARTS`）を自分の画面に好きな id で埋め込み、`kit.start(ui, catalog=[部品の種類, ...])` でエディタにする。メニューからは `kit.save(ui)` などを呼ぶ。エディタのパーツは `ui.emit` をやめ、エディタの画面の関数を直接呼ぶようにした（docs/design-extensions.md）
 - パーツの `"file"` に `"パッケージ:パス"` と書くと、入れてある Python のパッケージの中のレイアウトを埋め込む（docs/handlers-screens.md）

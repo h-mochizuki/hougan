@@ -14,7 +14,8 @@
     def on_save(ui):
         kit.save(ui)
 
-標準のパーツ（PARTS）: 方眼 grid・部品の一覧 palette・選択中の部品 props・表の列 columns・
+標準のパーツ（PARTS）: 方眼 grid・部品の一覧 palette・選択中の部品 props（または、id・文字・
+位置・大きさだけの basic）・部品の設定の項目をその場に並べる widget_props・表の列 columns・
 中身 inner・編集中のパネル panel。画面に直に置く部品 status（下の欄）・crumb（パンくず）・
 go_up（上の階層へ）も、置いてあれば使う。
 標準のエディタ（hougan edit）も、同じ kit で動いている（editor/ui/editor_handlers.py）。

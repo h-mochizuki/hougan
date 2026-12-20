@@ -148,9 +148,10 @@ class SettingsMixin:
         note = f"（{missing}）" if missing else ""
         return None, f"'{wd['id']}' を {use} で作ります{note}"
 
-    def props_target(self):
-        """設定の項目（props）を書く部品。(部品, 問題の文) を返す（どちらかは None）"""
-        wd = self.widget()
+    def props_target(self, wid=None):
+        """設定の項目（props）を書く部品（wid を渡せばその部品、無ければ選んでいる部品）。
+        (部品, 問題の文) を返す（どちらかは None）"""
+        wd = model.find(self.panel(), wid) if wid else self.widget()
         if not wd:
             return None, "設定を書く部品を 1 つ選んでください"
         if not prop_fields.props_of(wd["type"]):
@@ -160,10 +161,10 @@ class SettingsMixin:
             )
         return wd, None
 
-    def set_props(self, values):
-        """選んでいる部品の "props" を values にする（空なら外す）。
+    def set_props(self, values, wid=None):
+        """選んでいる部品（wid を渡せばその部品）の "props" を values にする（空なら外す）。
         (問題の文, 下の欄に出す文) を返す（どちらかは None）"""
-        wd, problem = self.props_target()
+        wd, problem = self.props_target(wid)
         if problem:
             return problem, None
         new = {k: v for k, v in wd.items() if k != "props"}
@@ -175,7 +176,7 @@ class SettingsMixin:
         if new == wd:
             return None, None
         self.will_change()
-        wd = self.widget()
+        wd = model.find(self.panel(), wd["id"])  # 記録を取ったあとの、今の部品
         wd.clear()
         wd.update(new)
         return None, f"'{wd['id']}' の設定を変えました"
