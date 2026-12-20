@@ -242,11 +242,14 @@ def all_widgets(panel):
 
 
 def unique_id(doc, t):
+    """種類 t の新しい部品の id（button1 など）。アプリが足した種類 "report.text" は、
+    . の後ろから作る（text1。id は handlers の関数名 on_<id> にも使うので、. を入れない）"""
+    base = t.rsplit(".", 1)[-1]
     used = {w["id"] for w in all_widgets(doc["panel"])}
     n = 1
-    while f"{t}{n}" in used:
+    while f"{base}{n}" in used:
         n += 1
-    return f"{t}{n}"
+    return f"{base}{n}"
 
 
 # 表の列の寄せ方（columns の "align"）。左が既定

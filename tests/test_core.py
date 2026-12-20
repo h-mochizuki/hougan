@@ -546,3 +546,15 @@ def test_validate_align():
     btn = widget("b", 0, 0, 2, 1)
     btn["type"], btn["align"] = "button", "right"
     assert "ラベル・表示欄だけ" in core.validate(doc_with(btn))[0]
+
+
+def test_unique_id_of_an_app_type():
+    """アプリが足した種類 "report.text" の id は、. の後ろから作る
+    （関数名 on_<id> に使えるように）"""
+    doc = core.new_doc()
+    assert core.unique_id(doc, "button") == "button1"
+    assert core.unique_id(doc, "report.text") == "text1"
+    doc["panel"]["widgets"].append(
+        {"id": "text1", "type": "report.text", "x": 0, "y": 0, "w": 1, "h": 1}
+    )
+    assert core.unique_id(doc, "report.text") == "text2"

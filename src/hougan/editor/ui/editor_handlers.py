@@ -103,5 +103,6 @@ def on_key_ctrl_shift_z(ui):
 
 
 def on_go_up(ui):
-    state.go_up()
-    refresh(ui)
+    from hougan.editor import kit
+
+    kit.go_up(ui)

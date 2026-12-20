@@ -6,6 +6,7 @@
 
 ### 追加
 
+- `kit.start(ui, new_doc=関数)`: 新しいレイアウトのたびに、アプリが最初の値（`doc["app"]` など）を入れる。`kit.go_up(ui)`: 1 つ上の階層に戻る
 - `hougan.editor.kit`（試しの段階）: アプリが、hougan のエディタのパーツ（`kit.PARTS`）を自分の画面に好きな id で埋め込み、`kit.start(ui, catalog=[部品の種類, ...])` でエディタにする。メニューからは `kit.save(ui)` などを呼ぶ。エディタのパーツは `ui.emit` をやめ、エディタの画面の関数を直接呼ぶようにした（docs/design-extensions.md）
 - パーツの `"file"` に `"パッケージ:パス"` と書くと、入れてある Python のパッケージの中のレイアウトを埋め込む（docs/handlers-screens.md）
 - エディタの右の欄に「部品の設定...」を足した。アプリが足した部品の種類の設定の項目（props）を、宣言から作った欄で書ける（docs/editor.md）
@@ -14,6 +15,10 @@
   （`"options"` はその関数に渡す値）。中身からは `ui.notify(id, "名前", ...)` で `on_<id>_<名前>` を呼べる
   （別のスレッドからでもよい）。関数に `events` を付けると、「問題を調べる」と「動作を書く」がその名前を知る。
   エディタでは「自由枠の作り方（use）...」で書ける（docs/handlers-canvas.md）
+
+### 修正
+
+- アプリが足した部品の種類（`report.text`）を置いたときの id が `report.text1` になっていたのを、`text1` にした
 
 ### その他
 

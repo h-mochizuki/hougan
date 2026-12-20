@@ -163,3 +163,44 @@ def test_app_editor_places_a_widget_on_its_grid(app, tmp_path):
         kit.refresh(ui)
     finally:
         ui.close()
+
+
+def test_new_doc_fills_app_values_only_for_new_layouts(app, tmp_path):
+    """kit.start の new_doc は、新しいレイアウトのたびに呼ばれ、開いたファイルには呼ばれない"""
+    doc = core.new_doc(cols=6, rows=2)
+    doc["panel"]["widgets"].append(w("status", "display", 0, 0, 6, 1))
+    core.save(tmp_path / "e.json", doc)
+    (tmp_path / "e_handlers.py").write_text(
+        "from hougan.editor import kit\n\n\n"
+        "def paper(doc):\n"
+        '    doc["app"] = {"report": {"paper": "A4"}}\n\n\n'
+        "def startup(ui):\n"
+        "    kit.start(ui, new_doc=paper)\n",
+        encoding="utf-8",
+    )
+    core.save(tmp_path / "old.json", core.new_doc())
+    ui = embed.frame(app, str(tmp_path / "e.json"))
+    try:
+        state = kit.state_of(ui)
+        assert state.doc["app"] == {"report": {"paper": "A4"}} and not state.dirty
+        kit.load(ui, str(tmp_path / "old.json"))
+        assert "app" not in state.doc  # 開いたファイルはそのまま
+        kit.new(ui)
+        assert state.doc["app"] == {"report": {"paper": "A4"}}
+    finally:
+        ui.close()
+
+
+def test_go_up(made):
+    ui, tmp_path = made
+    doc = core.new_doc(cols=8, rows=6)
+    doc["panel"]["widgets"].append(
+        w("box", "panel", 0, 0, 6, 4, panel={"cols": 6, "rows": 4, "widgets": []})
+    )
+    core.save(tmp_path / "p.json", doc)
+    kit.load(ui, str(tmp_path / "p.json"))
+    state = kit.state_of(ui)
+    state.enter("box")
+    assert state.stack
+    kit.go_up(ui)
+    assert not state.stack

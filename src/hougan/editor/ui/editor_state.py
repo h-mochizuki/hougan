@@ -34,6 +34,9 @@ class EditState(
 ):
     def __init__(self):
         self.catalog = None  # 部品の一覧に出す種類の名前（None なら全部。kit.start で決める）
+        self.new_doc = (
+            None  # 新しいレイアウトに最初の値を入れる関数 new_doc(doc)（kit.start で決める）
+        )
         self.doc = core.new_doc()
         self.path = None
         self.dirty = False
@@ -53,14 +56,21 @@ class EditState(
 
     # ---- ファイル
     def new(self):
-        catalog = self.catalog  # 部品の組は、アプリが決めたもの（新しくしても、開き直しても残す）
+        """新しいレイアウトにする（アプリの new_doc があれば、最初の値を入れる）"""
+        self._reset()
+        if self.new_doc is not None:
+            self.new_doc(self.doc)
+
+    def _reset(self):
+        # 部品の組と new_doc は、アプリが決めたもの（新しくしても、開き直しても残す）
+        catalog, new_doc = self.catalog, self.new_doc
         self.__init__()
-        self.catalog = catalog
+        self.catalog, self.new_doc = catalog, new_doc
 
     def load(self, path):
         """path のレイアウトを読む。読めなければ例外のまま。読めたら問題のリストを返す"""
         doc = core.load(path)
-        self.new()
+        self._reset()
         self.doc, self.path = doc, path
         self.warned = core.validate(doc, path)
         return self.warned
