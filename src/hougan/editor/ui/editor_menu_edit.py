@@ -5,9 +5,9 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 このファイルには持たず、ui.edit_state から受け取る（このファイルは、どの画面からも共有される）。
 """
 
-import editor_side  # 互いに import し合うので、モジュールごと
-from editor_common import redraw, refresh, say
-from editor_props import MOVE_MESSAGE
+from hougan.editor.ui import editor_side  # 互いに import し合うので、モジュールごと
+from hougan.editor.ui.editor_common import redraw, refresh, say
+from hougan.editor.ui.editor_props import MOVE_MESSAGE
 
 PASTE_NOTE = "（Ctrl+V で貼り付け。別のパネルやタブ、別に開いたエディタにも貼れます）"
 

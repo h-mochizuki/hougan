@@ -5,9 +5,8 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 このファイルには持たず、ui.edit_state から受け取る（このファイルは、どの画面からも共有される）。
 """
 
-import editor_draw
-
 from hougan import core
+from hougan.editor.ui import editor_draw
 
 # 右の欄は、パネルに埋め込んだ別のファイル（パーツ）。欄の id の頭で、どのパーツのものかが決まる
 FIELD_PARTS = {"prop_": "props", "inner_": "inner_box", "panel_": "panel_box"}
@@ -41,7 +40,7 @@ def refresh(ui):
     ui.set_title(state.title())
     ui.set("show_tab", state.show_tab)
     # 変えたあとは、閉じるときに「保存しますか？」と聞く
-    from editor_menu_file import (
+    from hougan.editor.ui.editor_menu_file import (
         save,  # editor_menu_file はこのファイルを import するので、使うときに
     )
 

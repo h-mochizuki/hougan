@@ -22,7 +22,8 @@ src/hougan/    本体
                    menu_dialog・check_dialog）。左の部品の一覧と右の欄は、パネルに埋め込んだ別のファイル
                    （パーツ）: editor_palette・editor_props・editor_columns・editor_inner・editor_panel。
                    パーツの handlers は ui.emit で知らせるだけで、決める処理は editor_side.py の
-                   on_<パネルのid>_<名前> にある。
+                   on_<パネルのid>_<名前> にある。ファイルどうしは hougan.editor.ui.<名前> で読み合う
+                   （handlers のフォルダからの名前 editor_common などでは読まない）。
                    エディタの画面そのものを直すときは
                    uv run hougan edit src/hougan/editor/ui/editor.json
   runner.py      実行側の入り口（screen / ui / widgets / errors に分かれている。分担は runner.py の冒頭）

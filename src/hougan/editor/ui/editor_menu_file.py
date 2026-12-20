@@ -8,7 +8,7 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 import subprocess
 import sys
 
-from editor_common import refresh, say
+from hougan.editor.ui.editor_common import refresh, say
 
 
 def on_new(ui):

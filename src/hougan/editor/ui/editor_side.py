@@ -7,9 +7,9 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 
 import os
 
-import editor_menu_edit  # 互いに import し合うので、モジュールごと
-from editor_common import field, redraw, refresh, say
-from editor_menu_file import save
+from hougan.editor.ui import editor_menu_edit  # 互いに import し合うので、モジュールごと
+from hougan.editor.ui.editor_common import field, redraw, refresh, say
+from hougan.editor.ui.editor_menu_file import save
 
 
 def on_palette_box_select(ui, value):  # 部品の一覧（パーツ）で選んだとき

@@ -15,16 +15,16 @@
 
 import os
 
-# 編集の状態のメソッドは、役割ごとのファイルに分けてある（EditState がそれぞれを受け継ぐ）
-from editor_arrange import ArrangeMixin
-from editor_clipboard import ClipboardMixin
-from editor_mouse import MouseMixin
-from editor_parts import PartFilesMixin
-from editor_props import PropsMixin
-from editor_settings import SettingsMixin
-
 from hougan import core, screen
 from hougan.editor import model
+
+# 編集の状態のメソッドは、役割ごとのファイルに分けてある（EditState がそれぞれを受け継ぐ）
+from hougan.editor.ui.editor_arrange import ArrangeMixin
+from hougan.editor.ui.editor_clipboard import ClipboardMixin
+from hougan.editor.ui.editor_mouse import MouseMixin
+from hougan.editor.ui.editor_parts import PartFilesMixin
+from hougan.editor.ui.editor_props import PropsMixin
+from hougan.editor.ui.editor_settings import SettingsMixin
 
 START_MESSAGE = "部品を選んで方眼をクリック／ドラッグ"
 

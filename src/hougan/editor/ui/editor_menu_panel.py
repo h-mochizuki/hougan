@@ -7,10 +7,9 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 
 import os
 
-from editor_common import refresh, say
-from editor_menu_file import save
-
 from hougan import core
+from hougan.editor.ui.editor_common import refresh, say
+from hougan.editor.ui.editor_menu_file import save
 
 LAYOUT_TYPES = [("レイアウト", "*.json"), ("すべて", "*")]
 

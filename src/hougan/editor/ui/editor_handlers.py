@@ -12,14 +12,16 @@ ui.edit_state から受け取る。
 動かして見る: uv run hougan run src/hougan/editor/ui/editor.json
 """
 
-import editor_draw
-from editor_common import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
+from hougan import core
+from hougan.editor import model
+from hougan.editor.ui import editor_draw
+from hougan.editor.ui.editor_common import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
     palette,
     redraw,
     refresh,
     say,
 )
-from editor_menu_edit import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
+from hougan.editor.ui.editor_menu_edit import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
     on_align_bottom,
     on_align_hcenter,
     on_align_height,
@@ -57,7 +59,7 @@ from editor_menu_edit import (  # noqa: F401  画面の動作（on_<id>）とし
     on_write_all_handlers,
     on_write_handlers,
 )
-from editor_menu_file import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
+from hougan.editor.ui.editor_menu_file import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
     load_path,
     on_check_all,
     on_new,
@@ -68,7 +70,7 @@ from editor_menu_file import (  # noqa: F401  画面の動作（on_<id>）とし
     on_save_as,
     save,
 )
-from editor_menu_panel import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
+from hougan.editor.ui.editor_menu_panel import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
     on_embed_part,
     on_fit_part,
     on_inline_part,
@@ -77,7 +79,7 @@ from editor_menu_panel import (  # noqa: F401  画面の動作（on_<id>）と�
     on_part_data,
     on_split_part,
 )
-from editor_menu_settings import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
+from hougan.editor.ui.editor_menu_settings import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
     on_edit_menu,
     on_edit_popups,
     on_grow_col,
@@ -93,8 +95,8 @@ from editor_menu_settings import (  # noqa: F401  画面の動作（on_<id>）�
     on_zoom_out,
     zoom,
 )
-from editor_props import MOVE_ITEM, MOVE_MESSAGE
-from editor_side import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
+from hougan.editor.ui.editor_props import MOVE_ITEM, MOVE_MESSAGE
+from hougan.editor.ui.editor_side import (  # noqa: F401  画面の動作（on_<id>）として、この handlers に並べる
     on_columns_box_edit,
     on_inner_box_apply,
     on_inner_box_enter,
@@ -109,10 +111,7 @@ from editor_side import (  # noqa: F401  画面の動作（on_<id>）として�
     on_props_widget_props,
     on_props_write_handlers,
 )
-from editor_state import START_MESSAGE, EditState
-
-from hougan import core
-from hougan.editor import model
+from hougan.editor.ui.editor_state import START_MESSAGE, EditState
 
 state = EditState()
 

@@ -5,10 +5,9 @@ editor_handlers.py が import して、画面の動作にする。編集の状�
 このファイルには持たず、ui.edit_state から受け取る（このファイルは、どの画面からも共有される）。
 """
 
-from editor_common import refresh, say
-
 from hougan import menu
 from hougan.editor import model
+from hougan.editor.ui.editor_common import refresh, say
 
 MENU_EXAMPLE = (
     "例:\nファイル\n  開く... = open [Ctrl+O]\n  -\n  終了 = quit [Ctrl+Q]\n"
