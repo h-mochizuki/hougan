@@ -1212,6 +1212,9 @@ def test_widget_type_draws_itself_on_the_grid(editor, rule_type, tmp_path, capsy
     s = editor_draw.cell_px(ui, h.state.doc)
     d = rule_type[-1]
     assert d.doc is h.state.doc  # 画面全体のアプリの値（doc["app"]）も読める
+    assert d.path == str(
+        tmp_path / "m.json"
+    )  # 相対パスの画像などを探すときの、レイアウトのファイル
     assert (d.wd["id"], d.x0, d.y0, d.x1, d.y1, d.cell, d.selected) == (
         "r",
         s,
@@ -1259,6 +1262,27 @@ def test_overlap_widgets_are_drawn_underneath(editor, tmp_path):
         assert h.state.selection == ["f"]
     finally:
         widget_types.unregister("demo.frame")
+
+
+def test_widgets_above_are_drawn_on_top(editor, tmp_path):
+    """overlap="above" の部品（帳票の画像など）は、先に置いても上に描き、クリックでも先に選ぶ"""
+    ui, h = editor
+    widget_types.register(WidgetType("demo.seal", "印", "試しの分類", (1, 1), overlap="above"))
+    try:
+        doc = core.new_doc()
+        doc["panel"]["widgets"] += [
+            {"id": "s", "type": "demo.seal", "text": "", "x": 1, "y": 1, "w": 1, "h": 1},
+            {"id": "t", "type": "label", "text": "t", "x": 0, "y": 1, "w": 3, "h": 1},
+        ]
+        core.save(tmp_path / "m.json", doc)
+        h.load_path(ui, str(tmp_path / "m.json"))
+        assert drawn_ids(ui) == ["t", "s"]  # 印が上
+        click(ui, h, 1, 1)
+        assert h.state.selection == ["s"]
+        click(ui, h, 2, 1)
+        assert h.state.selection == ["t"]
+    finally:
+        widget_types.unregister("demo.seal")
 
 
 def test_widget_props_dialog(editor, alerts, modal, stamp_type, tmp_path, monkeypatch):

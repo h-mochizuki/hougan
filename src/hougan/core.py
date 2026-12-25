@@ -415,10 +415,17 @@ def fits(panel, x, y, w, h):
 
 def can_overlap(type_name):
     """部品の種類 type_name が、ほかの部品と重なってよいか（宣言の overlap。知らない種類は偽）"""
+    return layer(type_name) != 1
+
+
+def layer(type_name):
+    """部品の種類 type_name を、重なったときに描く層: 0 は下（overlap=True）、1 はふつう、
+    2 は上（overlap="above"）。エディタの方眼は層の順に描き、クリックでは上の層から選ぶ"""
     try:
-        return widget_types.get(type_name).overlap
+        overlap = widget_types.get(type_name).overlap
     except KeyError:
-        return False
+        return 1
+    return 2 if overlap == widget_types.ABOVE else 0 if overlap else 1
 
 
 def overlaps(panel, x, y, w, h, ignore=None, type_=None):

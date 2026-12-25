@@ -50,12 +50,13 @@ def draw(ui, cv, state):
     for j in range(1, panel["rows"]):
         cv.line(0, j * s, W, j * s, color=LINE, width=1)
     numbers = state.tab_numbers()
-    # 重なってよい部品（帳票の枠など）を先に、下に描く（ほかの部品は、その上に）
-    for wd in sorted(panel["widgets"], key=lambda wd: not core.can_overlap(wd["type"])):
+    # 層の順に描く: 下に描く部品（帳票の枠など）・ふつうの部品・上に描く部品（帳票の画像など）
+    for wd in sorted(panel["widgets"], key=lambda wd: core.layer(wd["type"])):
         sel = wd["id"] in selected
         _draw_widget(
-            cv, s, panel, wd, sel, sel and len(selected) == 1, _inner_of(state, wd), state.doc
-        )
+            cv, s, panel, wd, sel, sel and len(selected) == 1, _inner_of(state, wd), state.doc,
+            state.path,
+        )  # fmt: skip
         if numbers and wd["id"] in numbers:
             _draw_number(cv, s, wd, numbers[wd["id"]])
     cv.set_scroll_area(W + 2, H + 2)
@@ -89,10 +90,13 @@ class DrawInfo:
         表示の拡大・縮小は cv が合わせるので、倍率 1 の px で描けばよい）
     wd: レイアウトの部品。x0, y0, x1, y1: 部品が占めるマスの四角（px）。cell: 1 マスの px。
     selected: 選んでいるか。prop(名前): 設定の項目の値（"props" に無ければ宣言の既定の値）。
-    doc: 編集しているレイアウト（画面全体のアプリの値 doc["app"] を読むときに。無ければ None）"""
+    doc: 編集しているレイアウト（画面全体のアプリの値 doc["app"] を読むときに。無ければ None）。
+    path: 編集しているレイアウトのファイル（相対パスの画像などを探すときに。
+    まだ保存していなければ None）"""
 
-    def __init__(self, cv, wd, x0, y0, x1, y1, cell, selected, doc=None):
+    def __init__(self, cv, wd, x0, y0, x1, y1, cell, selected, doc=None, path=None):
         self.cv, self.wd, self.cell, self.selected, self.doc = cv, wd, cell, selected, doc
+        self.path = path
         self.x0, self.y0, self.x1, self.y1 = x0, y0, x1, y1
 
     def prop(self, name):
@@ -118,7 +122,7 @@ def _warn_once(type_name, e):
         print(f"警告: {type_name} の draw で描けません（箱で描きます）: {e!r}", file=sys.stderr)
 
 
-def _draw_by_app(cv, s, wd, sel, fn, rect, doc):
+def _draw_by_app(cv, s, wd, sel, fn, rect, doc, path=None):
     """描く関数 fn で部品を描く。占めるマスの薄い枠は下に（帳票の枠の線を、点線に見せない）、
     選んでいれば太枠と [id] を上に描く。fn がエラーになれば False（色の付いた箱で描き直す）"""
     x0, y0, x1, y1 = rect
@@ -126,7 +130,7 @@ def _draw_by_app(cv, s, wd, sel, fn, rect, doc):
     if not sel:
         cv.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, color=APP_OUTLINE, dash=True, tag=tag)
     try:
-        fn(DrawInfo(cv, wd, x0, y0, x1, y1, s, sel, doc))
+        fn(DrawInfo(cv, wd, x0, y0, x1, y1, s, sel, doc, path))
     except Exception as e:  # noqa: BLE001  アプリの関数のエラーで、方眼を描けなくしない
         _warn_once(wd["type"], e)
         return False
@@ -136,11 +140,11 @@ def _draw_by_app(cv, s, wd, sel, fn, rect, doc):
     return True
 
 
-def _draw_widget(cv, s, panel, wd, sel, handle, inner=None, doc=None):
+def _draw_widget(cv, s, panel, wd, sel, handle, inner=None, doc=None, path=None):
     x0, y0 = wd["x"] * s, wd["y"] * s
     x1, y1 = x0 + wd["w"] * s, y0 + wd["h"] * s
     fn = _drawer(wd["type"])
-    if fn is not None and _draw_by_app(cv, s, wd, sel, fn, (x0, y0, x1, y1), doc):
+    if fn is not None and _draw_by_app(cv, s, wd, sel, fn, (x0, y0, x1, y1), doc, path):
         _draw_marks(cv, panel, wd, handle, x1, y1)
         return
     color, ink = _look_colors(wd)

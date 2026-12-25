@@ -75,14 +75,15 @@ def find(panel, wid):
 
 
 def hit(panel, cx, cy):
-    """マス (cx, cy) にある部品（無ければ None）。重なっていれば、重なってよい部品（帳票の枠など）
-    でない部品を先に、その中では後から置いたものを先に"""
+    """マス (cx, cy) にある部品（無ければ None）。重なっていれば上の層（core.layer）から、
+    つまり上に描く部品（帳票の画像など）・ふつうの部品・下に描く部品（帳票の枠など）の順に、
+    その中では後から置いたものを先に"""
     found = [
         wd
         for wd in reversed(panel["widgets"])
         if wd["x"] <= cx < wd["x"] + wd["w"] and wd["y"] <= cy < wd["y"] + wd["h"]
     ]
-    found.sort(key=lambda wd: core.can_overlap(wd["type"]))  # 並びは保ったまま
+    found.sort(key=lambda wd: -core.layer(wd["type"]))  # 並びは保ったまま
     return found[0] if found else None
 
 

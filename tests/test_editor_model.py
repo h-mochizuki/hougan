@@ -364,6 +364,23 @@ def test_hit_prefers_widgets_that_cannot_overlap(frame_type):
     assert model.hit(p, 2, 1)["type"] == "label"
 
 
+def test_widgets_above_are_hit_first(frame_type):
+    """overlap="above"（帳票の画像など）は、ほかの部品の上の層: クリックでも先に選ぶ"""
+    from hougan import widget_types
+    from hougan.widget_types import WidgetType
+
+    widget_types.register(WidgetType("demo.seal", "印", "試しの分類", (1, 1), overlap="above"))
+    try:
+        p = frame_doc()["panel"]
+        p["widgets"].insert(0, core.make_widget({"panel": p}, "demo.seal", 1, 1, 1, 1))
+        assert [core.layer(t) for t in ("demo.frame", "label", "demo.seal", "无")] == [0, 1, 2, 1]
+        assert core.can_overlap("demo.seal") and core.can_place(p, 1, 1, 1, 1, type_="demo.seal")
+        assert model.hit(p, 1, 1)["type"] == "demo.seal"  # 先に置いていても、ラベル・枠より先
+        assert model.hit(p, 2, 1)["type"] == "label"
+    finally:
+        widget_types.unregister("demo.seal")
+
+
 def test_ghost_move_group_align_and_paste_with_overlap(frame_type):
     doc = frame_doc()
     p = doc["panel"]

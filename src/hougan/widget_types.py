@@ -103,9 +103,13 @@ class WidgetType:
     # （作ったあとで、部品の中の tk のウィジェットに付ける。ttk のウィジェットには付けない）
     look_keys: tuple = ()
     # ほかの部品と重なってよい（帳票の枠・罫線など）。どちらかが重なってよい部品なら、重なりを
-    # 問題にしない。エディタの方眼では下に描き、クリックではほかの部品を先に選ぶ
-    overlap: bool = False
+    # 問題にしない。True ならエディタの方眼では下に描き、クリックではほかの部品を先に選ぶ。
+    # "above" なら上に描き、クリックでもこの部品を先に選ぶ（帳票の画像など）
+    overlap: bool | str = False
 
+
+ABOVE = "above"  # overlap に書くと、重なってよい部品を上に描く
+OVERLAPS = (False, True, ABOVE)
 
 _types = {}  # type → WidgetType（登録した順）
 _events = {}  # name → EventKind（登録した順）
@@ -155,6 +159,8 @@ def register(wt):
             raise ValueError(f"{wt.type}: 既定の値が使えません（{pr.problem(pr.default)}）")
         if names.count(pr.name) > 1:
             raise ValueError(f"{wt.type}: 設定の項目 {pr.name} が 2 つあります")
+    if wt.overlap not in OVERLAPS:
+        raise ValueError(f'{wt.type}: overlap は True・False・"above" のどれかで: {wt.overlap!r}')
     bad = [k for k in wt.look_keys if k not in LOOK_KEYS]
     if bad:
         raise ValueError(f"{wt.type}: 見え方の項目にありません: {', '.join(map(repr, bad))}")

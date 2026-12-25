@@ -143,6 +143,7 @@ def test_registered_type_shows_up_in_core_tables(extra_type):
         (WidgetType("video", "動画", "試しの分類", (1, 1), draw="video.draw"), "draw は"),
         (WidgetType("video", "動画", "試しの分類", (1, 1), look_keys=("color",)), "見え方の項目"),
         (WidgetType("video", "動画", "試しの分類", (1, 1), color="red"), "#rrggbb"),
+        (WidgetType("video", "動画", "試しの分類", (1, 1), overlap="上"), "overlap は"),
     ],
 )
 def test_bad_declarations_are_refused(wt, message):
