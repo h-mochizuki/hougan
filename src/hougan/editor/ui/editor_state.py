@@ -37,6 +37,7 @@ class EditState(
         self.new_doc = (
             None  # 新しいレイアウトに最初の値を入れる関数 new_doc(doc)（kit.start で決める）
         )
+        self.check = None  # アプリの確かめ方 check(doc, path) → 問題のリスト（kit.start で決める）
         self.doc = core.new_doc()
         self.path = None
         self.dirty = False
@@ -62,10 +63,10 @@ class EditState(
             self.new_doc(self.doc)
 
     def _reset(self):
-        # 部品の組と new_doc は、アプリが決めたもの（新しくしても、開き直しても残す）
-        catalog, new_doc = self.catalog, self.new_doc
+        # 部品の組・new_doc・check は、アプリが決めたもの（新しくしても、開き直しても残す）
+        catalog, new_doc, check = self.catalog, self.new_doc, self.check
         self.__init__()
-        self.catalog, self.new_doc = catalog, new_doc
+        self.catalog, self.new_doc, self.check = catalog, new_doc, check
 
     def load(self, path):
         """path のレイアウトを読む。読めなければ例外のまま。読めたら問題のリストを返す"""
@@ -89,10 +90,23 @@ class EditState(
 
     def problems(self):
         """レイアウトの問題と、handlers の書き間違い。埋め込んだファイル（パーツ）と
-        その handlers も、中の中までたどって調べる（handlers は保存してあるファイルを読む）"""
+        その handlers も、中の中までたどって調べる（handlers は保存してあるファイルを読む）。
+        アプリの確かめ方 check があれば、その問題を後ろに足す"""
         if not self.path:
-            return core.validate(self.doc)
-        return screen.layout_problems(self.path, self.doc)
+            found = core.validate(self.doc)
+        else:
+            found = screen.layout_problems(self.path, self.doc)
+        return found + self.app_problems()
+
+    def app_problems(self):
+        """アプリの確かめ方 check(doc, path) の問題のリスト（check が無ければ空）。
+        check が例外を出したら、それも問題として知らせる（エディタは止めない）"""
+        if self.check is None:
+            return []
+        try:
+            return [str(x) for x in self.check(self.doc, self.path)]
+        except Exception as e:  # アプリの確かめ方の誤りで、保存や「問題を調べる」を止めない
+            return [f"アプリの確かめ方でエラーが起きました: {type(e).__name__}: {e}"]
 
     # ---- 元に戻す・やり直す
     def undo(self):

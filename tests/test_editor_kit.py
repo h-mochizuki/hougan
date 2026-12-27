@@ -191,6 +191,50 @@ def test_new_doc_fills_app_values_only_for_new_layouts(app, tmp_path):
         ui.close()
 
 
+def test_check_adds_app_problems(app, tmp_path, dialogs):
+    """kit.start の check の問題は、「問題を調べる」と保存のときに hougan の問題の後ろに並ぶ"""
+    doc = core.new_doc(cols=6, rows=2)
+    doc["panel"]["widgets"].append(w("status", "display", 0, 0, 6, 1))
+    core.save(tmp_path / "e.json", doc)
+    (tmp_path / "e_handlers.py").write_text(
+        "from hougan.editor import kit\n\n"
+        "SEEN = []\n\n\n"
+        "def check(doc, path):\n"
+        "    SEEN.append(path)\n"
+        "    return [f\"式を読めません: {doc['title']}\"]\n\n\n"
+        "def startup(ui):\n"
+        "    kit.start(ui, check=check)\n",
+        encoding="utf-8",
+    )
+    ui = embed.frame(app, str(tmp_path / "e.json"))
+    try:
+        state = kit.state_of(ui)
+        state.doc["title"] = "伝票"
+        kit.check_all(ui)
+        assert dialogs[-1][1][1].endswith("式を読めません: 伝票")  # 問題を調べる
+        state.path = str(tmp_path / "out.json")
+        kit.save(ui)  # 保存はして、まだ知らせていない問題を知らせる
+        assert "保存しました。ただし" in dialogs[-1][1][1] and "式を読めません" in dialogs[-1][1][1]
+        assert (tmp_path / "out.json").exists()
+        kit.new(ui)
+        assert state.check is not None  # 新しいレイアウトにしても、アプリの確かめ方は残る
+        dialogs.clear()
+    finally:
+        ui.close()
+
+
+def test_check_errors_become_problems():
+    from hougan.editor.ui.editor_state import EditState
+
+    state = EditState()
+    state.check = lambda doc, path: 1 / 0
+    assert state.problems() == [
+        "アプリの確かめ方でエラーが起きました: ZeroDivisionError: division by zero"
+    ]
+    state.check = None
+    assert state.problems() == []
+
+
 def test_go_up(made):
     ui, tmp_path = made
     doc = core.new_doc(cols=8, rows=6)

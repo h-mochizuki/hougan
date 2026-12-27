@@ -36,15 +36,19 @@ from hougan.editor.ui.editor_state import START_MESSAGE, EditState
 PARTS = {kind: f"hougan:editor/ui/{name}" for kind, name in editor_common.PART_FILES.items()}
 
 
-def start(ui, state=None, catalog=None, new_doc=None):
+def start(ui, state=None, catalog=None, new_doc=None, check=None):
     """画面 ui をエディタにする: 編集の状態を作り（state を渡せばそれを使う）、置いてあるパーツに
     今の状態を出す。catalog: 部品の一覧に出す部品の種類の名前（None なら登録してある全部）。
     new_doc: 新しいレイアウトを作るたび（起動したとき・kit.new）に new_doc(doc) を呼ぶ。
     アプリの最初の値（doc["app"] の紙の大きさなど）を入れる（開いたファイルには呼ばない）。
+    check: アプリの確かめ方 check(doc, path) → 問題の文のリスト（path は保存していなければ None）。
+    「問題を調べる」と保存のときに、hougan の問題の後ろに並べて知らせる
+    （帳票の式の書き間違いなど）。
     編集の状態を返す（ui.edit_state でも取り出せる）"""
     state = state if state is not None else EditState()
     state.catalog = tuple(catalog) if catalog is not None else None
     state.new_doc = new_doc
+    state.check = check
     ui.edit_state = state
     state.new()
     palette = editor_common.palette(ui)
