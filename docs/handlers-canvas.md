@@ -25,7 +25,7 @@ def on_paper_drag(ui):                            # 押したまま動かした:
 | `cv.line(x0, y0, x1, y1, color="black", width=2, dash=None)` | 線を引く（点を続けて書くと折れ線） |
 | `cv.rect(x0, y0, x1, y1, color="black", fill="", width=1, dash=None)` | 四角を描く（`fill` に色を書くと中を塗る） |
 | `cv.oval(x0, y0, x1, y1, color="black", fill="", width=1, dash=None)` | 四角 (x0, y0)〜(x1, y1) に収まる丸を描く |
-| `cv.text(x, y, 文字, color="black", size=None, anchor="nw", width=None)` | 文字を書く（`anchor="center"` なら (x, y) が真ん中。`width` に px を書くと、その幅で折り返す） |
+| `cv.text(x, y, 文字, color="black", size=None, anchor="nw", width=None, family=None, bold=False)` | 文字を書く（`anchor="center"` なら (x, y) が真ん中。`width` に px を書くと、その幅で折り返す。`family` に書体の名前を書くとその書体で、`bold=True` なら太字で書く。拡大・縮小しても保つ） |
 | `cv.image(x, y, "picture.png", anchor="nw")` | 画像（PNG・GIF）を置く。ファイル名はレイアウトのファイルからの相対パスでもよい |
 | `cv.clear()` | 全部消す |
 | `cv.size` | キャンバスの今の大きさ (幅, 高さ)（px。ウィンドウを広げると変わる） |
@@ -74,7 +74,7 @@ def on_move_right(ui):                            # 名札 box の付いたも�
 | `cv.bbox(番号)` | 囲む四角 (x0, y0, x1, y1)（無ければ `None`） |
 | `cv.kind(番号)` | 種類（`"line"` `"rect"` `"oval"` `"text"` `"image"`。無ければ `None`） |
 | `cv.change(番号, color=, fill=, width=, text=, size=, dash=)` | 色・塗り・太さ・文字・文字の大きさ・破線を変える（書いたものだけ。`dash=False` で実線に戻す） |
-| `cv.style(番号)` | 色などを辞書で読む（四角なら `{"color": "red", "fill": "", "width": 1.0, "dash": False}`。破線なら `dash` は `(4, 3)` のような長さの組。文字なら `color`・`text`・`size`） |
+| `cv.style(番号)` | 色などを辞書で読む（四角なら `{"color": "red", "fill": "", "width": 1.0, "dash": False}`。破線なら `dash` は `(4, 3)` のような長さの組。文字なら `color`・`text`・`size`（書いていれば `family`・`bold` も）） |
 | `cv.to_front(番号)` / `cv.to_back(番号)` | いちばん手前に出す / いちばん奥にやる |
 | `cv.item_at(x, y)` | (x, y) にあるもののうち、いちばん手前のものの番号（無ければ `None`） |
 | `cv.items_at(x, y)` | (x, y) にあるものの番号のリスト（手前から） |

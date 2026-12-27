@@ -6,6 +6,7 @@
 
 ### 追加
 
+- 自由枠の `cv.text` に `family`（書体の名前）と `bold`（太字）を足した。拡大・縮小しても、`cv.change` で大きさを変えても保つ（帳票の方眼の文字を、PDF と同じ書体・太字で描くため。docs/handlers-canvas.md）
 - `kit.start(ui, check=関数)`: アプリの確かめ方。`関数(doc, path)` が返す問題の文を、エディタの「問題を調べる」と保存のときに、hougan の問題の後ろに並べて知らせる（帳票の式の書き間違いなど。docs/design-extensions.md）
 
 ## 0.14.0（2026-12-27）

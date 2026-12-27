@@ -275,6 +275,34 @@ def test_text_wraps_at_width_and_follows_zoom(root):
     assert float(cv.tk.itemcget(plain, "width")) == 0  # 書かなければ折り返さない
 
 
+def test_text_family_and_bold_follow_zoom_and_change(root):
+    from tkinter import font as tkfont
+
+    cv = build(root, panel_of()).canvas("cv")
+    family = tkfont.families(root)[0]  # 入っている書体のどれか
+    t = cv.text(0, 0, "あ", size=10, family=family, bold=True)
+
+    def font():
+        return tkfont.Font(root=root, font=cv.tk.itemcget(t, "font")).actual()
+
+    assert (font()["family"], font()["size"], font()["weight"]) == (family, 10, "bold")
+    cv.set_zoom(2)
+    assert (font()["family"], font()["size"], font()["weight"]) == (family, 20, "bold")
+    cv.change(t, size=6)  # 大きさを変えても、書体・太字は保つ
+    assert (font()["family"], font()["size"], font()["weight"]) == (family, 12, "bold")
+    assert cv.style(t) == {
+        "color": "black",
+        "text": "あ",
+        "size": 6,
+        "family": family,
+        "bold": True,
+    }
+    plain = cv.text(0, 0, "a", size=5)
+    assert cv.style(plain) == {"color": "black", "text": "a", "size": 5}  # 書かなければ今までどおり
+    unknown = cv.text(0, 0, "a", family="無い書体 XYZ")  # 無い書体でも書ける（既定の書体で）
+    assert cv.tk.itemcget(unknown, "text") == "a"
+
+
 def test_dash(root):
     cv = build(root, panel_of()).canvas("cv")
     line = cv.line(0, 0, 50, 0, dash=True)

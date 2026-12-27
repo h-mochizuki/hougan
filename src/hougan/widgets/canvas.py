@@ -50,13 +50,19 @@ class CanvasArea:
         r = v / self._z
         return int(r) if r == int(r) else round(r, 2)
 
-    def _font(self, size):
-        """文字の大きさ size（None なら既定）の、今の倍率でのフォント"""
-        if size is None and self._z == 1:
+    def _font(self, size, family="", bold=False):
+        """文字の大きさ size（None なら既定）・書体 family（"" なら既定）・太字 bold の、
+        今の倍率でのフォント"""
+        if size is None and self._z == 1 and not family and not bold:
             return None
         if size is None:
             size = abs(tkfont.nametofont("TkDefaultFont", root=self.tk).actual("size"))
-        return ("", max(1, round(size * self._z)))
+        font = (family or "", max(1, round(size * self._z)))
+        return (*font, "bold") if bold else font
+
+    def _font_of(self, base):
+        """覚えている文字の大きさ・書体・太字（_base の中身）の、今の倍率でのフォント"""
+        return self._font(base.get("size"), base.get("family", ""), base.get("bold", False))
 
     def _remember(self, item, **base):
         self._base.setdefault(item, {}).update(base)
@@ -207,8 +213,8 @@ class CanvasArea:
                 opts["width"] = base["width"] * scale
             if base.get("dash"):
                 opts["dash"] = self._tk_dash(base["dash"])
-            if "size" in base:
-                opts["font"] = self._font(base["size"])
+            if {"size", "family", "bold"} & base.keys():
+                opts["font"] = self._font_of(base)
             if opts:
                 self.tk.itemconfigure(item, **opts)
         self._update_region()
@@ -290,17 +296,24 @@ class CanvasArea:
         )  # fmt: skip
         return self._remember(item, width=width, dash=dash)
 
-    def text(self, x, y, text, color="black", size=None, anchor="nw", width=None, tag=None):
+    def text(self, x, y, text, color="black", size=None, anchor="nw", width=None, tag=None,
+             family=None, bold=False):  # fmt: skip
         """文字を書く。(x, y) は anchor の位置（"nw" なら左上、"center" なら真ん中）。
-        width（px）を書くと、その幅で折り返す"""
+        width（px）を書くと、その幅で折り返す。family に書体の名前（"Noto Sans CJK JP" など。
+        無い書体なら既定）を書くとその書体で、bold=True なら太字で書く（拡大・縮小しても保つ）"""
         opts = {} if width is None else {"width": width * self._z}
         item = self.tk.create_text(
-            x * self._z, y * self._z, text=str(text), fill=color, font=self._font(size),
-            anchor=anchor, tags=self._tags(tag), **opts,
+            x * self._z, y * self._z, text=str(text), fill=color,
+            font=self._font(size, family or "", bold), anchor=anchor, tags=self._tags(tag), **opts,
         )  # fmt: skip
-        if width is None:
-            return self._remember(item, size=size)
-        return self._remember(item, size=size, width=width)  # 拡大すると、折り返す幅も広がる
+        base = {"size": size}
+        if family:
+            base["family"] = family
+        if bold:
+            base["bold"] = True
+        if width is not None:
+            base["width"] = width  # 拡大すると、折り返す幅も広がる
+        return self._remember(item, **base)
 
     def image(self, x, y, path, anchor="nw", tag=None):
         """画像（PNG・GIF）を置く。path はレイアウトのファイルからの相対パスでもよい"""
@@ -368,8 +381,8 @@ class CanvasArea:
             if text is not None and k == "text":
                 opts["text"] = str(text)
             if size is not None and k == "text":
-                opts["font"] = self._font(size)
                 self._remember(i, size=size)
+                opts["font"] = self._font_of(self._base[i])  # 書体・太字は、そのまま
             if opts:
                 self.tk.itemconfigure(i, **opts)
 
@@ -393,7 +406,12 @@ class CanvasArea:
             size = base.get("size") or round(
                 abs(tkfont.Font(root=self.tk, font=get("font")).actual("size")) / self._z
             )
-            return {"color": get("fill"), "text": get("text"), "size": size}
+            got = {"color": get("fill"), "text": get("text"), "size": size}
+            if base.get("family"):
+                got["family"] = base["family"]
+            if base.get("bold"):
+                got["bold"] = True
+            return got
         return {}
 
     def to_front(self, item):
